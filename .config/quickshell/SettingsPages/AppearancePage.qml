@@ -62,6 +62,7 @@ Item {
     // Nothing is applied or written until the saved settings have been read,
     // so defaults can never overwrite what is on disk.
     property bool settingsReady: false
+    property bool gameMode: false
     property string lastSavedJson: ""
     property string lastSavedLua: ""
 
@@ -368,7 +369,9 @@ Item {
     // One single-line statement per hyprctl call, same pattern as DisplayPage.
     // Never start an argument with "-" (hyprctl would read it as a flag), so no comments here.
     function evalCommand() {
-        const cmds = lookStatements().map(s =>
+        const stmts = lookStatements().slice()
+        if (gameMode) stmts.push(gameStatement())
+        const cmds = stmts.map(s =>
             "hyprctl eval '" + s.replace(/\s*\n\s*/g, " ").replace(/'/g, "") + "'")
         return cmds.join("; ")
     }
@@ -426,6 +429,36 @@ Item {
         // Missing file on first run is normal: start from defaults.
         onLoadFailed: error => page.markReady()
         onSaveFailed: error => page.lastSavedJson = ""
+    }
+
+    // Game mode (shared with the side panel tile)
+    FileView {
+        id: gameFile
+        path: page.stateDir + "/gamemode.json"
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                const on = JSON.parse(gameFile.text()).on === true
+                if (on !== page.gameMode) {
+                    page.gameMode = on
+                    page.lastLua = ""
+                    applyTimer.restart()
+                }
+            } catch (e) {}
+        }
+    }
+    function setGameMode(on) {
+        gameMode = on
+        gameFile.setText(JSON.stringify({ on: on }))
+        lastLua = ""
+        applyTimer.restart()
+    }
+    function gameStatement() {
+        return "hl.config({ animations = { enabled = false }, "
+            + "decoration = { rounding = 0, blur = { enabled = false }, shadow = { enabled = false } }, "
+            + "general = { gaps_in = 0, gaps_out = { top = 0, right = 0, bottom = 0, left = 0 }, border_size = 0 } })"
     }
 
     FileView {
@@ -1049,6 +1082,16 @@ Item {
                         disabledOptions: page.unavailableProfiles
                         current: page.currentProfile
                         onPicked: v => page.setProfile(v)
+                    }
+
+                    Cols {
+                        ToggleRow {
+                            label: "GAME MODE"; checked: page.gameMode
+                            onToggled: v => page.setGameMode(v)
+                        }
+                    }
+                    Note {
+                        text: "Turns off animations, blur, shadows, rounding, gaps and borders. Your saved look is kept and restored when you turn it off."
                     }
                 }
             }

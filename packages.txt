@@ -10,7 +10,6 @@
 # --------------------------------------------------
 
 hyprland
-hyprlock
 hyprpolkitagent
 quickshell
 rofi

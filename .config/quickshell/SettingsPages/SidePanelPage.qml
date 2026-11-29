@@ -43,7 +43,8 @@ Item {
         brightnessStep: { min: 1,    max: 20,   def: 5,    step: 1,   unit: "%" },
         nightStep:      { min: 50,   max: 500,  def: 100,  step: 50,  unit: " K" },
         tiltStrength:   { min: 0,    max: 15,   def: 1,    step: 1,   unit: "" },
-        notifTextSize:  { min: 70,   max: 200,  def: 100,  step: 5,   unit: "%" }
+        notifTextSize:  { min: 70,   max: 200,  def: 100,  step: 5,   unit: "%" },
+        quickColumns:   { min: 2,    max: 8,    def: 6,    step: 1,   unit: "" }
     })
     readonly property var numKeys: Object.keys(numSpec)
     readonly property var boolDefaults: ({
@@ -82,6 +83,7 @@ Item {
         { name: "wifi",   label: "WI-FI" },
         { name: "bt",     label: "BLUETOOTH" },
         { name: "dnd",    label: "DO NOT DISTURB" },
+        { name: "game",   label: "GAME MODE" },
         { name: "night",  label: "NIGHT LIGHT" },
         { name: "bright", label: "BRIGHTNESS" }
     ]
@@ -768,6 +770,13 @@ Item {
                             step: page.numSpec.nightStep.step; unit: page.numSpec.nightStep.unit
                             value: page.val("nightStep")
                             onMoved: v => page.set("nightStep", v)
+                        }
+                        BarSlider {
+                            label: "COLUMNS"
+                            from: page.numSpec.quickColumns.min; to: page.numSpec.quickColumns.max
+                            step: page.numSpec.quickColumns.step; unit: page.numSpec.quickColumns.unit
+                            value: page.val("quickColumns")
+                            onMoved: v => page.set("quickColumns", v)
                         }
                     }
                     Cols {

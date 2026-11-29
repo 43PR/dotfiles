@@ -93,8 +93,8 @@ Scope {
     // ======================================================================
     readonly property var numSpec: ({
         // general
-        fadeMs:         { min: 0,    max: 1500, def: 500, step: 50, unit: " ms" },
-        fadeOutMs:      { min: 0,    max: 1500, def: 300, step: 50, unit: " ms" },
+        fadeMs:         { min: 0,    max: 500, def: 200, step: 50, unit: " ms" },
+        fadeOutMs:      { min: 0,    max: 500, def: 300, step: 50, unit: " ms" },
         blur:           { min: 0,    max: 100,  def: 85,  step: 5,  unit: "%" },
         dim:            { min: 0,    max: 100,  def: 0,   step: 5,  unit: "%" },
         // input field
@@ -1914,9 +1914,9 @@ Scope {
 
                     Text {
                         anchors.centerIn: parent
-                        text: ">"
-                        font.family: root.fontFamily
-                        font.pixelSize: switchBtn.height * 0.6
+                        text: "\uedca"
+                        font.family: root.iconFont
+                        font.pixelSize: switchBtn.height * 0.4
                         color: root.colorOf("dotColor")
                         opacity: switchArea.containsMouse ? 1.0 : 0.5
                         Behavior on opacity { NumberAnimation { duration: 120 } }

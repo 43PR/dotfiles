@@ -34,7 +34,8 @@ Scope {
         nightTemp:      { min: 2500, max: 6500, def: 4800, step: 100, unit: " K" },
         nightStep:      { min: 50,   max: 500,  def: 100,  step: 50,  unit: " K" },
         tiltStrength:   { min: 0,    max: 15,   def: 1,    step: 1,   unit: "" },
-        notifTextSize:  { min: 70,   max: 200,  def: 100,  step: 5,   unit: "%" }
+        notifTextSize:  { min: 70,   max: 200,  def: 100,  step: 5,   unit: "%" },
+        quickColumns:   { min: 2,    max: 8,    def: 6,    step: 1,   unit: "" }
     })
     readonly property var numKeys: Object.keys(numSpec)
     readonly property var boolDefaults: ({
@@ -76,6 +77,7 @@ Scope {
     property int nightStep: numSpec.nightStep.def
     property int tiltStrength: numSpec.tiltStrength.def
     property int notifTextSize: numSpec.notifTextSize.def
+    property int quickColumns: numSpec.quickColumns.def
 
     property bool showCalendar: boolDefaults.showCalendar
     property bool showQuick: boolDefaults.showQuick
@@ -124,6 +126,7 @@ Scope {
         { name: "wifi",   label: "Wi-Fi",          short: "Wi-Fi" },
         { name: "bt",     label: "Bluetooth",      short: "Bluetooth" },
         { name: "dnd",    label: "Do not disturb", short: "DND" },
+        { name: "game",   label: "Game mode",      short: "Game" },
         { name: "night",  label: "Night light",    short: "Night" },
         { name: "bright", label: "Brightness",     short: "Brightness" }
     ]
@@ -466,6 +469,7 @@ Scope {
     property int nightRetries: 0
     property real brightness: 0.6          // 0..1 (brightnessctl)
     property bool dnd: false
+    property bool gameOn: false            // game mode (animations/blur/gaps off)
 
     readonly property bool btOn: Bluetooth.defaultAdapter ? Bluetooth.defaultAdapter.enabled : false
     readonly property bool btConnecting: {
@@ -491,6 +495,7 @@ Scope {
         case "bt":    return btOn
         case "night": return nightOn
         case "dnd":   return dnd
+        case "game":  return gameOn
         }
         return false
     }
@@ -501,6 +506,7 @@ Scope {
         case "night": return "\uf186"
         case "dnd":   return "\udb80\udf77" 
         case "bright": return "\uf185"
+        case "game":  return "\udb80\ude97"
         }
         return ""
     }
@@ -511,6 +517,7 @@ Scope {
         case "dnd":   return dnd ? "ON" : "OFF"
         case "night":  return nightOn ? nightTemp + " K" : "OFF"
         case "bright": return Math.round(brightness * 100) + "%"
+        case "game":  return gameOn ? "ON" : "OFF"
         }
         return ""
     }
@@ -671,6 +678,43 @@ Scope {
         if (name === "night") adjustNight(dir * nightStep)
         else if (name === "bright") adjustBrightness(dir * brightnessStep)
     }
+    property bool gameLoaded: false
+    function applyGame() {
+        Quickshell.execDetached(["hyprctl", "eval",
+            "hl.config({ animations = { enabled = false }, "
+            + "decoration = { rounding = 0, blur = { enabled = false }, shadow = { enabled = false } }, "
+            + "general = { gaps_in = 0, gaps_out = { top = 0, right = 0, bottom = 0, left = 0 }, border_size = 0 } })"])
+    }
+    function setGame(on) {
+        gameOn = on
+        gameFile.setText(JSON.stringify({ on: on }))
+        if (on) applyGame()
+        else Quickshell.execDetached(["hyprctl", "reload"])   // reloads look.lua
+    }
+    function toggleGame() { setGame(!gameOn) }
+
+    // shared with the Appearance page
+    FileView {
+        id: gameFile
+        path: root.home + "/.config/quickshell/state/gamemode.json"
+        printErrors: false
+        blockWrites: true
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                const on = JSON.parse(text()).on === true
+                const first = !root.gameLoaded
+                root.gameLoaded = true
+                if (on !== root.gameOn) {
+                    root.gameOn = on
+                    if (on) root.applyGame()
+                } else if (first && on) {
+                    root.applyGame()   // Hyprland restarted while the file still said ON
+                }
+            } catch (e) {}
+        }
+    }
     function toggleDnd() { dnd = !dnd; saveState() }
     function toggleSound() { soundEnabled = !soundEnabled; saveState() }
 
@@ -697,6 +741,9 @@ Scope {
         }
         case "dnd":
             toggleDnd()
+            break
+        case "game":
+            toggleGame()
             break
         }
         recheckTimer.restart()
@@ -1147,6 +1194,7 @@ Scope {
         function hide(): void { root.closePanel() }
         function settings(): void { root.openSettings() }
         function nightToggle(): void { root.toggleItem("night") }
+        function gameToggle(): void { root.toggleItem("game") }
         function nightAdjust(delta: int): void { root.adjustNight(delta) }
     }
 
@@ -1649,7 +1697,7 @@ Scope {
                                         id: tileGrid
                                         visible: root.visibleTiles.length > 0
                                         width: parent.width
-                                        columns: 5
+                                        columns: root.quickColumns
                                         rowSpacing: root.px(8)
                                         columnSpacing: root.px(8)
 
@@ -1658,7 +1706,7 @@ Scope {
                                             delegate: SpTile {
                                                 id: tile
                                                 required property var modelData
-                                                width: Math.floor((tileGrid.width - 4 * tileGrid.columnSpacing) / 5)
+                                                width: Math.floor((tileGrid.width - (root.quickColumns - 1) * tileGrid.columnSpacing) / root.quickColumns)
                                                 icon: root.iconFor(modelData.name)
                                                 label: modelData.short
                                                 sub: root.subText(modelData.name)
