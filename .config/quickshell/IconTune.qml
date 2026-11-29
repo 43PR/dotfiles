@@ -72,6 +72,7 @@ Singleton {
         gpu:           { h: { iconY: 0, textY: 1 } },
         cputemp:       { h: { iconY: 0, textY: 1 } },
         gputemp:       { h: { iconY: 0, textY: 1 } },
+        netspeed:      { h: { y: 1, textY: 0 }, v: { x: 0, pad: 4 } },
         ws:            { h: { iconY: 0, textY: 1 }, v: { x: 0 } },
         tasks:         { h: {}, v: { x: 1 } },
         media:         { h: {}, v: { x: 1 } },

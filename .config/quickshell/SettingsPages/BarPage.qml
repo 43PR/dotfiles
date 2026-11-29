@@ -71,6 +71,7 @@ Item {
         { id: "battery",  l: "BATTERY" },
         { id: "bt",       l: "BLUETOOTH" },
         { id: "net",      l: "NETWORK" },
+        { id: "netspeed", l: "NET SPEED" },
         { id: "weather",  l: "WEATHER" },
         { id: "notif",    l: "NOTIFS" },
         { id: "wall",     l: "WALLPAPERS" },

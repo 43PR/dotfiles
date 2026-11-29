@@ -503,6 +503,7 @@ Scope {
         { id: "battery",  l: "Battery" },
         { id: "bt",       l: "Bluetooth" },
         { id: "net",      l: "Network" },
+        { id: "netspeed", l: "Net speed" },
         { id: "weather",  l: "Weather" },
         { id: "notif",    l: "Notifications", cmd: "qs ipc call notifications toggle", g: "\uDB80\uDC9C",
                                               tip: "Notifications", hint: "Toggle notification panel" },
@@ -519,7 +520,7 @@ Scope {
         cpu: cpuC, ram: ramC, gpu: gpuC, cputemp: cpuTempC, gputemp: gpuTempC,
         ws: wsMinimal ? wsMinC : wsDotsC, tasks: tasksC, tray: trayC, media: mediaC, volume: volumeC,
         bright: brightC, night: nightC, battery: batteryC,
-        bt: btC, net: netC, weather: weatherC, clock: clockC, icon: iconC
+        bt: btC, net: netC, netspeed: netSpeedC, weather: weatherC, clock: clockC, icon: iconC
     })
     function csv(str) {
         if (str === "") return [];
@@ -568,7 +569,7 @@ Scope {
     }
     function setList(sec, a) { cfg[sec + "Mods"] = a.join(","); }
     function sectionOf(id) { return sections.find(k => listOf(k).indexOf(id) >= 0) ?? "end"; }
-    readonly property var statIds: ["cpu", "ram", "gpu", "cputemp", "gputemp"]
+    readonly property var statIds: ["cpu", "ram", "gpu", "cputemp", "gputemp", "netspeed"]
     function groupsOf(ids) {
         if (!islands) return [ids];
         const out = [];
@@ -676,12 +677,25 @@ Scope {
     StatsSubscription { active: root.barVisible && root.isOn("ram");  keys: ["mem"] }
     StatsSubscription { active: root.barVisible && root.isOn("gpu");  keys: ["gpu"] }
     StatsSubscription { active: root.barVisible && (root.isOn("cputemp") || root.isOn("gputemp")); keys: ["temp"] }
+    StatsSubscription { active: root.barVisible && root.isOn("netspeed"); keys: ["net"]; fast: true }
     readonly property int cpuUsage: Math.round(SystemStats.cpuUsage)
     readonly property int memPercent: Math.round(SystemStats.memPercent)
     readonly property real memUsedG: SystemStats.memUsedG; readonly property real memTotalG: SystemStats.memTotalG
     readonly property int gpuUsage: SystemStats.gpuUsage; readonly property bool gpuHasUsage: SystemStats.gpuHasUsage
     readonly property int cpuTemp: SystemStats.cpuTemp; readonly property int gpuTemp: SystemStats.gpuTemp
     function tempText(v) { return v >= 0 ? v + "" : "–"; }
+    // compact rate for the bar: 0K, 512K, 1.2M, 15M, 1.1G
+    function rateText(b) {
+        if (b >= 1073741824) return (b / 1073741824).toFixed(1) + "G";
+        if (b >= 1048576) { const m = b / 1048576; return (m >= 10 ? Math.round(m) : m.toFixed(1)) + "M"; }
+        return Math.round(b / 1024) + "K";
+    }
+    function rateLong(b) {
+        if (b >= 1073741824) return (b / 1073741824).toFixed(2) + " GB/s";
+        if (b >= 1048576) return (b / 1048576).toFixed(1) + " MB/s";
+        if (b >= 1024) return Math.round(b / 1024) + " KB/s";
+        return Math.round(b) + " B/s";
+    }
     function tempTip(name, v) {
         return name + " temperature: " + (v >= 0 ? v + "°C" : "no sensor detected");
     }
@@ -1197,7 +1211,7 @@ Scope {
             ? Math.max(mLabel.width, mValue.width)
             : Math.max(mLabel.height, mValue.height)
         readonly property int fontPx: wantedPx
-        readonly property int ringPx: Math.max(10, Math.round(wantedPx * 2.3))
+        readonly property int ringPx: Math.max(10, Math.min(Math.round(wantedPx * 2.3), root.panelThick - 4))
         secondaryHint: "Open system settings"
         onSecondary: root.run("qs ipc call settings system")
         TextMetrics {
@@ -1511,6 +1525,26 @@ Scope {
             warning: root.netState === "disconnected" && root.wifiOn; tip: root.netTip
             primaryHint: "Open network settings"; secondaryHint: root.wifiOn ? "Turn Wi-Fi off" : "Turn Wi-Fi on"
             onPrimary: root.run("qs ipc call settings network"); onSecondary: root.toggleWifi()
+        }
+    }
+    Component {
+        id: netSpeedC
+        Mod {
+            id: ns
+            baseSize: root.sz.stat
+            text: "↓ " + root.rateText(SystemStats.netDown) + "  ↑ " + root.rateText(SystemStats.netUp)
+            vtext: "↓\n" + root.rateText(SystemStats.netDown) + "\n↑\n" + root.rateText(SystemStats.netUp)
+            tip: "Network speed: ↓ " + root.rateLong(SystemStats.netDown) + " · ↑ " + root.rateLong(SystemStats.netUp)
+            primaryHint: "Open system settings"
+            onPrimary: root.run("qs ipc call settings system")
+            // fixed width in horizontal bars, so changing digits don't make the bar jitter
+            TextMetrics {
+                id: nsSample
+                text: "↓ 999M  ↑ 999M"
+                font.family: Theme.fontFamily
+                font.pixelSize: ns.baseSize + ns.tn.textSize
+            }
+            implicitWidth: root.vertical ? root.panelThick : Math.ceil(nsSample.advanceWidth) + ns.padEff + ns.basePad
         }
     }
     Component {
