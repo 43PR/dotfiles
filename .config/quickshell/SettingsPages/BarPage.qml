@@ -29,7 +29,7 @@ Item {
         trayArrow: true, lightIcons: "star", brightStep: 5, nightStep: 100, brightRing: true, nightRing: true,
         clock24: true, clockSeconds: false, clockPadHour: true, clockAmPm: true, clockDate: true, clockDay: false, clockDot: true, clockDayOnly: false, clockCase: "normal", dateOrder: "md", weekMonday: true,
         weatherIcon: false, weatherF: false, weatherCity: "", weatherCase: "upper", weatherSymbol: false, weatherNumber: true,
-        mediaMaxW: 110, mediaScroll: true,
+        mediaMaxW: 110, mediaScroll: true, mediaMusicOnly: true,
         stripCorner: "square", stripRadius: 12, stripFlare: 10, stripDivide: "none", stripPad: 16, stripFrame: false, frameRadius: 16, borderWidth: 1,
         iconHX: 0, iconHY: 0, textHX: 0, textHY: 0, iconVX: 0, iconVY: 0, textVX: 0, textVY: 0,
         clockPrimary: "calendar", clockSecondary: "settings", clockTertiary: "barsettings",
@@ -964,6 +964,10 @@ Item {
                         ToggleRow {
                             label: "MARQUEE EFFECT ON/OFF"; checked: page.val("mediaScroll")
                             onToggled: v => page.set("mediaScroll", v)
+                        }
+                        ToggleRow {
+                            label: "MUSIC ONLY"; checked: page.val("mediaMusicOnly")
+                            onToggled: v => page.set("mediaMusicOnly", v)
                         }
                         BarSlider {
                             label: "MAX WIDTH"

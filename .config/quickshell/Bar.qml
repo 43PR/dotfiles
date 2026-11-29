@@ -27,7 +27,7 @@ Scope {
         trayArrow: true, lightIcons: "star", brightStep: 5, nightStep: 100, brightRing: true, nightRing: true,
         clock24: true, clockSeconds: false, clockPadHour: true, clockAmPm: true, clockDate: true, clockDay: false, clockDot: true, clockDayOnly: false, clockCase: "normal", dateOrder: "md", weekMonday: true,
         weatherIcon: false, weatherF: false, weatherCity: "", weatherCase: "upper", weatherSymbol: false, weatherNumber: true,
-        mediaMaxW: 110, mediaScroll: true,
+        mediaMaxW: 110, mediaScroll: true, mediaMusicOnly: true,
         stripCorner: "square", stripRadius: 12, stripFlare: 10, stripDivide: "none", stripPad: 16, stripFrame: false, frameRadius: 16, borderWidth: 1,
         iconHX: 0, iconHY: 0, textHX: 0, textHY: 0, iconVX: 0, iconVY: 0, textVX: 0, textVY: 0,
         clockPrimary: "calendar", clockSecondary: "settings", clockTertiary: "barsettings",
@@ -97,6 +97,7 @@ Scope {
             property bool weatherSymbol: root.defaults.weatherSymbol
             property bool weatherNumber: root.defaults.weatherNumber
             property int mediaMaxW: root.defaults.mediaMaxW; property bool mediaScroll: root.defaults.mediaScroll
+            property bool mediaMusicOnly: root.defaults.mediaMusicOnly
             property string stripCorner: root.defaults.stripCorner
             property int stripRadius: root.defaults.stripRadius
             property int stripFlare: root.defaults.stripFlare
@@ -117,8 +118,31 @@ Scope {
     }
     Scope {
         id: mq
+        readonly property var musicPlayers: [
+            "spotify", "spotifyd", "spotify_player", "spotify-launcher", "mpd", "mopidy", "cmus",
+            "rhythmbox", "strawberry", "amberol", "lollypop", "deadbeef", "audacious",
+            "quodlibet", "clementine", "elisa", "youtube-music", "ncspot"
+        ]
+        readonly property var browserPlayers: [
+            "firefox", "librewolf", "zen", "chromium", "chrome", "google-chrome", "brave",
+            "vivaldi", "opera", "edge", "microsoft-edge", "plasma-browser-integration"
+        ]
+        readonly property var musicSites: [
+            "music.youtube.com", "open.spotify.com", "soundcloud.com", "bandcamp.com",
+            "music.apple.com", "tidal.com", "deezer.com", "music.amazon.", "pandora.com",
+            "qobuz.com", "listen.tidal.com", "radio.", "last.fm"
+        ]
+        function isMusic(p) {
+            const name = (p.dbusName ?? "").replace("org.mpris.MediaPlayer2.", "").split(".")[0].toLowerCase();
+            if (musicPlayers.indexOf(name) >= 0) return true;
+            if (browserPlayers.indexOf(name) < 0) return false;
+            if ((p.trackAlbum ?? "") !== "") return true;
+            const u = String((p.metadata ?? {})["xesam:url"] ?? "").toLowerCase();
+            return musicSites.some(s => u.indexOf(s) >= 0);
+        }
         readonly property var player: {
-            const ps = Mpris.players.values;
+            const all = Mpris.players.values;
+            const ps = cfg.mediaMusicOnly ? all.filter(p => isMusic(p)) : all;
             return ps.find(p => p.isPlaying)
                 ?? ps.find(p => (p.trackTitle ?? "") !== "")
                 ?? ps[0] ?? null;
