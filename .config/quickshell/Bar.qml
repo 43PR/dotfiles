@@ -14,12 +14,12 @@ import Quickshell.Services.Mpris
 Scope {
     id: root
     readonly property var defaults: ({
-        position: "left", style: "islands", thickness: 22, margin: 4, insetH: 11, insetV: 4,
-        reserveSpace: true, allScreens: true, dragModules: true,
-        scale: 1, barScale: 0.75, bgOpacity: 0.2, border: true, borderOpacity: 0.05, radius: 15, calRadius: 15, calScale: 0.9,
+        position: "left", style: "islands", thickness: 21, margin: 4, insetH: 11, insetV: 8,
+        reserveSpace: true, allScreens: true, dragModules: true, autoFit: true,
+        scale: 1, barScale: 0.75, bgOpacity: 0.2, border: true, borderOpacity: 0.3, radius: 15, calRadius: 15, calScale: 0.9,
         tooltips: true, tooltipHints: false, tooltipBorder: true, tipDelay: 450, tooltipScale: 0.85,
         modPad: 0, islandGap: 4, wsDot: 15, wsGap: 10, wsScroll: true, wsStyle: "minimal",
-        wsTextScale: 1, wsText: true,
+        wsTextScale: 1.15, wsText: true,
         tasksScale: 0.75, tasksGap: 2, tasksColor: "accent",
         statsRing: true, statsNumbers: false, statsPercent: false, statsIcons: false, statsScale: 1, statsBorder: false, statsRadius: 24, statsGap: 0, statsWarn: 85, tempWarn: 85, batLowPct: 15,
         batNumber: false, batPercent: false, batRing: true, batLabel: false,
@@ -28,16 +28,16 @@ Scope {
         clock24: true, clockSeconds: false, clockPadHour: true, clockAmPm: true, clockDate: true, clockDay: false, clockDot: true, clockDayOnly: false, clockCase: "normal", dateOrder: "md", weekMonday: true,
         weatherIcon: false, weatherF: false, weatherCity: "", weatherCase: "upper", weatherSymbol: false, weatherNumber: true,
         mediaMaxW: 110, mediaScroll: true, mediaMusicOnly: true,
-        stripCorner: "square", stripRadius: 12, stripFlare: 10, stripDivide: "none", stripPad: 16, stripFrame: false, frameRadius: 16, borderWidth: 1,
+        stripCorner: "tab", stripRadius: 12, stripFlare: 10, stripDivide: "sections", stripPad: 16, stripFrame: true, frameRadius: 16, borderWidth: 1,
         iconHX: 0, iconHY: 0, textHX: 0, textHY: 0, iconVX: 0, iconVY: 0, textVX: 0, textVY: 0,
         clockPrimary: "calendar", clockSecondary: "settings", clockTertiary: "barsettings",
         settingsPrimary: "settings", settingsSecondary: "barsettings", settingsTertiary: "none",
-        hidden: "gputemp,settings,bright,night,wall,weather,ram",
-        startMods: "cputemp,cpu,gpu,ram,notif,gputemp",
-        midLeftMods: "tasks,tray,ws",
-        centerMods: "weather,clock",
-        midRightMods: "media",
-        endMods: "volume,net,bt,power,bright,night,battery,settings,wall"
+        hidden: "gputemp,settings,bright,night,weather,ram,netspeed",
+        startMods: "cputemp,cpu,gpu,ram,tasks,tray,ws,gputemp",
+        midLeftMods: "",
+        centerMods: "clock,weather",
+        midRightMods: "",
+        endMods: "media,volume,net,bt,notif,power,bright,night,battery,settings,netspeed"
     })
     readonly property var positions: ["top", "right", "bottom", "left"]
     readonly property var styles: ["floating", "joined", "strip", "islands"]
@@ -52,7 +52,8 @@ Scope {
             property int thickness: root.defaults.thickness; property int margin: root.defaults.margin
             property int insetH: root.defaults.insetH; property int insetV: root.defaults.insetV
             property bool reserveSpace: root.defaults.reserveSpace; property bool allScreens: root.defaults.allScreens
-            property bool dragModules: root.defaults.dragModules; property real scale: root.defaults.scale
+            property bool dragModules: root.defaults.dragModules; property bool autoFit: root.defaults.autoFit
+            property real scale: root.defaults.scale
             property real barScale: root.defaults.barScale; property real bgOpacity: root.defaults.bgOpacity
             property bool border: root.defaults.border; property real borderOpacity: root.defaults.borderOpacity
             property int radius: root.defaults.radius; property int calRadius: root.defaults.calRadius
@@ -277,13 +278,20 @@ Scope {
              + " L " + k + " " + (b + R) + arcTo(R, 1, k + R, b) + " Z";
     }
 
-    readonly property int panelThick: Math.round((vertical ? cfg.thickness + 12 : cfg.thickness) * bs)
-    readonly property int effEdge: strip ? 0 : Math.round(cfg.margin * bs)
-    readonly property int effGap: strip ? 0 : Math.round(6 * bs)
-    readonly property int alongMargin: strip || islands ? 0 : Math.round(14 * bs)
+    readonly property int baseThick: Math.round((vertical ? cfg.thickness + 12 : cfg.thickness) * bs)
+    // Auto fit in strip mode: extra thickness so icons/text keep clear of the border line
+    readonly property int stripFit: cfg.autoFit && strip ? Math.round(baseThick * 0.25) : 0
+    readonly property int panelThick: baseThick + stripFit
+    // Auto fit: spacing to the screen edge and between islands, derived from bar thickness and style.
+    // End insets (insetH / insetV) are never touched by auto fit.
+    readonly property int fitGap: strip ? 0 : Math.round(baseThick * (islands ? 0.25 : 0.30))
+    readonly property int effEdge: strip ? 0 : (cfg.autoFit ? fitGap : Math.round(cfg.margin * bs))
+    readonly property int effGap: strip || cfg.autoFit ? 0 : Math.round(6 * bs)
+    readonly property int alongMargin: strip || islands ? 0
+        : (cfg.autoFit ? fitGap : Math.round(14 * bs))
     readonly property int barInset: vertical ? cfg.insetV : cfg.insetH
     readonly property int modPadPx: Math.round(cfg.modPad * bs)
-    readonly property int islandGapPx: Math.round(cfg.islandGap * bs)
+    readonly property int islandGapPx: cfg.autoFit ? fitGap : Math.round(cfg.islandGap * bs)
     readonly property var selfPadded: ["cpu", "ram", "gpu", "cputemp", "gputemp", "ws", "tasks", "clock", "media"]
 
     readonly property int wsBoxPx: Math.max(3, Math.round(cfg.wsDot * bs))
@@ -294,7 +302,7 @@ Scope {
     function s(n) { return Math.round(n * cfg.scale * cfg.barScale); }
     // IconTune values plus the global offsets from the Bar settings page
     function tune(id, vert, variant) {
-        const t = IconTune.resolve(id, vert, variant);
+        const t = IconTune.resolve(id, vert, variant, vert && cfg.position === "right");
         const ix = vert ? cfg.iconVX : cfg.iconHX, iy = vert ? cfg.iconVY : cfg.iconHY;
         const tx = vert ? cfg.textVX : cfg.textHX, ty = vert ? cfg.textVY : cfg.textHY;
         // modules whose icon is drawn as text in the icon font (notif, power, wall, settings)
@@ -507,8 +515,6 @@ Scope {
         { id: "weather",  l: "Weather" },
         { id: "notif",    l: "Notifications", cmd: "qs ipc call notifications toggle", g: "\uDB80\uDC9C",
                                               tip: "Notifications", hint: "Toggle notification panel" },
-        { id: "wall",     l: "Wallpapers",    cmd: "qs -n -p ~/.config/quickshell/hyprquickpaper", g: "\uDB80\uDEE9",
-                                              tip: "Wallpapers", hint: "Open wallpaper picker" },
         { id: "settings", l: "Settings",      cmd: "qs ipc call settings toggle", g: "\uDB81\uDC93",
                                               tip: "Settings", hint: "Open settings" },
         { id: "power",    l: "Power",         cmd: "qs ipc call powermenu toggle", g: "\u23FB",

@@ -1882,9 +1882,15 @@ Scope {
                             height: field.dotPx
                             radius: width / 2
                             color: root.colorOf("dotColor")
-                            scale: 0
-                            Component.onCompleted: scale = 1
-                            Behavior on scale { NumberAnimation { duration: 100; easing.type: Easing.Linear } }
+                            scale: 0.4
+                            opacity: 0
+                            Component.onCompleted: { scale = 1; opacity = 1 }
+                            Behavior on scale {
+                                NumberAnimation { duration: 160; easing.type: Easing.OutBack; easing.overshoot: 2.2 }
+                            }
+                            Behavior on opacity {
+                                NumberAnimation { duration: 90; easing.type: Easing.OutQuad }
+                            }
                         }
                     }
                 }

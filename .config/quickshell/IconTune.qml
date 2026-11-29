@@ -53,20 +53,19 @@ Singleton {
         // Applied to every module first. Example: "*": { all: { y: 0 } }
         "*": {},
         notif:         { h: { x: -1, y: 0.5, textY: -1, pad: 4 }, v: { x: -1, textY: 0 } },
-        wall:          { h: { x: -1, y: 1 }, v: {} },
         settings:      { h: { x: -1, y: 0 }, v: { x: -1 } },
-        power:         { h: { x: -1, y: 1, textY: -1, pad: 4 }, v: { x: 0, textY: 0 } },
+        power:         { h: { x: -1, y: 1, textY: -1, pad: 4 }, v: { x: -1, textY: 0 } },
         clock:         { h: { y: 2, textY: -1, pad: 8 }, v: { pad: 8 } },
         weather:       { h: { y: 2, iconY: -1, textY: -1, spacing: -3, pad: 4 }, v: { iconX: -1 } },
         net:           { h: { x: -1, y: 1, iconY: -1 }, v: { x: -1, iconY: 0 } },
-        bt:            { all: { scaleX: 1.17 }, h: { x: 1, y: 1, iconY: -1, pad: 4 }, v: { x: 1, iconY: 0 } },
+        bt:            { all: { scaleX: 1.17 }, h: { x: 0, y: 1, iconY: -1, pad: 4 }, v: { x: 0, iconY: 0 } },
         volume:        { h: { y: 1.25, iconY: -1, textY: -1 }, v: { x: 0, iconY: 0, textY: -1 } },
         battery:       { h: { y: 1.25, iconY: -1.25, ringIconY: 0, textY: -1 }, v: { textY: -1 } },
         bright:        { h: { y: 0 }, v: { x: 0 } },
         night:         { h: { y: 0 }, v: { x: 0 } },
         "bright.star": { all: { glyphSize: -2 } },
         "night.star":  { all: { glyphSize: -2 } },
-        tray:          { all: { glyphSize: -1 }, h: { x: -1 }, v: { x: 1 } },
+        tray:          { all: { glyphSize: -1 }, h: { x: -1 }, v: { x: 1 }, r: { x: -1 } },
         cpu:           { h: { iconY: 0, textY: 1 } },
         ram:           { h: { iconY: 0, textY: 1 } },
         gpu:           { h: { iconY: 0, textY: 1 } },
@@ -75,7 +74,7 @@ Singleton {
         netspeed:      { h: { y: 1, textY: 0 }, v: { x: 0, pad: 4 } },
         ws:            { h: { iconY: 0, textY: 1 }, v: { x: 0 } },
         tasks:         { h: {}, v: { x: 1 } },
-        media:         { h: {}, v: { x: 1 } },
+        media:         { h: {}, v: { x: 1 }, r: { x: -1 } },
     })
     // ───────────────────────── Colours ─────────────────────────
     // Every icon colour role lives here. Bar.qml asks IconTune.color(moduleId, role).
@@ -122,13 +121,13 @@ Singleton {
         return Array.isArray(spec) ? Qt.alpha(theme(spec[0]), spec[1]) : theme(spec);
     }
     // Returns one flat object with every field for this module + orientation.
-    function resolve(id, vertical, variant) {
+    function resolve(id, vertical, variant, right) {
         const side = vertical ? "v" : "h";
         const out = Object.assign({}, defaults);
         const layers = [table["*"], table[id], variant ? table[id + "." + variant] : undefined];
         for (const e of layers) {
             if (!e) continue;
-            Object.assign(out, e.all ?? {}, e[side] ?? {});
+            Object.assign(out, e.all ?? {}, e[side] ?? {}, right === true ? (e.r ?? {}) : {});
         }
         return out;
     }

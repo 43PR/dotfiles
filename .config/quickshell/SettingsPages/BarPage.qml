@@ -16,12 +16,12 @@ Item {
     readonly property string stateDir: Quickshell.env("HOME") + "/.config/quickshell/state"
     // Bar config (shared with the bar through state/bar-state.json)
     readonly property var defaults: ({
-        position: "left", style: "islands", thickness: 22, margin: 4, insetH: 11, insetV: 4,
-        reserveSpace: true, allScreens: true, dragModules: true,
-        scale: 1, barScale: 0.75, bgOpacity: 0.2, border: true, borderOpacity: 0.05, radius: 15, calRadius: 15, calScale: 0.9,
+        position: "left", style: "islands", thickness: 21, margin: 4, insetH: 11, insetV: 8,
+        reserveSpace: true, allScreens: true, dragModules: true, autoFit: true,
+        scale: 1, barScale: 0.75, bgOpacity: 0.2, border: true, borderOpacity: 0.3, radius: 15, calRadius: 15, calScale: 0.9,
         tooltips: true, tooltipHints: false, tooltipBorder: true, tipDelay: 450, tooltipScale: 0.85,
         modPad: 0, islandGap: 4, wsDot: 15, wsGap: 10, wsScroll: true, wsStyle: "minimal",
-        wsTextScale: 1, wsText: true,
+        wsTextScale: 1.15, wsText: true,
         tasksScale: 0.75, tasksGap: 2, tasksColor: "accent",
         statsRing: true, statsNumbers: false, statsPercent: false, statsIcons: false, statsScale: 1, statsBorder: false, statsRadius: 24, statsGap: 0, statsWarn: 85, tempWarn: 85, batLowPct: 15,
         batNumber: false, batPercent: false, batRing: true, batLabel: false,
@@ -30,18 +30,17 @@ Item {
         clock24: true, clockSeconds: false, clockPadHour: true, clockAmPm: true, clockDate: true, clockDay: false, clockDot: true, clockDayOnly: false, clockCase: "normal", dateOrder: "md", weekMonday: true,
         weatherIcon: false, weatherF: false, weatherCity: "", weatherCase: "upper", weatherSymbol: false, weatherNumber: true,
         mediaMaxW: 110, mediaScroll: true, mediaMusicOnly: true,
-        stripCorner: "square", stripRadius: 12, stripFlare: 10, stripDivide: "none", stripPad: 16, stripFrame: false, frameRadius: 16, borderWidth: 1,
+        stripCorner: "tab", stripRadius: 12, stripFlare: 10, stripDivide: "sections", stripPad: 16, stripFrame: true, frameRadius: 16, borderWidth: 1,
         iconHX: 0, iconHY: 0, textHX: 0, textHY: 0, iconVX: 0, iconVY: 0, textVX: 0, textVY: 0,
         clockPrimary: "calendar", clockSecondary: "settings", clockTertiary: "barsettings",
         settingsPrimary: "settings", settingsSecondary: "barsettings", settingsTertiary: "none",
-        hidden: "gputemp,settings,bright,night,wall,weather,ram",
-        startMods: "cputemp,cpu,gpu,ram,notif,gputemp",
-        midLeftMods: "tasks,tray,ws",
-        centerMods: "weather,clock",
-        midRightMods: "media",
-        endMods: "volume,net,bt,power,bright,night,battery,settings,wall"
+        hidden: "gputemp,settings,bright,night,weather,ram,netspeed",
+        startMods: "cputemp,cpu,gpu,ram,tasks,tray,ws,gputemp",
+        midLeftMods: "",
+        centerMods: "clock,weather",
+        midRightMods: "",
+        endMods: "media,volume,net,bt,notif,power,bright,night,battery,settings,netspeed"
     })
-
     readonly property var positions: ["top", "right", "bottom", "left"]
     readonly property var styles: ["floating", "joined", "strip", "islands"]
     readonly property var clockActions: ["calendar", "quickactions", "settings", "barsettings", "none"]
@@ -74,7 +73,6 @@ Item {
         { id: "netspeed", l: "NET SPEED" },
         { id: "weather",  l: "WEATHER" },
         { id: "notif",    l: "NOTIFS" },
-        { id: "wall",     l: "WALLPAPERS" },
         { id: "settings", l: "SETTINGS" },
         { id: "power",    l: "POWER" }
     ]
@@ -552,6 +550,13 @@ Item {
                         current: page.val("style")
                         onPicked: v => page.set("style", v)
                     }
+                    Cols {
+                        cols: 1
+                        ToggleRow {
+                            label: "AUTO FIT SPACING"; checked: page.val("autoFit")
+                            onToggled: v => page.set("autoFit", v)
+                        }
+                    }
                     BarChoice {
                         label: "STRIP DIVIDE"
                         visible: page.strip
@@ -594,7 +599,7 @@ Item {
                         }
                         BarSlider {
                             label: "ISLAND GAP"
-                            enabled: page.val("style") === "islands"
+                            enabled: page.val("style") === "islands" && !page.val("autoFit")
                             from: 0; to: 40; step: 1; unit: " px"
                             value: page.val("islandGap")
                             onMoved: v => page.set("islandGap", v)
@@ -614,7 +619,7 @@ Item {
                         }
                         BarSlider {
                             label: "EDGE MARGIN"
-                            enabled: !page.strip
+                            enabled: !page.strip && !page.val("autoFit")
                             from: 0; to: 16; step: 1; unit: " px"
                             value: page.val("margin")
                             onMoved: v => page.set("margin", v)
