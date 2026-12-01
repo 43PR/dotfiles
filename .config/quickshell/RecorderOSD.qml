@@ -334,8 +334,10 @@ Scope {
 
             // fullscreen transparent window; only the pill and the chevron receive input
             anchors { top: true; bottom: true; left: true; right: true }
+            // while dragging, the whole window is the input region so a fast cursor
+            // can't outrun the pill and fall onto click-through space
             mask: Region {
-                item: pill
+                item: win.dragging ? area : pill
                 Region { item: toggle }
             }
 

@@ -98,6 +98,7 @@ Scope {
         blur:           { min: 0,    max: 100,  def: 85,  step: 5,  unit: "%" },
         dim:            { min: 0,    max: 100,  def: 0,   step: 5,  unit: "%" },
         // input field
+        fieldScale:     { min: 50,   max: 200,  def: 100, step: 5,  unit: "%" },
         fieldWidth:     { min: 8,    max: 60,   def: 20,  step: 1,  unit: "%" },
         fieldHeight:    { min: 2,    max: 12,   def: 5,   step: 1,  unit: "%" },
         outlineWidth:   { min: 0,    max: 10,   def: 3,   step: 1,  unit: "px" },
@@ -1481,6 +1482,7 @@ Scope {
                 Grid {
                     visible: !root.isCollapsed("field")
                     width: parent.width; columns: 2; columnSpacing: 18 * card.u
+                    SliderRow { key: "fieldScale"; label: "Scale" }
                     SliderRow { key: "fieldWidth"; label: "Width" }
                     SliderRow { key: "fieldHeight"; label: "Height" }
                     SliderRow { key: "outlineWidth"; label: "Outline" }
@@ -1852,6 +1854,8 @@ Scope {
                 height: parent.height * root.cfg.fieldHeight / 100
                 radius: root.cfg.fieldRadius * lv.ui
                 color: "transparent"
+                scale: root.cfg.fieldScale / 100
+                transformOrigin: Item.Center
                 border.width: Math.round(root.cfg.outlineWidth * lv.ui)
                 border.color: root.checking ? root.colorOf("checkColor")
                             : root.failed   ? root.colorOf("failColor")

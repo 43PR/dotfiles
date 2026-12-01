@@ -555,6 +555,7 @@ Scope {
     // ---- small reusable components ---------------------------------------
     component ChipBtn: Rectangle {
         id: chip
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
         property real ui: 1
         property real tx: 1
         property string label: ""
@@ -578,6 +579,7 @@ Scope {
             id: chipArea
             anchors.fill: parent
             hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
             onClicked: chip.clicked()
         }
     }
@@ -765,6 +767,7 @@ Scope {
                             // close button, top right of the input box
                             Item {
                                 id: closeBtn
+                                HoverHandler { cursorShape: Qt.PointingHandCursor }
                                 width: root.px(22)
                                 height: width
                                 anchors.top: parent.top
@@ -954,15 +957,8 @@ Scope {
                     // Topmost overlay for wheel shortcuts (see root.handleWheel).
                     // Plain scroll passes through. Starts below the drag strip so
                     // the strip keeps its cursor.
-                    MouseArea {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        anchors.top: parent.top
-                        anchors.topMargin: dragArea.height
-                        z: 100
-                        acceptedButtons: Qt.NoButton   // never steals clicks
-                        onWheel: function (wheel) { root.handleWheel(wheel) }
+                    WheelHandler {
+                        onWheel: event => root.handleWheel(event)
                     }
                 }
 
@@ -1191,6 +1187,16 @@ Scope {
                         height: listBox.blockH
                         clip: true
 
+                        WheelHandler {
+                            onWheel: event => {
+                                root.handleWheel(event)
+                                if (!event.accepted && listBox.maxScroll > 0) {
+                                    listBox.scrollBy(event.angleDelta.y)
+                                    event.accepted = true
+                                }
+                            }
+                        }
+
                         Item {
                             id: scroller
                             y: -listBox.scrollY
@@ -1270,6 +1276,7 @@ Scope {
 
                                     Rectangle {
                                         id: check
+                                        HoverHandler { cursorShape: Qt.PointingHandCursor }
                                         width: root.px(15)
                                         height: width
                                         radius: root.px(8)
@@ -1293,6 +1300,7 @@ Scope {
 
                                         MouseArea {
                                             anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
                                             onClicked: root.toggleTodo(entry.index)
                                         }
                                     }
@@ -1325,7 +1333,7 @@ Scope {
                                             clip: true
 
                                             Component.onCompleted: titleEdit.text = entry.heading
-
+                                            HoverHandler { cursorShape: Qt.IBeamCursor }
                                             onTextChanged: {
                                                 if (titleEdit.activeFocus)
                                                     root.editHeading(entry.index, titleEdit.text)
@@ -1384,7 +1392,7 @@ Scope {
                                             textFormat: TextEdit.PlainText
 
                                             Component.onCompleted: edit.text = entry.title
-
+                                            HoverHandler { cursorShape: Qt.IBeamCursor }
                                             onTextChanged: {
                                                 if (edit.activeFocus)
                                                     root.editTodo(entry.index, edit.text)
@@ -1483,7 +1491,7 @@ Scope {
                                                     clip: true
 
                                                     onTextChanged: customBox.bad = false
-
+                                                    HoverHandler { cursorShape: Qt.IBeamCursor }
                                                     Keys.onPressed: function (e) {
                                                         if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
                                                             e.accepted = true
@@ -1529,6 +1537,7 @@ Scope {
                                         spacing: 5
                                         Item {
                                             id: collapseBtn
+                                            HoverHandler { cursorShape: Qt.PointingHandCursor }
                                             width: root.px(22)
                                             height: width
 
@@ -1545,11 +1554,13 @@ Scope {
                                                 id: collapseArea
                                                 anchors.fill: parent
                                                 hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
                                                 onClicked: root.toggleCollapsed(entry.index)
                                             }
                                         }
                                         Item {
                                             id: bellBtn
+                                            HoverHandler { cursorShape: Qt.PointingHandCursor }
                                             width: root.px(22)
                                             height: width
                                             visible: !entry.collapsed
@@ -1569,6 +1580,7 @@ Scope {
                                                 id: bellArea
                                                 anchors.fill: parent
                                                 hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
                                                 onClicked: {
                                                     entry.picking = !entry.picking
                                                     if (entry.picking)
@@ -1578,6 +1590,7 @@ Scope {
                                         }
                                         Item {
                                             id: delBtn
+                                            HoverHandler { cursorShape: Qt.PointingHandCursor }
                                             width: root.px(22)
                                             height: width
                                             visible: !entry.collapsed   
@@ -1594,6 +1607,7 @@ Scope {
                                                 id: delArea
                                                 anchors.fill: parent
                                                 hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
                                                 onClicked: root.removeTodo(entry.index)
                                             }
                                         }
@@ -1642,23 +1656,6 @@ Scope {
                                             root.moveTodo(entry.index, hit)
                                         }
                                     }
-                                }
-                            }
-                        }
-
-                        // Wheel shortcuts also work over the notes:
-                        //   Ctrl/Shift + wheel -> text size / scale
-                        //   plain wheel        -> scroll (only when the last column overflows)
-                        // Never steals clicks.
-                        MouseArea {
-                            anchors.fill: parent
-                            z: 100
-                            acceptedButtons: Qt.NoButton
-                            onWheel: function (wheel) {
-                                root.handleWheel(wheel)
-                                if (!wheel.accepted && listBox.maxScroll > 0) {
-                                    listBox.scrollBy(wheel.angleDelta.y)
-                                    wheel.accepted = true
                                 }
                             }
                         }

@@ -37,7 +37,7 @@ Item {
         notifBgOpacity: { min: 0,    max: 100,  def: 30,   step: 5,   unit: "%" },
         notifBgFadeTop:    { min: 0, max: 100,  def: 100,  step: 5,   unit: "%" },
         notifBgFadeBottom: { min: 0, max: 100,  def: 100,  step: 5,   unit: "%" },
-        notifBgZoom:       { min: 50, max: 300, def: 100,  step: 5,   unit: "%" },
+        notifBgZoom:       { min: 50, max: 300, def: 100,  step: 2,   unit: "%" },
         notifBgPosX:       { min: -100, max: 100, def: 0,  step: 1,   unit: "%" },
         notifBgPosY:       { min: -100, max: 100, def: 0,  step: 1,   unit: "%" },
         brightnessStep: { min: 1,    max: 20,   def: 5,    step: 1,   unit: "%" },
@@ -61,7 +61,8 @@ Item {
         soundEnabled: true,
         notifBgEnabled: false,
         scrollSwitch: true,
-        showCity: true
+        showCity: true,
+        notifTitleUpper: false
     })
     readonly property var boolKeys: Object.keys(boolDefaults)
 
@@ -834,6 +835,10 @@ Item {
                         ToggleRow {
                             label: "SEND TEST"; checked: false
                             onToggled: page.sendTestNotification()
+                        }
+                        ToggleRow {
+                            label: "UPPERCASE TITLE"; checked: page.val("notifTitleUpper")
+                            onToggled: v => page.set("notifTitleUpper", v)
                         }
                         BarSlider {
                             label: "ENTRIES PER GROUP"

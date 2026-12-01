@@ -27,7 +27,7 @@ Scope {
         notifBgOpacity: { min: 0,    max: 100,  def: 30,   step: 5,   unit: "%" },
         notifBgFadeTop:    { min: 0, max: 100,  def: 100,  step: 5,   unit: "%" },
         notifBgFadeBottom: { min: 0, max: 100,  def: 100,  step: 5,   unit: "%" },
-        notifBgZoom:       { min: 30, max: 300, def: 100,  step: 5,   unit: "%" },
+        notifBgZoom:       { min: 30, max: 300, def: 100,  step: 2,   unit: "%" },
         notifBgPosX:       { min: -100, max: 100, def: 0,  step: 1,   unit: "%" },
         notifBgPosY:       { min: -100, max: 100, def: 0,  step: 1,   unit: "%" },
         brightnessStep: { min: 1,    max: 20,   def: 5,    step: 1,   unit: "%" },
@@ -52,7 +52,8 @@ Scope {
         notifBgEnabled: false,
         syncOpacity: true,
         scrollSwitch: true,
-        showCity: true
+        showCity: true,
+        notifTitleUpper: false
     })
     readonly property var boolKeys: Object.keys(boolDefaults)
 
@@ -93,6 +94,7 @@ Scope {
     property bool syncOpacity: boolDefaults.syncOpacity
     property bool scrollSwitch: boolDefaults.scrollSwitch
     property bool showCity: boolDefaults.showCity
+    property bool notifTitleUpper: boolDefaults.notifTitleUpper
     // background picture shown centered behind the notification list
     readonly property string defaultNotifBg: ""
     property string notifBgPath: defaultNotifBg
@@ -1748,12 +1750,13 @@ Scope {
                                             anchors { left: parent.left; leftMargin: root.px(8); verticalCenter: parent.verticalCenter }
                                             sz: 13
                                             font.bold: true
-                                            text: "Notifications" + (history.count > 0 ? "  " + history.count : "")
+                                            text: (root.notifTitleUpper ? "NOTIFICATIONS" : "Notifications") + (history.count > 0 ? "  " + history.count : "")
                                         }
                                         Row {
                                             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                                             spacing: root.px(4)
                                             IconBtn {
+                                                visible: false
                                                 icon: root.soundEnabled ? "󰕾" : "󰖁"
                                                 tip: "Sound: " + (root.soundEnabled ? "ON" : "OFF")
                                                 rest: root.soundEnabled ? 0.08 : 0.3
@@ -1777,6 +1780,12 @@ Scope {
                                             IconBtn {
                                                 icon: "󰅖"
                                                 tip: "Close (Esc)"
+                                                tint: Theme.textDim
+                                                hoverTint: Theme.danger
+                                                restOpacity: 0.6
+                                                rest: 0
+                                                hot: 0
+                                                pointer: true
                                                 onClicked: root.closePanel()
                                             }
                                         }
@@ -2183,6 +2192,9 @@ Scope {
         property real rest: 0.08
         property real hot: 0.2
         property bool tipReady: false
+        property color hoverTint: tint
+        property bool pointer: false
+        property real restOpacity: 1
         signal clicked()
         width: root.px(base)
         height: width
@@ -2194,12 +2206,16 @@ Scope {
             text: b.icon
             font.family: Theme.iconFont
             font.pixelSize: Math.round(b.width * 0.54)
-            color: b.tint
+            color: area.containsMouse ? b.hoverTint : b.tint
+            opacity: area.containsMouse ? 1 : b.restOpacity
+            Behavior on color { ColorAnimation { duration: 120 } }
+            Behavior on opacity { NumberAnimation { duration: 120 } }
         }
         MouseArea {
             id: area
             anchors.fill: parent
             hoverEnabled: true
+            cursorShape: b.pointer ? Qt.PointingHandCursor : Qt.ArrowCursor
             onClicked: b.clicked()
             onContainsMouseChanged: {
                 b.tipReady = false

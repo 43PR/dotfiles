@@ -45,9 +45,13 @@ PanelWindow {
     readonly property var boolKeys: Object.keys(boolDefaults)
 
     // Wallpaper change transition (passed to commands.sh -> awww)
-    readonly property var transitions: ["fade", "wipe", "grow", "outer", "wave", "center", "any", "random"]
+    readonly property var transitions: ["none", "simple", "fade", "left", "right", "top", "bottom", "wipe", "wave", "grow", "center", "any", "outer", "random"]
     readonly property string transitionDefault: "outer"
     property string transition: transitionDefault
+
+    readonly property var resizeModes: ["fill", "fit", "stretch", "center"]
+    readonly property string resizeDefault: "fill"
+    property string resize: resizeDefault
 
     // tileCount follows config.json (number_of_pictures) until you change it in the menu.
     property real tileCount: configs.number_of_pictures
@@ -205,6 +209,7 @@ PanelWindow {
         numKeys.some(k => Math.abs(main[k] - defOf(k)) > 1e-6)
         || boolKeys.some(k => main[k] !== boolDefaults[k])
         || transition !== transitionDefault
+        || resize !== resizeDefault
 
     function snap(key, v) {
         var s = numSpec[key]
@@ -219,12 +224,19 @@ PanelWindow {
         var s = numSpec[key]
         return (v * s.mult).toFixed(s.dec) + s.unit
     }
-
+    // Re-applies the current wallpaper with the selected fit mode: no transition, no theme re-run.
+    function applyResizeLive() {
+        Quickshell.execDetached(["bash", "-c",
+            'f="$HOME/.cache/43pr/last-wallpaper"; [ -f "$f" ] || exit 0; exec bash "$1" "$(cat "$f")" none 0 notheme "$2"',
+            "_", Quickshell.shellPath("commands.sh"), main.resize])
+    }
     // Note: menuZoom and the panel position are deliberately not reset here.
     function resetAll() {
         numKeys.forEach(k => main[k] = defOf(k))
         boolKeys.forEach(k => main[k] = boolDefaults[k])
         transition = transitionDefault
+        resize = resizeDefault
+        applyResizeLive()
         saveState()
     }
 
@@ -235,6 +247,7 @@ PanelWindow {
         numKeys.forEach(k => { if (Math.abs(main[k] - defOf(k)) > 1e-6) s[k] = main[k] })
         boolKeys.forEach(k => { if (main[k] !== boolDefaults[k]) s[k] = main[k] })
         if (transition !== transitionDefault) s.transition = transition
+        if (resize !== resizeDefault) s.resize = resize
         if (Math.abs(menuZoom - 1) > 1e-6) s.menuZoom = menuZoom
         if (panelX >= 0 && panelY >= 0) { s.panelX = panelX; s.panelY = panelY }
         stateFile.setText(JSON.stringify(s))
@@ -252,6 +265,8 @@ PanelWindow {
                 main.boolKeys.forEach(k => { if (typeof s[k] === "boolean") main[k] = s[k] })
                 if (typeof s.transition === "string" && main.transitions.indexOf(s.transition) >= 0)
                     main.transition = s.transition
+                if (typeof s.resize === "string" && main.resizeModes.indexOf(s.resize) >= 0)
+                    main.resize = s.resize
                 if (typeof s.menuZoom === "number")
                     main.menuZoom = Math.max(main.menuZoomMin, Math.min(main.menuZoomMax, s.menuZoom))
                 if (typeof s.panelX === "number" && typeof s.panelY === "number") {
@@ -511,7 +526,7 @@ PanelWindow {
             if (n <= 0) return
             Quickshell.execDetached(["bash", Quickshell.shellPath("commands.sh"),
                 folderModel.get(mod(selectedIndex, n), "filePath"),
-                main.transition, String(main.transitionDuration)])
+                main.transition, String(main.transitionDuration), "", main.resize])
             Qt.quit()
         }
 
@@ -974,6 +989,12 @@ PanelWindow {
                         onPicked: v => { main.transition = v; main.saveState() }
                     }
                     SliderRow { key: "transitionDuration"; label: "Transition duration" }
+                    ChoiceRow {
+                        label: "Fit mode"
+                        options: main.resizeModes
+                        current: main.resize
+                        onPicked: v => { main.resize = v; main.saveState(); main.applyResizeLive() }
+                    }
                 }
             }
             // Scrollbar lives outside the Flickable content so it doesn't scroll away.

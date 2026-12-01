@@ -49,24 +49,24 @@ Scope {
         flyoutTrack:   { min: 2,   max: 16,    def: 5,    step: 1,   unit: "px" },
         flyoutPad:     { min: 4,   max: 40,    def: 20,   step: 2,   unit: "px" },
         fadeMs:        { min: 0,   max: 1500,  def: 150,  step: 25,  unit: " ms" },
-        bgOpacity:     { min: 0,   max: 100,   def: Math.max(10, Math.round((Theme.bg.a ?? 1) * 20) * 5),     step: 5, unit: "%" },
-        flyoutBgOpacity: { min: 0,   max: 100,   def: Math.max(10, Math.round((Theme.bg.a ?? 1) * 20) * 5),     step: 5, unit: "%" },
-        artOpacity:    { min: 0,   max: 100,   def: Math.max(20, Math.round((Theme.bgAlpha ?? 1) * 20) * 5), step: 5, unit: "%" },
-        barOpacity:    { min: 0,   max: 100,   def: 90,   step: 5,   unit: "%" },
-        barDimOpacity: { min: 0,   max: 100,   def: 30,   step: 5,   unit: "%" },
+        bgOpacity:     { min: 0,   max: 100,   def: 45,   step: 5,   unit: "%" },
+        flyoutBgOpacity: { min: 0, max: 100,   def: 45,   step: 5,   unit: "%" },
+        artOpacity:    { min: 0,   max: 100,   def: 45,   step: 5,   unit: "%" },
+        barOpacity:    { min: 0,   max: 100,   def: 65,   step: 5,   unit: "%" },
+        barDimOpacity: { min: 0,   max: 100,   def: 40,   step: 5,   unit: "%" },
         mediaTextSize: { min: 8,   max: 28,    def: 13,   step: 1,   unit: "px" },
-        borderOpacity: { min: 0,   max: 100,   def: 12,   step: 1,   unit: "%" },
-        controlsSize:  { min: 50,  max: 200,   def: 100,  step: 5,   unit: "%" },
-        controlsOpacity: { min: 0, max: 100,   def: 100,  step: 5,   unit: "%" }
+        borderOpacity: { min: 0,   max: 100,   def: 32,   step: 1,   unit: "%" },
+        controlsSize:  { min: 50,  max: 200,   def: 90,   step: 5,   unit: "%" },
+        controlsOpacity: { min: 0, max: 100,   def: 70,   step: 5,   unit: "%" }
     })
     readonly property var numKeys: Object.keys(numSpec)
 
     readonly property var boolDefaults: ({
         volOsd: true, mediaOsd: true, brightOsd: true,
         flyoutIcon: true, flyoutPercent: true, flyoutBorder: false,
-        showTips: true, showTitle: true, showArtist: true, showBar: true, showVisualizer: true,
-        trackChangeOsd: true, showArt: true, showControls: true, musicOnly: true, artistBelow: false,
-        portrait: true, showBorder: false, controlsBorder: false
+        showTips: false, showTitle: true, showArtist: true, showBar: true, showVisualizer: true,
+        trackChangeOsd: true, showArt: false, showControls: true, musicOnly: true, artistBelow: false,
+        portrait: false, showBorder: true, controlsBorder: true
     })
     readonly property var boolKeys: Object.keys(boolDefaults)
     readonly property var posKeys: ["offsetX", "offsetY", "volOffsetX", "volOffsetY", "brightOffsetX", "brightOffsetY"]
@@ -130,11 +130,11 @@ Scope {
     ]
     readonly property var colorDefaults: ({
         mediaBgColor:      "bg",
-        mediaBorderColor:  "text",
+        mediaBorderColor:  "accent2",
         titleColor:        "text",
         artistColor:       "text",
         controlsColor:     "text",
-        barColor:          "text",
+        barColor:          "accent2",
         flyoutBgColor:     "bg",
         flyoutBorderColor: "text",
         flyoutIconColor:   "text",
@@ -678,7 +678,7 @@ Scope {
     // ---- collapsed settings sections (saved in the state file) ----
     // Advanced groups start folded; anything the user toggles is remembered.
     // Not part of "Reset all".
-    property var collapsedSections: ({ opacity: true, viz: true, colors: true })
+    property var collapsedSections: ({ pos: true, show: true, vol: true, viz: true })
     function isCollapsed(k) { return collapsedSections[k] === true }
     function toggleSection(k) {
         var o = Object.assign({}, collapsedSections)
@@ -832,10 +832,13 @@ Scope {
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
             // Every visible card (plus the hint bar of the focused one) takes input.
+            // While dragging, the whole window takes input so a fast cursor can't
+            // outrun the card and fall onto click-through space.
             mask: Region {
                 Region { item: flyout.open ? hitVol : null }
                 Region { item: mediaPanel.open ? hitMedia : null }
                 Region { item: brightPanel.open ? hitBright : null }
+                Region { item: root.dragging ? scene : null }
             }
 
             onWidthChanged: root.winW = width
@@ -1336,7 +1339,9 @@ Scope {
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
 
             // Only the panel receives input; everything else passes through.
-            mask: Region { item: panel }
+            // While dragging the header / footer, the whole window takes input so a
+            // fast cursor can't outrun the panel.
+            mask: Region { item: (headDrag.pressed || footDrag.pressed) ? sScene : panel }
 
             // Shares the scale with the reusable components (they read host.menuUi).
             Binding { target: root; property: "menuUi"; value: settingsWin.u }
