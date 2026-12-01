@@ -35,7 +35,8 @@ Scope {
         nightStep:      { min: 50,   max: 500,  def: 100,  step: 50,  unit: " K" },
         tiltStrength:   { min: 0,    max: 15,   def: 1,    step: 1,   unit: "" },
         notifTextSize:  { min: 70,   max: 200,  def: 100,  step: 5,   unit: "%" },
-        quickColumns:   { min: 2,    max: 8,    def: 6,    step: 1,   unit: "" }
+        quickColumns:   { min: 2,    max: 8,    def: 6,    step: 1,   unit: "" },
+        quickTileOpacity: { min: 0,  max: 60,   def: 5,    step: 1,   unit: "%" }
     })
     readonly property var numKeys: Object.keys(numSpec)
     readonly property var boolDefaults: ({
@@ -53,7 +54,8 @@ Scope {
         syncOpacity: true,
         scrollSwitch: true,
         showCity: true,
-        notifTitleUpper: false
+        notifTitleUpper: false,
+        quickAutoFit: true
     })
     readonly property var boolKeys: Object.keys(boolDefaults)
 
@@ -79,6 +81,7 @@ Scope {
     property int tiltStrength: numSpec.tiltStrength.def
     property int notifTextSize: numSpec.notifTextSize.def
     property int quickColumns: numSpec.quickColumns.def
+    property int quickTileOpacity: numSpec.quickTileOpacity.def
 
     property bool showCalendar: boolDefaults.showCalendar
     property bool showQuick: boolDefaults.showQuick
@@ -95,6 +98,11 @@ Scope {
     property bool scrollSwitch: boolDefaults.scrollSwitch
     property bool showCity: boolDefaults.showCity
     property bool notifTitleUpper: boolDefaults.notifTitleUpper
+    property bool quickAutoFit: boolDefaults.quickAutoFit
+    // columns actually used by the tile grid
+    readonly property int effectiveColumns: quickAutoFit
+                                            ? Math.max(1, visibleTiles.length)
+                                            : quickColumns
     // background picture shown centered behind the notification list
     readonly property string defaultNotifBg: ""
     property string notifBgPath: defaultNotifBg
@@ -1699,7 +1707,7 @@ Scope {
                                         id: tileGrid
                                         visible: root.visibleTiles.length > 0
                                         width: parent.width
-                                        columns: root.quickColumns
+                                        columns: root.effectiveColumns
                                         rowSpacing: root.px(8)
                                         columnSpacing: root.px(8)
 
@@ -1708,7 +1716,7 @@ Scope {
                                             delegate: SpTile {
                                                 id: tile
                                                 required property var modelData
-                                                width: Math.floor((tileGrid.width - (root.quickColumns - 1) * tileGrid.columnSpacing) / root.quickColumns)
+                                                width: Math.floor((tileGrid.width - (root.effectiveColumns - 1) * tileGrid.columnSpacing) / root.effectiveColumns)
                                                 icon: root.iconFor(modelData.name)
                                                 label: modelData.short
                                                 sub: root.subText(modelData.name)
@@ -2253,7 +2261,8 @@ Scope {
         activeFocusOnTab: true
         height: root.px(root.showTileLabels ? 52 : 40)
         radius: root.px(12)
-        color: Theme.alpha(Theme.text, tlArea.pressed ? 0.16 : (tlArea.containsMouse || tl.activeFocus) ? 0.1 : 0.06)
+        color: Theme.alpha(Theme.text, Math.min(1, root.quickTileOpacity / 100
+                                                   + (tlArea.pressed ? 0.10 : (tlArea.containsMouse || tl.activeFocus) ? 0.04 : 0)))
         border.width: tl.activeFocus ? 1 : 0
         border.color: root.cAccent
         Behavior on color { ColorAnimation { duration: 100 } }
@@ -2314,6 +2323,7 @@ Scope {
             id: tlArea
             anchors.fill: parent
             hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
             onClicked: { tl.forceActiveFocus(); tl.clicked() }
         }
     }

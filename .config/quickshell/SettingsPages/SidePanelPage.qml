@@ -44,7 +44,8 @@ Item {
         nightStep:      { min: 50,   max: 500,  def: 100,  step: 50,  unit: " K" },
         tiltStrength:   { min: 0,    max: 15,   def: 1,    step: 1,   unit: "" },
         notifTextSize:  { min: 70,   max: 200,  def: 100,  step: 5,   unit: "%" },
-        quickColumns:   { min: 2,    max: 8,    def: 6,    step: 1,   unit: "" }
+        quickColumns:   { min: 2,    max: 8,    def: 6,    step: 1,   unit: "" },
+        quickTileOpacity: { min: 0,  max: 60,   def: 5,    step: 1,   unit: "%" }
     })
     readonly property var numKeys: Object.keys(numSpec)
     readonly property var boolDefaults: ({
@@ -62,7 +63,8 @@ Item {
         notifBgEnabled: false,
         scrollSwitch: true,
         showCity: true,
-        notifTitleUpper: false
+        notifTitleUpper: false,
+        quickAutoFit: true
     })
     readonly property var boolKeys: Object.keys(boolDefaults)
 
@@ -773,17 +775,29 @@ Item {
                             onMoved: v => page.set("nightStep", v)
                         }
                         BarSlider {
+                            enabled: !page.val("quickAutoFit")
                             label: "COLUMNS"
                             from: page.numSpec.quickColumns.min; to: page.numSpec.quickColumns.max
                             step: page.numSpec.quickColumns.step; unit: page.numSpec.quickColumns.unit
                             value: page.val("quickColumns")
                             onMoved: v => page.set("quickColumns", v)
                         }
+                        BarSlider {
+                            label: "TILE OPACITY"
+                            from: page.numSpec.quickTileOpacity.min; to: page.numSpec.quickTileOpacity.max
+                            step: page.numSpec.quickTileOpacity.step; unit: page.numSpec.quickTileOpacity.unit
+                            value: page.val("quickTileOpacity")
+                            onMoved: v => page.set("quickTileOpacity", v)
+                        }
                     }
                     Cols {
                         ToggleRow {
                             label: "SHOW TILE LABELS"; checked: page.val("showTileLabels")
                             onToggled: v => page.set("showTileLabels", v)
+                        }
+                        ToggleRow {
+                            label: "AUTO FIT COLUMNS"; checked: page.val("quickAutoFit")
+                            onToggled: v => page.set("quickAutoFit", v)
                         }
                     }
                     Divider {}
