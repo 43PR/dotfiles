@@ -26,6 +26,8 @@ Item {
     property var tryAddReminder: null         // function (dayTs, clockStr, text) -> bool
     property bool scrollSwitch: true          // scroll over the block switches calendar / weather
     property bool showCity: true              // show the city name under the temperature
+    property bool calUpper: false             // uppercase calendar text
+    property bool showDate: true              // weekday + date beside the clock
 
     signal modeRequested(string m)
     signal monthOffsetRequested(int v)
@@ -35,6 +37,7 @@ Item {
     function px(n) { return Math.round(n * ui) }
     function fs(n) { return Math.round(n * ui * tx) }
     function pad2(n) { return String(n).padStart(2, "0") }
+    function cs(s) { return calUpper ? String(s).toUpperCase() : s }
 
     readonly property string icLeft: "\uDB80\uDD41"
     readonly property string icRight: "\uDB80\uDD42"
@@ -52,7 +55,7 @@ Item {
         let t = pad2(h) + ":" + pad2(d.getMinutes())
         if (clockSeconds)
             t += "<span style=\"font-size:" + Math.round(fs(30) * 0.55) + "px\">:" + pad2(d.getSeconds()) + "</span>"
-        return clock24 ? t : t + " " + (d.getHours() >= 12 ? "pm" : "am")
+        return clock24 ? t : t + " " + cs(d.getHours() >= 12 ? "pm" : "am")
     }
     function remindersOn(dayTs) {
         const s = new Date(dayTs)
@@ -362,7 +365,7 @@ Item {
     }
 
     // ───────────────────────── layout ─────────────────────────
-    implicitHeight: col.implicitHeight
+    implicitHeight: Math.ceil(col.implicitHeight)
 
     Column {
         id: col
@@ -381,7 +384,7 @@ Item {
         Item {
             id: stage
             width: parent.width
-            height: calView.implicitHeight
+            height: Math.ceil(calView.implicitHeight)
             clip: true
 
             // ═════════════ calendar view ═════════════
@@ -425,7 +428,7 @@ Item {
                 // clock centered, weekday + "Month day" on the right
                 Item {
                     width: parent.width
-                    height: Math.max(clockLbl.implicitHeight, dateLbl.implicitHeight)
+                    height: Math.ceil(Math.max(clockLbl.implicitHeight, dateLbl.implicitHeight))
 
                     Lbl {
                         id: clockLbl
@@ -445,11 +448,12 @@ Item {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.verticalCenterOffset: cw.px(4)
+                        visible: cw.showDate
                         horizontalAlignment: Text.AlignRight
                         sz: 12
                         color: Theme.textDim
                         elide: Text.ElideNone
-                        text: Qt.formatDate(cw.now, "dddd") + "\n" + Qt.formatDate(cw.now, "MMMM d")
+                        text: cw.cs(Qt.formatDate(cw.now, "dddd") + "\n" + Qt.formatDate(cw.now, "MMMM d"))
                     }
                 }
 
@@ -479,7 +483,7 @@ Item {
                             font.bold: true
                             font.family: Theme.fontFamily
                             color: titleMa.containsMouse ? cw.accent : Theme.text
-                            text: Qt.formatDate(calView.view, "MMMM yyyy")
+                            text: cw.cs(Qt.formatDate(calView.view, "MMMM yyyy"))
                         }
                         MouseArea {
                             id: titleMa
@@ -510,7 +514,7 @@ Item {
                             horizontalAlignment: Text.AlignHCenter
                             sz: 11
                             color: Theme.textDim
-                            text: Qt.locale().dayName((index + calView.firstDay) % 7, Locale.ShortFormat)
+                            text: cw.cs(Qt.locale().dayName((index + calView.firstDay) % 7, Locale.ShortFormat))
                         }
                     }
                 }
@@ -602,7 +606,7 @@ Item {
                         width: parent.width
                         sz: 11
                         font.bold: true
-                        text: cw.selTs >= 0 ? Qt.formatDate(new Date(cw.selTs), "dddd, d MMMM") : ""
+                        text: cw.selTs >= 0 ? cw.cs(Qt.formatDate(new Date(cw.selTs), "dddd, d MMMM")) : ""
                     }
 
                     Repeater {

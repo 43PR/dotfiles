@@ -23,6 +23,7 @@ Scope {
     property real suspendIconScale: 0.8
     property real logoutIconScale: 1.0
     property real hibernateIconScale: 1.1
+    property real lockIconScale: 1.0
 
     property real iconOffsetX: 1
 
@@ -101,6 +102,7 @@ Scope {
         animMs:       { min: 0,   max: 500, def: 200, step: 10, unit: " ms" },
         cardWidth:    { min: 60,  max: 700, def: 275, step: 5, unit: "px" },
         itemHeight:   { min: 40,  max: 120, def: 52,  step: 4,  unit: "px" },
+        itemWidth:    { min: 24,  max: 200, def: 52,  step: 4,  unit: "px" },
         itemSpacing:  { min: 0,   max: 24,  def: 24,  step: 2,  unit: "px" },
         panelPadding: { min: 0,   max: 24,  def: 0,   step: 2,  unit: "px" },
         topGap:       { min: 0,   max: 120, def: 12,  step: 4,  unit: "px" },
@@ -137,7 +139,8 @@ Scope {
         confirmDangerous: false,
         wrapNav: true,
         hoverSelect: true,
-        closeOnOutside: true
+        closeOnOutside: true,
+        autoFit: true
     })
     readonly property var boolKeys: Object.keys(boolDefaults)
 
@@ -181,7 +184,7 @@ Scope {
     })
     readonly property var colorKeys: Object.keys(colorDefaults)
     readonly property var posDefaults: ({ offsetX: -1280.0273437500005, offsetY: 448.54296875 })
-    readonly property var hiddenDefaults: ["hibernate"]
+    readonly property var hiddenDefaults: ["hibernate", "lock"]
     property real offsetX: posDefaults.offsetX
     property real offsetY: posDefaults.offsetY
 
@@ -189,6 +192,7 @@ Scope {
     property int animMs: numSpec.animMs.def
     property int cardWidth: numSpec.cardWidth.def
     property int itemHeight: numSpec.itemHeight.def
+    property int itemWidth: numSpec.itemWidth.def
     property int itemSpacing: numSpec.itemSpacing.def
     property int panelPadding: numSpec.panelPadding.def
     property int topGap: numSpec.topGap.def
@@ -222,6 +226,7 @@ Scope {
     property bool wrapNav: boolDefaults.wrapNav
     property bool hoverSelect: boolDefaults.hoverSelect
     property bool closeOnOutside: boolDefaults.closeOnOutside
+    property bool autoFit: boolDefaults.autoFit
 
     property string accentSource: "accent"
 
@@ -325,9 +330,17 @@ Scope {
     // Offsets that put the (scaled) panel in the middle of the screen.
     // The panel is anchored top/right and scaled from its top-right corner,
     // so: right edge = winW - sideGap + offsetX, top edge = topGap + offsetY.
+    // Horizontal + auto fit: width follows the number of buttons, so each
+    // button stays itemWidth wide. Otherwise the Width slider is used.
+    readonly property int panelWidth: (autoFit && horizontal)
+        ? visibleActions.length * itemWidth
+          + Math.max(0, visibleActions.length - 1) * itemSpacing
+          + 2 * panelPadding
+        : cardWidth
+
     readonly property real panelScale: menuSize / 100
     readonly property real centerOffsetX: winW > 0
-        ? sideGap - winW / 2 + cardWidth * panelScale / 2
+        ? sideGap - winW / 2 + panelWidth * panelScale / 2
         : posDefaults.offsetX
     readonly property real centerOffsetY: (winH > 0 && panelH > 0)
         ? winH / 2 - panelH * panelScale / 2 - topGap
@@ -359,6 +372,7 @@ Scope {
         { name: "shutdown",  label: "Shut down", glyph: "\udb81\udc25", key: "s", danger: true,  cmd: ["systemctl", "poweroff"] },
         { name: "reboot",    label: "Reboot",    glyph: "\uead2", key: "r", danger: true,  cmd: ["systemctl", "reboot"] },
         { name: "suspend",   label: "Suspend",   glyph: "\uf186",       key: "z", danger: false, cmd: ["systemctl", "suspend"] },
+        { name: "lock",      label: "Lock",      glyph: "\uf456", key: "l", danger: false, cmd: ["qs", "ipc", "call", "lock", "lock"] },
         { name: "logout",    label: "Log out",   glyph: "\udb80\udf43", key: "e", danger: true,  dispatch: "hl.dsp.exit()" },
         { name: "hibernate", label: "Hibernate", glyph: "\udb82\udd01", key: "h", danger: false, cmd: ["systemctl", "hibernate"] }
     ]
@@ -526,6 +540,7 @@ Scope {
     }
 
     function toggleAction(name) {
+        var oldW = root.panelWidth
         var h = root.hiddenNames.slice()
         var i = h.indexOf(name)
         if (i >= 0)
@@ -533,6 +548,10 @@ Scope {
         else if (root.visibleActions.length > 1)
             h.push(name)
         root.hiddenNames = h
+        // keep the panel's centre where it was when its width changes
+        var dw = root.panelWidth - oldW
+        if (dw !== 0 && root.showing)
+            root.setPosition(root.offsetX + dw * root.panelScale / 2, root.offsetY)
         if (root.currentIndex >= root.visibleActions.length)
             root.currentIndex = 0
         root.saveState()
@@ -581,7 +600,7 @@ Scope {
         var s = root.menuSize / 100
         var kv = root.keepVisible
         var minX = kv - root.winW + root.sideGap
-        var maxX = root.sideGap + root.cardWidth * s - kv
+        var maxX = root.sideGap + root.panelWidth * s - kv
         var minY = root.edgeGap - root.topGap
         var maxY = Math.max(minY, root.winH - kv - root.topGap)
         root.offsetX = Math.max(minX, Math.min(maxX, x))
@@ -854,7 +873,7 @@ Scope {
 
                 Rectangle {
                     id: panel
-                    width: root.cardWidth
+                    width: root.panelWidth
                     height: panelCol.height + 2 * root.panelPadding
                     radius: root.panelRadius
                     color: root.panelColor
@@ -1353,7 +1372,9 @@ Scope {
                                     checked: root.showKeyHints
                                     enabled: !root.horizontal
                                 }
-                                CustomizationSettings.SliderRow { host: root; key: "cardWidth"; label: "Width" }
+                                CustomizationSettings.ToggleRow { host: root; key: "autoFit"; label: "Auto fit"; checked: root.autoFit }
+                                CustomizationSettings.SliderRow { host: root; key: "itemWidth"; label: "Item width"; enabled: root.autoFit && root.horizontal }
+                                CustomizationSettings.SliderRow { host: root; key: "cardWidth"; label: "Width"; enabled: !(root.autoFit && root.horizontal) }
                                 CustomizationSettings.SliderRow { host: root; key: "itemHeight"; label: "Item height" }
                                 CustomizationSettings.SliderRow { host: root; key: "itemSpacing"; label: "Item spacing" }
                                 CustomizationSettings.SliderRow { host: root; key: "panelPadding"; label: "Panel padding" }

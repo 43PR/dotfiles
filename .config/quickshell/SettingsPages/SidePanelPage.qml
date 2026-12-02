@@ -27,8 +27,8 @@ Item {
         uiScale:        { min: 70,   max: 160,  def: 90,   step: 5,   unit: "%" },
         textSize:       { min: 70,   max: 160,  def: 80,   step: 5,   unit: "%" },
         panelWidth:     { min: 280,  max: 520,  def: 340,  step: 5,   unit: "px" },
-        panelHeight:    { min: 30,   max: 100,  def: 100,  step: 5,   unit: "%" },
-        notifsHeight:   { min: 0,    max: 800,  def: 775,  step: 5,   unit: "px" },
+        panelHeight:    { min: 30,   max: 100,  def: 100,  step: 1,   unit: "%" },
+        notifsHeight:   { min: 0,    max: 800,  def: 775,  step: 1,   unit: "px" },
         cornerRadius:   { min: 0,    max: 40,   def: 16,   step: 2,   unit: "px" },
         bgOpacity:      { min: 0,    max: 100,  def: 70,   step: 5,   unit: "%" },
         borderOpacity:  { min: 0,    max: 100,  def: 100,  step: 5,   unit: "%" },
@@ -45,7 +45,8 @@ Item {
         tiltStrength:   { min: 0,    max: 15,   def: 1,    step: 1,   unit: "" },
         notifTextSize:  { min: 70,   max: 200,  def: 100,  step: 5,   unit: "%" },
         quickColumns:   { min: 2,    max: 8,    def: 6,    step: 1,   unit: "" },
-        quickTileOpacity: { min: 0,  max: 60,   def: 5,    step: 1,   unit: "%" }
+        quickTileOpacity: { min: 0,  max: 60,   def: 5,    step: 1,   unit: "%" },
+        edgeMargin:     { min: 0,    max: 60,   def: 8,    step: 1,   unit: "px" }
     })
     readonly property var numKeys: Object.keys(numSpec)
     readonly property var boolDefaults: ({
@@ -64,7 +65,9 @@ Item {
         scrollSwitch: true,
         showCity: true,
         notifTitleUpper: false,
-        quickAutoFit: true
+        quickAutoFit: true,
+        calUpper: false,
+        showDate: true
     })
     readonly property var boolKeys: Object.keys(boolDefaults)
 
@@ -629,6 +632,13 @@ Item {
                             onMoved: v => page.set("cornerRadius", v)
                         }
                         BarSlider {
+                            label: "EDGE MARGIN"
+                            from: page.numSpec.edgeMargin.min; to: page.numSpec.edgeMargin.max
+                            step: page.numSpec.edgeMargin.step; unit: " " + page.numSpec.edgeMargin.unit
+                            value: page.val("edgeMargin")
+                            onMoved: v => page.set("edgeMargin", v)
+                        }
+                        BarSlider {
                             enabled: !page.val("syncOpacity")
                             label: "BG OPACITY"
                             from: page.numSpec.bgOpacity.min; to: page.numSpec.bgOpacity.max
@@ -737,6 +747,17 @@ Item {
                             labels: page.viewLabels
                             current: page.val("defaultView")
                             onPicked: v => page.set("defaultView", v)
+                        }
+                    }
+                    Cols {
+                        cols: 3
+                        ToggleRow {
+                            label: "UPPERCASE TEXT"; checked: page.val("calUpper")
+                            onToggled: v => page.set("calUpper", v)
+                        }
+                        ToggleRow {
+                            label: "SHOW DATE"; checked: page.val("showDate")
+                            onToggled: v => page.set("showDate", v)
                         }
                     }
                     Note {

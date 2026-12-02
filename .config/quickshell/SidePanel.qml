@@ -17,8 +17,8 @@ Scope {
         uiScale:        { min: 70,   max: 160,  def: 90,   step: 5,   unit: "%" },
         textSize:       { min: 70,   max: 160,  def: 80,   step: 5,   unit: "%" },
         panelWidth:     { min: 280,  max: 520,  def: 340,  step: 5,   unit: "px" },
-        panelHeight:    { min: 30,   max: 100,  def: 100,  step: 5,   unit: "%" },
-        notifsHeight:   { min: 0,    max: 800,  def: 775,  step: 5,   unit: "px" },
+        panelHeight:    { min: 30,   max: 100,  def: 100,  step: 1,   unit: "%" },
+        notifsHeight:   { min: 0,    max: 800,  def: 775,  step: 1,   unit: "px" },
         cornerRadius:   { min: 0,    max: 40,   def: 16,   step: 2,   unit: "px" },
         bgOpacity:      { min: 0,    max: 100,  def: 70,   step: 5,   unit: "%" },
         borderOpacity:  { min: 0,    max: 100,  def: 100,  step: 5,   unit: "%" },
@@ -36,7 +36,8 @@ Scope {
         tiltStrength:   { min: 0,    max: 15,   def: 1,    step: 1,   unit: "" },
         notifTextSize:  { min: 70,   max: 200,  def: 100,  step: 5,   unit: "%" },
         quickColumns:   { min: 2,    max: 8,    def: 6,    step: 1,   unit: "" },
-        quickTileOpacity: { min: 0,  max: 60,   def: 5,    step: 1,   unit: "%" }
+        quickTileOpacity: { min: 0,  max: 60,   def: 5,    step: 1,   unit: "%" },
+        edgeMargin:     { min: 0,    max: 60,   def: 8,    step: 1,   unit: "px" }
     })
     readonly property var numKeys: Object.keys(numSpec)
     readonly property var boolDefaults: ({
@@ -55,7 +56,9 @@ Scope {
         scrollSwitch: true,
         showCity: true,
         notifTitleUpper: false,
-        quickAutoFit: true
+        quickAutoFit: true,
+        calUpper: false,
+        showDate: true
     })
     readonly property var boolKeys: Object.keys(boolDefaults)
 
@@ -82,6 +85,7 @@ Scope {
     property int notifTextSize: numSpec.notifTextSize.def
     property int quickColumns: numSpec.quickColumns.def
     property int quickTileOpacity: numSpec.quickTileOpacity.def
+    property int edgeMargin: numSpec.edgeMargin.def
 
     property bool showCalendar: boolDefaults.showCalendar
     property bool showQuick: boolDefaults.showQuick
@@ -99,6 +103,8 @@ Scope {
     property bool showCity: boolDefaults.showCity
     property bool notifTitleUpper: boolDefaults.notifTitleUpper
     property bool quickAutoFit: boolDefaults.quickAutoFit
+    property bool calUpper: boolDefaults.calUpper
+    property bool showDate: boolDefaults.showDate
     // columns actually used by the tile grid
     readonly property int effectiveColumns: quickAutoFit
                                             ? Math.max(1, visibleTiles.length)
@@ -1531,15 +1537,16 @@ Scope {
                                                      : root.panelSide === "left"
                     // full gap only when the panel is on the same side as a vertical bar
                     readonly property real sideGap: (root.vert && leftSide === (root.sidePos === "left"))
-                                                    ? root.edgePx + 6 : 8
+                                                    ? root.edgePx + Math.max(0, root.edgeMargin - 2)
+                                                    : root.edgeMargin
                     readonly property real maxH: (win.height - (root.vert ? 0 : root.edgePx + 4)) * root.panelHeight / 100
                     readonly property int fullW: Math.round(root.panelWidth * root.ui)
-                    readonly property int fullH: root.notifsHeight > 0
-                    ? Math.min(panel.implicitHeight, maxH)
-                    : maxH
+                    readonly property int fullH: Math.round(root.notifsHeight > 0
+                                                            ? Math.min(panel.implicitHeight, maxH)
+                                                            : maxH)
 
                     width: fullW
-                    height: Math.round(fullH)
+                    height: fullH
 
                     open: life.opened && root.panelOpen
                     cacheContent: false
@@ -1553,7 +1560,7 @@ Scope {
                     // hugs the left or right screen edge; vertical bars keep their own side
                     x: Math.round(leftSide ? sideGap : win.width - fullW - sideGap)
                     y: Math.round(root.vert
-                        ? Math.max(0, Math.min(win.height - fullH, along - fullH / 2))
+                        ? Math.max(0, Math.min(win.height - fullH, along - Math.floor(fullH / 2)))
                         : (root.sidePos === "top" ? root.edgePx + 4
                                                   : win.height - root.edgePx - 4 - fullH))
 
@@ -1632,7 +1639,8 @@ Scope {
                         Column {
                             id: mainCol
                             x: panel.pad
-                            y: panel.pad
+                            // centred so top and bottom padding are always equal
+                            y: Math.max(0, Math.round((panel.height - height) / 2))
                             width: panel.width - 2 * panel.pad
                             spacing: root.px(12)
 
@@ -1665,7 +1673,7 @@ Scope {
                                     }
                                     return h + Math.max(0, n - 1) * spacing
                                 }
-                                height: totalH()
+                                height: Math.ceil(totalH())
                                 // ---- calendar + weather (CalendarWeather.qml) ----
                                 CalendarWeather {
                                     id: calBox
@@ -1680,6 +1688,8 @@ Scope {
                                     mode: root.calMode
                                     scrollSwitch: root.scrollSwitch
                                     showCity: root.showCity
+                                    calUpper: root.calUpper
+                                    showDate: root.showDate
                                     now: clk.date
                                     weekMonday: root.weekMonday
                                     clock24: root.clock24
