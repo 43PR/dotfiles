@@ -1202,6 +1202,7 @@ Scope {
         function isDnd(): bool { return root.dnd }
         function sound(): void { root.toggleSound() }
         function collapseAll(): void { root.toggleCollapseAll() }
+        function settings(): void { Quickshell.execDetached(["qs", "ipc", "call", "notifsettings", "toggle"]) }
     }
     IpcHandler {
         target: "qa"

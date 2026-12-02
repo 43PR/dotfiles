@@ -15,4 +15,5 @@ ShellRoot {
     ColorPicker {}
     DisplayGuard {}
     Lock {}
+    CursorTrail {}
 }

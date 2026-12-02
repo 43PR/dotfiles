@@ -394,6 +394,20 @@ find "$SRC" -type f \( -name "*.sh" -o -name "*.py" \) -exec chmod +x {} \;
 success "Shell script permissions configured."
 
 # --------------------------------------------------
+# Dot cursor theme (generated; lives outside ~/.config)
+# --------------------------------------------------
+
+DOT_GEN="$CONFIG_DIR/43pr/bin/gen-dot-cursor.py"
+DOT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/icons/Dot-cursors"
+
+if [[ -f "$DOT_GEN" ]] && command -v python3 >/dev/null 2>&1; then
+    info "Generating Dot-cursors theme..."
+    python3 "$DOT_GEN" "$DOT_DIR" \
+        && success "Dot-cursors installed." \
+        || warning "Dot-cursors generation failed."
+fi
+
+# --------------------------------------------------
 # Default wallpaper (only if the user has no wallpaper recorded yet)
 # --------------------------------------------------
 

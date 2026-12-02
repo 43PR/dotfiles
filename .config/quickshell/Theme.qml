@@ -37,6 +37,14 @@ QtObject {
     // ---- Hyprland window border style ----
     property string hyprBorderStyle: "full"   // "full" | "corner"
 
+    // ---- Cursor trail (comet overlay, see CursorTrail.qml) ----
+    property bool trailEnabled: false
+    property string trailColorMode: "accent"  // "accent" | "accent2" | "custom" | "rainbow"
+    property string trailColorHex: "#ffffff"  // used by "custom"
+    property real trailLength: 0.5            // seconds until the tail fades out
+    property real trailWidth: 8               // px, thickness at the head
+    property real trailOpacity: 1.0           // 0.1..1, overall trail opacity
+
     // ---- Background picture (rendered by BackgroundImage.qml) ----
     // All values are persisted to state/hub.json together with the other hub settings.
     property bool bgImageEnabled: false
@@ -90,7 +98,8 @@ QtObject {
         "borderOpacity", "hyprBorderStyle", "fontFamily",
         "bgImageEnabled", "bgImagePath", "bgImageOpacity", "bgImageBlur",
         "bgImageFadeTop", "bgImageFadeBottom",
-        "bgImageZoom", "bgImagePosX", "bgImagePosY"
+        "bgImageZoom", "bgImagePosX", "bgImagePosY",
+        "trailEnabled", "trailColorMode", "trailColorHex", "trailLength", "trailWidth", "trailOpacity"
     ]
 
     function setHub(key, value) {
@@ -140,7 +149,13 @@ QtObject {
             bgImageFadeBottom: bgImageFadeBottom,
             bgImageZoom: bgImageZoom,
             bgImagePosX: bgImagePosX,
-            bgImagePosY: bgImagePosY
+            bgImagePosY: bgImagePosY,
+            trailEnabled: trailEnabled,
+            trailColorMode: trailColorMode,
+            trailColorHex: trailColorHex,
+            trailLength: trailLength,
+            trailWidth: trailWidth,
+            trailOpacity: trailOpacity
         }, null, 2))
     }
 
@@ -186,6 +201,12 @@ QtObject {
                 if (typeof s.bgImageZoom === "number") root.bgImageZoom = Math.max(0.5, Math.min(3, s.bgImageZoom))
                 if (typeof s.bgImagePosX === "number") root.bgImagePosX = Math.max(-1, Math.min(1, s.bgImagePosX))
                 if (typeof s.bgImagePosY === "number") root.bgImagePosY = Math.max(-1, Math.min(1, s.bgImagePosY))
+                if (typeof s.trailEnabled === "boolean") root.trailEnabled = s.trailEnabled
+                if (["accent", "accent2", "custom", "rainbow"].indexOf(s.trailColorMode) >= 0) root.trailColorMode = s.trailColorMode
+                if (typeof s.trailColorHex === "string" && /^#[0-9a-fA-F]{6}$/.test(s.trailColorHex)) root.trailColorHex = s.trailColorHex
+                if (typeof s.trailLength === "number") root.trailLength = Math.max(0.1, Math.min(1.5, s.trailLength))
+                if (typeof s.trailWidth === "number") root.trailWidth = Math.max(2, Math.min(16, s.trailWidth))
+                if (typeof s.trailOpacity === "number") root.trailOpacity = Math.max(0.1, Math.min(1, s.trailOpacity))
             } catch (e) {
                 console.warn("Theme.qml: malformed hub.json: " + e)
             }
@@ -334,6 +355,53 @@ QtObject {
     }
 
     property var palette: ({})
+
+    // ---- Cursor restore (runs at startup, even if settings was never opened) ----
+    property string savedCursorTheme: ""
+    property int savedCursorSize: 24
+
+    function restoreCursor() {
+        if (savedCursorTheme === "") return
+        if (cursorRestoreProc.running) { cursorRestoreTimer.restart(); return }
+        cursorRestoreProc.command = [
+            "sh", "-c",
+            "hyprctl setcursor \"$1\" \"$2\" >/dev/null 2>&1; "
+            + "gsettings set org.gnome.desktop.interface cursor-theme \"$1\" 2>/dev/null; "
+            + "gsettings set org.gnome.desktop.interface cursor-size \"$2\" 2>/dev/null; true",
+            "sh", savedCursorTheme, String(savedCursorSize)
+        ]
+        cursorRestoreProc.running = true
+    }
+
+    property Process cursorRestoreProc: Process {}
+
+    property Timer cursorRestoreTimer: Timer {
+        interval: 1000   // give Hyprland a moment to be ready at login
+        onTriggered: root.restoreCursor()
+    }
+
+    property FileView cursorStateFile: FileView {
+        path: root.stateDir + "/devices.json"
+        printErrors: false
+        onLoaded: {
+            try {
+                const c = JSON.parse(text()).cursor
+                if (c && typeof c.theme === "string" && typeof c.size === "number") {
+                    root.savedCursorTheme = c.theme
+                    root.savedCursorSize = Math.round(c.size)
+                    root.cursorRestoreTimer.restart()
+                }
+            } catch (e) {}
+        }
+    }
+
+    // A config reload resets the cursor, so re-apply it afterwards.
+    property Connections cursorHyprEvents: Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (event.name === "configreloaded") root.cursorRestoreTimer.restart()
+        }
+    }
 
     property FileView themeFile: FileView {
         path: Qt.resolvedUrl(Quickshell.env("HOME") + "/.cache/43pr/quickshell-theme.json")

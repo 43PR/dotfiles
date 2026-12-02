@@ -171,8 +171,8 @@ Scope {
     // clear a stale flag after a crash or reload
     Component.onCompleted: uiFlag.setText('{"open":false}')
     IpcHandler {
-        target: "notifications"
-        function settings(): void { root.toggleSettings() }
+        target: "notifsettings"
+        function toggle(): void { root.toggleSettings() }
     }
 
     // ---- settings window: only exists while open -----------------------------

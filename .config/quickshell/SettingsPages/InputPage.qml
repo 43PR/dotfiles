@@ -11,7 +11,7 @@ Item {
     // Emitted when Esc is pressed inside the layout search box, so the settings
     // window (which owns the page) can close itself.
     signal closeRequested()
-    // Emitted whenever the search box gives up keyboard focus, so the settings
+    // Emitted whenever a text field gives up keyboard focus, so the settings
     // window can take focus back and keep handling Esc / Tab.
     signal searchFocusReleased()
 
@@ -19,10 +19,34 @@ Item {
     property real marginRight: 10
     property real marginTop: 0
     property real marginBottom: 0
-    property real labelWidth: 170
+    property real labelWidth: 170   // kept for compatibility with callers; no longer used internally
     property int maxKbLayouts: 4
 
-    // Keybind shown in the keyboard section header (must match your Hyprland bind).
+    // ---- Cursor ----
+    property string cursorTheme: "Adwaita"
+    property int cursorSize: 24
+    property bool cursorSaved: false
+    readonly property var cursorThemes: [
+        { id: "Adwaita", label: "ADWAITA" },
+        { id: "Vimix-cursors", label: "VIMIX" },
+        { id: "Vimix-white-cursors", label: "VIMIX WHITE" },
+        { id: "Dot-cursors", label: "DOT" }
+    ]
+    readonly property var cursorThemeIds: cursorThemes.map(c => c.id)
+    readonly property var cursorThemeLabels: ({
+        "Adwaita": "ADWAITA",
+        "Vimix-cursors": "VIMIX",
+        "Vimix-white-cursors": "VIMIX WHITE",
+        "Dot-cursors": "DOT"
+    })
+
+    // Cursor trail choices (settings live in Theme / hub.json)
+    readonly property var trailModeOptions: ["accent", "accent2", "custom", "rainbow"]
+    readonly property var trailModeLabels: ({
+        accent: "ACCENT", accent2: "ACCENT 2", custom: "CUSTOM", rainbow: "RAINBOW"
+    })
+
+    // Keybind shown in the keyboard section (must match your Hyprland bind).
     property string switchKeybind: "SUPER + X"
 
     readonly property string stateDir: Quickshell.env("HOME") + "/.config/quickshell/state"
@@ -85,18 +109,13 @@ Item {
 
     readonly property var kbLayouts: parseKbLayouts(settings["kb_layout"], settings["kb_variant"])
 
-    readonly property var pointerToggles: [
-        { key: "natural_scroll", label: "NATURAL SCROLL" },
-        { key: "left_handed", label: "LEFT-HANDED" }
-    ]
-
     readonly property var touchpadToggles: [
-        { key: "touchpad.natural_scroll", label: "NATURAL SCROLL", touchpad: true },
-        { key: "touchpad.tap-to-click", label: "TAP TO CLICK", touchpad: true },
-        { key: "touchpad.tap-and-drag", label: "TAP AND DRAG", touchpad: true },
-        { key: "touchpad.disable_while_typing", label: "DISABLE WHILE TYPING", touchpad: true },
-        { key: "touchpad.clickfinger_behavior", label: "FINGER-COUNT CLICK", touchpad: true },
-        { key: "touchpad.middle_button_emulation", label: "MIDDLE-CLICK EMULATION", touchpad: true }
+        { key: "touchpad.natural_scroll", label: "NATURAL SCROLL" },
+        { key: "touchpad.tap-to-click", label: "TAP TO CLICK" },
+        { key: "touchpad.tap-and-drag", label: "TAP AND DRAG" },
+        { key: "touchpad.disable_while_typing", label: "DISABLE WHILE TYPING" },
+        { key: "touchpad.clickfinger_behavior", label: "FINGER-COUNT CLICK" },
+        { key: "touchpad.middle_button_emulation", label: "MIDDLE-CLICK EMULATION" }
     ]
 
     // ---------- helpers ----------
@@ -107,6 +126,8 @@ Item {
         searchInput.focus = false
         searchFocusReleased()
     }
+
+    function round2(v) { return Math.round(v * 100) / 100 }
 
     function num(key) {
         return typeof settings[key] === "number" ? settings[key] : defaults[key]
@@ -159,6 +180,34 @@ Item {
         return clean
     }
 
+    // ---------- collapsed sections (remembered between sessions) ----------
+
+    property var collapsed: ({})
+    function isCollapsed(k) { return collapsed[k] === true }
+    function toggleSection(k) {
+        const o = Object.assign({}, collapsed)
+        if (o[k]) delete o[k]; else o[k] = true
+        collapsed = o
+        uiSaveTimer.restart()
+    }
+    FileView {
+        id: uiFile
+        path: page.stateDir + "/input-page-ui.json"
+        blockLoading: true
+        printErrors: false
+        onLoaded: {
+            try {
+                const j = JSON.parse(uiFile.text())
+                page.collapsed = (j && typeof j === "object") ? j : ({})
+            } catch (error) {}
+        }
+    }
+    Timer {
+        id: uiSaveTimer
+        interval: 300
+        onTriggered: { try { uiFile.setText(JSON.stringify(page.collapsed)) } catch (error) {} }
+    }
+
     // ---------- persistence ----------
 
     Process {
@@ -184,6 +233,13 @@ Item {
                 overrides = sanitize(saved.settings)
                 settings = Object.assign({}, defaults, overrides)
             }
+            if (saved && saved.cursor && typeof saved.cursor === "object") {
+                const t = cursorThemes.some(c => c.id === saved.cursor.theme) ? saved.cursor.theme : "Adwaita"
+                const s = typeof saved.cursor.size === "number" ? Math.max(16, Math.min(64, Math.round(saved.cursor.size))) : 24
+                cursorTheme = t
+                cursorSize = s
+                cursorSaved = true
+            }
         } catch (error) {}
     }
 
@@ -197,7 +253,12 @@ Item {
         interval: 300
         onTriggered: {
             try {
-                devicesFile.setText(JSON.stringify({ settings: page.overrides }, null, 2))
+                devicesFile.setText(JSON.stringify({
+                    settings: page.overrides,
+                    cursor: page.cursorSaved ? { theme: page.cursorTheme, size: page.cursorSize } : undefined
+                }, null, 2))
+                if (page.cursorSaved)
+                    cursorSh.setText("#!/bin/sh\nhyprctl setcursor \"" + page.cursorTheme + "\" " + page.cursorSize + "\n")
                 devicesLua.setText(page.luaFileText())
             } catch (error) {}
         }
@@ -269,6 +330,59 @@ Item {
         const fields = {}
         fields[key] = value
         commit(fields)
+    }
+
+    // ---------- cursor ----------
+
+    FileView {
+        id: cursorSh
+        path: page.stateDir + "/cursor.sh"
+        preload: false   // write-only
+    }
+
+    Process { id: pCursor }
+
+    Timer { id: cursorTimer; interval: 150; onTriggered: page.applyCursor() }
+
+    // Theme ids come from the fixed cursorThemes list; both values are passed as
+    // arguments, not interpolated into the shell string.
+    function applyCursor() {
+        if (pCursor.running) { cursorTimer.restart(); return }
+        pCursor.command = [
+            "sh", "-c",
+            "hyprctl setcursor \"$1\" \"$2\" >/dev/null 2>&1; "
+            + "gsettings set org.gnome.desktop.interface cursor-theme \"$1\" 2>/dev/null; "
+            + "gsettings set org.gnome.desktop.interface cursor-size \"$2\" 2>/dev/null; true",
+            "sh", cursorTheme, String(cursorSize)
+        ]
+        pCursor.running = true
+    }
+
+    function setCursorTheme(id) {
+        if (id === cursorTheme) return
+        cursorTheme = id
+        cursorSaved = true
+        stateSaveTimer.restart()
+        cursorTimer.restart()
+    }
+
+    function setCursorSize(px) {
+        if (px === cursorSize) return
+        cursorSize = px
+        cursorSaved = true
+        stateSaveTimer.restart()
+        cursorTimer.restart()
+    }
+
+    // ---------- cursor trail ----------
+
+    function resetTrail() {
+        Theme.setHub("trailEnabled", false)
+        Theme.setHub("trailColorMode", "accent")
+        Theme.setHub("trailColorHex", "#ffffff")
+        Theme.setHub("trailLength", 0.5)
+        Theme.setHub("trailWidth", 8)
+        Theme.setHub("trailOpacity", 1.0)
     }
 
     // ---------- reading live state ----------
@@ -559,122 +673,268 @@ Item {
         overrides = ({})
         settings = Object.assign({}, defaults)
         activeLayout = 0
+        cursorSaved = false
+        cursorTheme = "Adwaita"
+        cursorSize = 24
         pReset.command = [
             "sh", "-c",
-            "rm -f '" + page.stateDir + "/devices.json' '" + page.stateDir + "/devices.lua'; hyprctl reload"
+            "rm -f '" + page.stateDir + "/devices.json' '" + page.stateDir + "/devices.lua' '" + page.stateDir + "/cursor.sh'; hyprctl reload"
         ]
         pReset.running = true
     }
 
-    // ---------- reusable rows ----------
+    // ------------------------------------------------------------------
+    // Reusable inline components (same set as the Appearance page)
+    //
+    // Controls size themselves from their parent: inside a `Cols` grid they
+    // take one cell (parent.cellWidth), anywhere else they take the full width.
+    // ------------------------------------------------------------------
 
-    Component {
-        id: toggleRow
+    component Cols: Grid {
+        property int cols: 2
+        readonly property real cellWidth: Math.floor((width - (cols - 1) * columnSpacing) / cols)
+        width: parent.width
+        columns: cols
+        columnSpacing: 12
+        rowSpacing: 6
+    }
 
-        Row {
-            id: tRow
-            required property var modelData
-            readonly property bool on: page.settings[modelData.key] === true
-            readonly property bool usable: modelData.touchpad !== true || page.touchpadEnabled
-            width: parent ? parent.width : 0
-            height: 28; spacing: 8
-            opacity: usable ? 1 : 0.4
+    component SectionTitle: Text {
+        color: Theme.text
+        font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeSection; font.bold: true; font.letterSpacing: 2
+    }
 
-            Text {
-                width: page.labelWidth; height: 28
-                verticalAlignment: Text.AlignVCenter
-                text: tRow.modelData.label; color: Theme.text
-                font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody
-            }
+    component GroupLabel: Text {
+        color: Theme.accent2
+        font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeGroup; font.bold: true; font.letterSpacing: 1
+    }
 
-            Rectangle {
-                width: 64; height: 28; radius: Theme.radius
-                color: tRow.on ? Theme.alpha(Theme.accent, 0.10) : (tMouse.containsMouse ? Theme.alpha(Theme.accent, 0.08) : "#00000000")
-                border.width: 1
-                border.color: tRow.on || tMouse.containsMouse ? Theme.accent : Theme.border
+    component Note: Text {
+        width: parent.width
+        wrapMode: Text.WordWrap
+        color: Theme.textDim
+        font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeSmall
+    }
 
-                Text {
-                    anchors.centerIn: parent
-                    text: tRow.on ? "ON" : "OFF"
-                    color: tRow.on ? Theme.accent : Theme.text
-                    font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody; font.bold: true; font.letterSpacing: 1
-                }
+    component Divider: Rectangle {
+        width: parent.width; height: 1
+        color: Theme.border
+        opacity: 0.5
+    }
 
-                MouseArea {
-                    id: tMouse
-                    anchors.fill: parent; hoverEnabled: true
-                    enabled: tRow.usable
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: page.setOption(tRow.modelData.key, !tRow.on)
+    component Card: Rectangle {
+        id: card
+        readonly property bool isCard: true
+        default property alias contentData: cardColumn.data
+        width: parent.width
+        height: cardColumn.implicitHeight + 20
+        radius: Theme.radius
+        color: "#00000000"; border.width: 1; border.color: Theme.border
+
+        Column {
+            id: cardColumn
+            x: 10; y: 10
+            width: parent.width - 20
+            spacing: 8
+        }
+    }
+
+    component SmallButton: Rectangle {
+        id: sb
+        property string label: ""
+        property bool current: false
+        property bool buttonEnabled: true
+        signal clicked()
+        height: 26; radius: Theme.radius
+        opacity: buttonEnabled ? 1.0 : 0.35
+        color: current ? Theme.alpha(Theme.accent, 0.10) : (sbMouse.containsMouse ? Theme.alpha(Theme.accent, 0.08) : "#00000000")
+        border.width: 1
+        border.color: current || sbMouse.containsMouse ? Theme.accent : Theme.border
+
+        Text {
+            anchors.centerIn: parent
+            width: Math.min(implicitWidth, sb.width - 8)
+            horizontalAlignment: Text.AlignHCenter
+            elide: Text.ElideRight
+            text: sb.label
+            color: sb.current ? Theme.accent : Theme.text
+            font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody; font.bold: true; font.letterSpacing: 1
+        }
+
+        MouseArea {
+            id: sbMouse
+            anchors.fill: parent; hoverEnabled: true
+            enabled: sb.buttonEnabled
+            cursorShape: Qt.PointingHandCursor
+            onClicked: sb.clicked()
+        }
+    }
+
+    // On/off switch as a single button: filled dot + highlight = on.
+    component ToggleRow: Item {
+        id: tg
+        property string label: ""
+        property bool checked: false
+        signal toggled(bool v)
+
+        width: parent.cellWidth ?? parent.width
+        height: 26
+        opacity: enabled ? 1.0 : 0.4
+
+        SmallButton {
+            width: tg.width; height: tg.height
+            label: (tg.checked ? "● " : "○ ") + tg.label
+            current: tg.checked
+            buttonEnabled: tg.enabled
+            onClicked: tg.toggled(!tg.checked)
+        }
+    }
+
+    component BarSlider: ValueSlider {
+        onEditFinished: page.searchFocusReleased()
+        onEscapePressed: page.closeRequested()
+    }
+
+    // Slider bound to one Hyprland input option. While dragging it shows the dragged
+    // value; the option is applied once on release (or right away for typed values and
+    // arrow keys), so hyprctl is not called for every pixel of movement.
+    component OptSlider: BarSlider {
+        id: os
+        property string optKey: ""
+        property bool snapZero: false
+        property real live: 0
+        opacity: enabled ? 1.0 : 0.4
+
+        onDraggingChanged: if (dragging) live = page.num(optKey)
+        value: dragging ? live : page.num(optKey)
+        onMoved: v => { if (dragging) live = v }
+        onCommitted: v => {
+            let x = v
+            if (snapZero && Math.abs(x) < 0.03) x = 0
+            if (Math.abs(x - page.num(optKey)) > 1e-9)
+                page.setOption(optKey, x)
+        }
+    }
+
+    // Label on top, one button per option side by side (wraps after `maxCols`).
+    component BarChoice: Item {
+        id: ch
+        property string label: ""
+        property var options: []
+        property string current: ""
+        property int maxCols: 4
+        property var labels: ({})          // optional id → display text (default: id in upper case)
+        property var disabledOptions: []   // ids shown dimmed and not clickable
+        signal picked(string v)
+
+        readonly property int cols: Math.max(1, Math.min(options.length, maxCols))
+
+        width: parent.cellWidth ?? parent.width
+        height: lbl.implicitHeight + 3 + flow.implicitHeight
+        opacity: enabled ? 1.0 : 0.4
+
+        Text {
+            id: lbl
+            text: ch.label
+            color: Theme.textDim
+            font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody; font.letterSpacing: 1
+        }
+
+        Flow {
+            id: flow
+            y: lbl.implicitHeight + 3
+            width: parent.width
+            spacing: 6
+
+            Repeater {
+                model: ch.options
+                delegate: SmallButton {
+                    required property string modelData
+                    width: Math.floor((ch.width - (ch.cols - 1) * 6) / ch.cols)
+                    label: ch.labels[modelData] ?? modelData.toUpperCase()
+                    current: modelData === ch.current
+                    buttonEnabled: ch.enabled && ch.disabledOptions.indexOf(modelData) < 0
+                    onClicked: ch.picked(modelData)
                 }
             }
         }
     }
 
-    Component {
-        id: sliderRow
+    // Header row of a section: title and fold chevron on top row.
+    // The action button (e.g. RESET) sits right below the title and is only shown while the section is open.
+    component SectionHeader: Item {
+        id: sh
+        property string title: ""
+        property string key: ""
+        property string actionLabel: ""
+        readonly property bool folded: page.isCollapsed(key)
+        readonly property bool showAction: actionLabel !== "" && !folded
+        signal action()
+        width: parent.width
+        height: 24 + (showAction ? 28 : 0)
 
-        Row {
-            id: sRow
-            required property var modelData
-            readonly property bool usable: modelData.touchpad !== true || page.touchpadEnabled
-            width: parent ? parent.width : 0
-            spacing: 8
-            opacity: usable ? 1 : 0.4
+        function apply() {
+            for (const c of parent.children)
+                if (c !== sh && c.isCard === true) c.visible = !folded
+        }
+        onFoldedChanged: apply()
+        Component.onCompleted: apply()
 
-            Text {
-                width: page.labelWidth
-                anchors.verticalCenter: parent.verticalCenter
-                text: sRow.modelData.label; color: Theme.text
-                font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody
-            }
-            ValueSlider {
-                id: sv
-                inline: true
-                width: parent.width - page.labelWidth - 8
-                anchors.verticalCenter: parent.verticalCenter
-                enabled: sRow.usable
-                valueFontSize: Theme.textSizeBody
-                valueColor: Theme.text
-                valueWidth: 52
-                from: sRow.modelData.min; to: sRow.modelData.max
-                step: 0.01; decimals: 2; unit: sRow.modelData.suffix
-
-                // While dragging, show the dragged value. Otherwise follow the applied setting.
-                property real live: 0
-                onDraggingChanged: if (dragging) live = page.num(sRow.modelData.key)
-                value: dragging ? live : page.num(sRow.modelData.key)
-                onMoved: v => { if (dragging) live = v }
-
-                // Apply once: on release, or right away for typed values and arrow keys.
-                onCommitted: v => {
-                    let x = v
-                    if (sRow.modelData.min < 0 && Math.abs(x) < 0.03) x = 0
-                    if (Math.abs(x - page.num(sRow.modelData.key)) > 1e-9)
-                        page.setOption(sRow.modelData.key, x)
-                }
-
-                onEditFinished: page.searchFocusReleased()
-                onEscapePressed: page.closeRequested()
-            }
+        SectionTitle {
+            x: 0
+            y: (24 - height) / 2
+            text: sh.title
+        }
+        // covers only the top row, so it never sits under the action button
+        MouseArea {
+            id: hdrMouse
+            x: 0; y: 0
+            width: parent.width; height: 24
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: page.toggleSection(sh.key)
+        }
+        Text {
+            id: chev
+            anchors.right: parent.right
+            anchors.rightMargin: 20
+            y: (24 - implicitHeight) / 2
+            text: "\uf077"
+            font.family: Theme.iconFont
+            font.pixelSize: Theme.textSizeBody
+            color: hdrMouse.containsMouse ? Theme.accent : Theme.textDim
+            rotation: sh.folded ? 180 : 0
+            Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+        }
+        SmallButton {
+            visible: sh.showAction
+            x: 0; y: 28
+            width: 80; height: 22
+            label: sh.actionLabel
+            onClicked: sh.action()
         }
     }
 
     // ---------- UI ----------
 
-    // Clicking anywhere outside the search box releases its keyboard focus.
+    // Clicking anywhere outside a text field releases its keyboard focus.
     TapHandler {
         acceptedButtons: Qt.LeftButton
         gesturePolicy: TapHandler.ReleaseWithinBounds
         grabPermissions: PointerHandler.ApprovesTakeOverByAnything
-        onTapped: if (searchInput.activeFocus) page.releaseSearchFocus()
+        onTapped: {
+            if (trailHexInput.activeFocus) { trailHexInput.focus = false; page.searchFocusReleased() }
+            else if (searchInput.activeFocus) page.releaseSearchFocus()
+        }
     }
 
     Flickable {
         id: flick
         anchors.fill: parent
-        anchors.leftMargin: page.marginLeft; anchors.rightMargin: page.marginRight
-        anchors.topMargin: page.marginTop; anchors.bottomMargin: page.marginBottom
+        anchors.leftMargin: page.marginLeft
+        anchors.rightMargin: 0
+        anchors.topMargin: page.marginTop
+        anchors.bottomMargin: page.marginBottom
         contentWidth: width
         contentHeight: content.implicitHeight
         clip: true
@@ -682,464 +942,451 @@ Item {
 
         ScrollBar.vertical: ScrollBar {
             id: scrollBar
-
-            background: Rectangle {
-                color: "transparent"
-                radius: width / 2
-            }
-
+            implicitWidth: 8
+            leftPadding: 4
+            rightPadding: 0
+            topPadding: 35
+            bottomPadding: 8
+            background: Rectangle { color: "transparent" }
             contentItem: Rectangle {
-                color: "transparent"
+                implicitWidth: 4
                 radius: width / 2
+                color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.3)
             }
         }
 
         Column {
             id: content
-            width: flick.width
-            spacing: 14
+            width: flick.width - page.marginRight
+            spacing: 8
 
-            Text {
-                text: "INPUT"; color: Theme.text
-                font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeTitle; font.letterSpacing: 3
+            // ---------------- TITLE ----------------
+            Item {
+                width: parent.width; height: 26
+
+                Text {
+                    anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
+                    text: "INPUT"; color: Theme.text
+                    font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeTitle; font.letterSpacing: 3
+                }
+
+                SmallButton {
+                    anchors.right: parent.right
+                    anchors.rightMargin: 20
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 130; height: 22
+                    label: "RESET TO CONFIG"
+                    onClicked: page.resetToConfig()
+                }
             }
 
             Rectangle { width: parent.width; height: 1; color: Theme.border }
 
-            // ---------------- POINTER ----------------
-            Row {
-                spacing: 10
+            // ---------------- MOUSE ----------------
+            Column {
+                id: secMouse
+                width: parent.width; spacing: 6
+                topPadding: 2
 
-                Text {
-                    text: "MOUSE"; color: Theme.text
-                    font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeSection; font.bold: true; font.letterSpacing: 2
-                }
+                SectionHeader { title: "MOUSE"; key: "mouse" }
 
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: page.devicesKnown
-                    text: page.pointerNames.length === 0 ? "NO MOUSE DETECTED" : page.pointerNames.length + (page.pointerNames.length === 1 ? " DEVICE" : " DEVICES")
-                    color: Theme.textDim; font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody
-                }
-            }
-
-            Rectangle {
-                width: parent.width
-                height: pointerColumn.implicitHeight + 20
-                radius: Theme.radius
-                color: "#00000000"; border.width: 1; border.color: Theme.border
-
-                Column {
-                    id: pointerColumn
-                    anchors.left: parent.left; anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.margins: 10
-                    spacing: 6
-
-                    Repeater {
-                        model: [{ key: "sensitivity", label: "SPEED", min: -1, max: 1, suffix: "" }]
-                        delegate: sliderRow
+                Card {
+                    Note {
+                        visible: page.devicesKnown
+                        text: page.pointerNames.length === 0
+                              ? "NO MOUSE DETECTED"
+                              : page.pointerNames.length + (page.pointerNames.length === 1 ? " DEVICE" : " DEVICES")
                     }
 
-                    Row {
-                        width: parent.width; spacing: 8
-
-                        Text {
-                            width: page.labelWidth; height: 28
-                            verticalAlignment: Text.AlignVCenter
-                            text: "ACCELERATION"; color: Theme.text
-                            font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody
+                    Cols {
+                        OptSlider {
+                            label: "SPEED"
+                            optKey: "sensitivity"; snapZero: true
+                            from: -1; to: 1; step: 0.01; decimals: 2
                         }
-
-                        Repeater {
-                            model: [
-                                { label: "ADAPTIVE", value: "adaptive" },
-                                { label: "FLAT", value: "flat" }
-                            ]
-
-                            delegate: Rectangle {
-                                id: accelButton
-                                required property var modelData
-                                property bool current: (page.settings["accel_profile"] === "flat") === (modelData.value === "flat")
-                                width: 84; height: 28; radius: Theme.radius
-                                color: current ? Theme.alpha(Theme.accent, 0.10) : (accelMouse.containsMouse ? Theme.alpha(Theme.accent, 0.08) : "#00000000")
-                                border.width: 1
-                                border.color: current || accelMouse.containsMouse ? Theme.accent : Theme.border
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: accelButton.modelData.label
-                                    color: accelButton.current ? Theme.accent : Theme.text
-                                    font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody; font.bold: true
-                                }
-
-                                MouseArea {
-                                    id: accelMouse
-                                    anchors.fill: parent; hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: page.setOption("accel_profile", accelButton.modelData.value)
-                                }
-                            }
+                        OptSlider {
+                            label: "SCROLL SPEED"
+                            optKey: "scroll_factor"
+                            from: 0.1; to: 3; step: 0.01; decimals: 2; unit: "x"
                         }
                     }
 
-                    Repeater {
-                        model: [{ key: "scroll_factor", label: "SCROLL SPEED", min: 0.1, max: 3, suffix: "x" }]
-                        delegate: sliderRow
+                    BarChoice {
+                        label: "ACCELERATION"
+                        options: ["adaptive", "flat"]
+                        current: page.settings["accel_profile"] === "flat" ? "flat" : "adaptive"
+                        onPicked: v => page.setOption("accel_profile", v)
                     }
 
-                    Row {
-                        width: parent.width
-                        spacing: 16
-
-                        Repeater {
-                            model: page.pointerToggles
-
-                            delegate: Row {
-                                id: toggleItem
-                                required property var modelData
-                                readonly property bool isOn: page.settings[modelData.key] === true
-
-                                height: 28
-                                spacing: 8
-
-                                Text {
-                                    width: toggleItem.modelData.labelWidth
-                                    height: 28
-                                    verticalAlignment: Text.AlignVCenter
-                                    text: toggleItem.modelData.label
-                                    color: Theme.text
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.textSizeBody
-                                }
-
-                                Rectangle {
-                                    width: 64
-                                    height: 28
-                                    radius: Theme.radius
-
-                                    color: toggleItem.isOn
-                                        ? Theme.alpha(Theme.accent, 0.10)
-                                        : (toggleMouse.containsMouse
-                                           ? Theme.alpha(Theme.accent, 0.08)
-                                           : "#00000000")
-
-                                    border.width: 1
-                                    border.color: toggleItem.isOn || toggleMouse.containsMouse
-                                        ? Theme.accent
-                                        : Theme.border
-
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: toggleItem.isOn ? "ON" : "OFF"
-                                        color: toggleItem.isOn ? Theme.accent : Theme.text
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.textSizeBody
-                                        font.bold: true
-                                        font.letterSpacing: 1
-                                    }
-
-                                    MouseArea {
-                                        id: toggleMouse
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: page.setOption(
-                                            toggleItem.modelData.key,
-                                            !toggleItem.isOn
-                                        )
-                                    }
-                                }
-                            }
+                    Cols {
+                        ToggleRow {
+                            label: "NATURAL SCROLL"
+                            checked: page.settings["natural_scroll"] === true
+                            onToggled: v => page.setOption("natural_scroll", v)
+                        }
+                        ToggleRow {
+                            label: "LEFT-HANDED"
+                            checked: page.settings["left_handed"] === true
+                            onToggled: v => page.setOption("left_handed", v)
                         }
                     }
                 }
             }
 
             // ---------------- KEYBOARD ----------------
-            Row {
-                spacing: 10
+            Column {
+                id: secKeyboard
+                width: parent.width; spacing: 6
+                topPadding: 2
 
-                Text {
-                    text: "KEYBOARD"; color: Theme.text
-                    font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeSection; font.bold: true; font.letterSpacing: 2
-                }
+                SectionHeader { title: "KEYBOARD"; key: "keyboard" }
 
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "UP TO " + page.maxKbLayouts + " LAYOUTS"
-                    color: Theme.textDim; font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody
-                }
+                Card {
+                    GroupLabel { text: "ACTIVE LAYOUTS (UP TO " + page.maxKbLayouts + ")" }
 
-                // Keybind hint. Clicking it also cycles to the next layout.
-                Rectangle {
-                    id: keybindHint
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: page.kbLayouts.length > 1
-                    width: hintText.implicitWidth + 16; height: 22; radius: Theme.radius
-                    color: hintMouse.containsMouse ? Theme.alpha(Theme.accent, 0.08) : "#00000000"
-                    border.width: 1
-                    border.color: hintMouse.containsMouse ? Theme.accent : Theme.border
+                    Flow {
+                        width: parent.width
+                        spacing: 6
 
-                    Text {
-                        id: hintText
-                        anchors.centerIn: parent
-                        text: page.switchKeybind + "  SWITCH LAYOUT"
-                        color: hintMouse.containsMouse ? Theme.accent : Theme.textDim
-                        font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody; font.bold: true
+                        Repeater {
+                            model: page.kbLayouts
+
+                            delegate: Rectangle {
+                                id: kbChip
+                                required property var modelData
+                                required property int index
+                                property bool current: index === page.activeLayout
+                                height: 26; radius: Theme.radius
+                                width: chipRow.implicitWidth + 16
+                                color: current ? Theme.alpha(Theme.accent, 0.10) : (chipMouse.containsMouse ? Theme.alpha(Theme.accent, 0.08) : "#00000000")
+                                border.width: 1
+                                border.color: current || chipMouse.containsMouse ? Theme.accent : Theme.border
+
+                                MouseArea {
+                                    id: chipMouse
+                                    anchors.fill: parent; hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: page.switchKbLayout(kbChip.index)
+                                }
+
+                                Row {
+                                    id: chipRow
+                                    anchors.centerIn: parent
+                                    spacing: 8
+
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: page.kbLabel(kbChip.modelData)
+                                        color: kbChip.current ? Theme.accent : Theme.text
+                                        font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody; font.bold: true
+                                    }
+
+                                    Text {
+                                        visible: page.kbLayouts.length > 1
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: "\u00d7"
+                                        color: removeMouse.containsMouse ? Theme.accent : Theme.textDim
+                                        font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeSection
+
+                                        MouseArea {
+                                            id: removeMouse
+                                            anchors.fill: parent; anchors.margins: -4
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: page.removeKbLayout(kbChip.index)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
 
-                    MouseArea {
-                        id: hintMouse
-                        anchors.fill: parent; hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
+                    // Keybind hint. Clicking it also cycles to the next layout.
+                    SmallButton {
+                        visible: page.kbLayouts.length > 1
+                        width: 260
+                        label: "SWITCH LAYOUT  (" + page.switchKeybind + ")"
                         onClicked: page.cycleKbLayout()
+                    }
+
+                    Divider {}
+
+                    GroupLabel { text: "ADD LAYOUT" }
+
+                    Rectangle {
+                        width: parent.width; height: 26; radius: Theme.radius
+                        color: "#00000000"; border.width: 1
+                        border.color: searchInput.activeFocus ? Theme.accent : Theme.border
+
+                        TextInput {
+                            id: searchInput
+                            anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8
+                            verticalAlignment: TextInput.AlignVCenter
+                            clip: true; selectByMouse: true
+                            color: Theme.text
+                            selectionColor: Theme.accent
+                            font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody
+                            onTextChanged: page.layoutQuery = text
+
+                            // Esc leaves the field, hands focus back to the settings
+                            // window and asks it to close. The key event can't bubble
+                            // up on its own because the page isn't a child of the
+                            // window's key handler, so it is signalled explicitly.
+                            Keys.onEscapePressed: event => {
+                                event.accepted = true
+                                page.releaseSearchFocus()
+                                page.closeRequested()
+                            }
+                        }
+
+                        Text {
+                            visible: searchInput.text.length === 0
+                            anchors.left: parent.left; anchors.leftMargin: 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "SEARCH LANGUAGE OR LAYOUT"
+                            color: Theme.textFaint
+                            font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody
+                        }
+                    }
+
+                    Rectangle {
+                        width: parent.width; height: 150; radius: Theme.radius
+                        color: "#00000000"; border.width: 1; border.color: Theme.border
+
+                        ListView {
+                            id: layoutList
+                            anchors.fill: parent; anchors.margins: 1
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
+                            model: page.filteredLayouts()
+
+                            delegate: Rectangle {
+                                id: layoutRow
+                                required property var modelData
+                                width: layoutList.width; height: 24
+                                color: layoutMouse.containsMouse ? Theme.alpha(Theme.accent, 0.08) : "#00000000"
+
+                                Text {
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: layoutRow.modelData.indent ? 24 : 8
+                                    anchors.right: codeText.left; anchors.rightMargin: 8
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    elide: Text.ElideRight
+                                    text: layoutRow.modelData.name
+                                    color: Theme.text
+                                    font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody
+                                }
+
+                                Text {
+                                    id: codeText
+                                    anchors.right: parent.right; anchors.rightMargin: 8
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: layoutRow.modelData.code
+                                    color: Theme.textDim
+                                    font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody
+                                }
+
+                                MouseArea {
+                                    id: layoutMouse
+                                    anchors.fill: parent; hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        page.releaseSearchFocus()
+                                        page.addKbLayout(layoutRow.modelData)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
 
-            Rectangle {
-                width: parent.width
-                height: kbColumn.implicitHeight + 20
-                radius: Theme.radius
-                color: "#00000000"; border.width: 1; border.color: Theme.border
+            // ---------------- CURSOR ----------------
+            Column {
+                id: secCursor
+                width: parent.width; spacing: 6
+                topPadding: 2
 
-                Column {
-                    id: kbColumn
-                    anchors.left: parent.left; anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.margins: 10
-                    spacing: 6
+                SectionHeader { title: "CURSOR"; key: "cursor" }
 
-                    Row {
-                        width: parent.width; spacing: 8
+                Card {
+                    BarChoice {
+                        label: "THEME / COLOR"
+                        options: page.cursorThemeIds
+                        labels: page.cursorThemeLabels
+                        current: page.cursorTheme
+                        onPicked: v => page.setCursorTheme(v)
+                    }
+
+                    Cols {
+                        cols: 1
+                        BarSlider {
+                            label: "SIZE"
+                            from: 16; to: 64; step: 1; unit: " px"
+                            value: page.cursorSize
+                            onMoved: v => page.setCursorSize(Math.round(v))
+                            onCommitted: v => page.setCursorSize(Math.round(v))
+                        }
+                    }
+
+                    Note {
+                        text: "Most cursor themes only ship a few bitmap sizes, so several slider steps can look identical."
+                    }
+                }
+            }
+
+            // ---------------- CURSOR TRAIL ----------------
+            Column {
+                id: secTrail
+                width: parent.width; spacing: 6
+                topPadding: 2
+
+                SectionHeader {
+                    title: "CURSOR TRAIL"; key: "trail"
+                    actionLabel: "RESET"
+                    onAction: page.resetTrail()
+                }
+
+                Card {
+                    Cols {
+                        ToggleRow {
+                            label: "COMET TRAIL"; checked: Theme.trailEnabled
+                            onToggled: v => Theme.setHub("trailEnabled", v)
+                        }
+                    }
+
+                    BarChoice {
+                        label: "COLOR"
+                        options: page.trailModeOptions
+                        labels: page.trailModeLabels
+                        current: Theme.trailColorMode
+                        onPicked: v => Theme.setHub("trailColorMode", v)
+                    }
+
+                    // custom hex (only in CUSTOM mode)
+                    Item {
+                        id: trailHexRow
+                        visible: Theme.trailColorMode === "custom"
+                        width: parent.width
+                        height: trailHexLabel.implicitHeight + 3 + 26
 
                         Text {
-                            width: 36; height: 28
-                            verticalAlignment: Text.AlignVCenter
-                            text: "LAYOUT"; color: Theme.textDim
-                            font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody
+                            id: trailHexLabel
+                            text: "CUSTOM COLOR (RRGGBB)"
+                            color: Theme.textDim
+                            font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody; font.letterSpacing: 1
                         }
 
-                        Flow {
-                            width: parent.width - 36 - 8; spacing: 6
+                        Row {
+                            y: trailHexLabel.implicitHeight + 3
+                            width: parent.width
+                            spacing: 6
 
-                            Repeater {
-                                model: page.kbLayouts
+                            Rectangle {
+                                id: trailSwatch
+                                width: 26; height: 26; radius: Theme.radius
+                                color: Theme.trailColorHex
+                                border.width: 1; border.color: Theme.border
+                            }
 
-                                delegate: Rectangle {
-                                    id: kbChip
-                                    required property var modelData
-                                    required property int index
-                                    property bool current: index === page.activeLayout
-                                    height: 28; radius: Theme.radius
-                                    width: chipRow.implicitWidth + 16
-                                    color: current ? Theme.alpha(Theme.accent, 0.10) : (chipMouse.containsMouse ? Theme.alpha(Theme.accent, 0.08) : "#00000000")
-                                    border.width: 1
-                                    border.color: current || chipMouse.containsMouse ? Theme.accent : Theme.border
+                            Rectangle {
+                                width: parent.width - trailSwatch.width - parent.spacing
+                                height: 26; radius: Theme.radius
+                                color: "#00000000"; clip: true
+                                border.width: 1
+                                border.color: trailHexInput.activeFocus ? Theme.accent
+                                              : (/^#[0-9a-fA-F]{6}$/.test(trailHexInput.text) ? Theme.border : "#ff5555")
 
-                                    MouseArea {
-                                        id: chipMouse
-                                        anchors.fill: parent; hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: page.switchKbLayout(kbChip.index)
+                                TextInput {
+                                    id: trailHexInput
+                                    anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8
+                                    verticalAlignment: TextInput.AlignVCenter
+                                    clip: true; selectByMouse: true
+                                    maximumLength: 7
+                                    text: Theme.trailColorHex
+                                    color: Theme.text
+                                    selectionColor: Theme.accent
+                                    font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody
+
+                                    onEditingFinished: {
+                                        if (/^#[0-9a-fA-F]{6}$/.test(text)) Theme.setHub("trailColorHex", text.toLowerCase())
+                                        else text = Theme.trailColorHex
+                                        page.searchFocusReleased()
                                     }
-
-                                    Row {
-                                        id: chipRow
-                                        anchors.centerIn: parent
-                                        spacing: 8
-
-                                        Text {
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            text: page.kbLabel(kbChip.modelData)
-                                            color: kbChip.current ? Theme.accent : Theme.text
-                                            font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody; font.bold: true
-                                        }
-
-                                        Text {
-                                            visible: page.kbLayouts.length > 1
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            text: "\u00d7"
-                                            color: removeMouse.containsMouse ? Theme.accent : Theme.textDim
-                                            font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeSection
-
-                                            MouseArea {
-                                                id: removeMouse
-                                                anchors.fill: parent; anchors.margins: -4
-                                                hoverEnabled: true
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: page.removeKbLayout(kbChip.index)
-                                            }
-                                        }
+                                    Keys.onEscapePressed: event => {
+                                        event.accepted = true
+                                        text = Theme.trailColorHex
+                                        focus = false
+                                        page.searchFocusReleased()
                                     }
                                 }
                             }
                         }
                     }
 
-                    Row {
-                        width: parent.width; spacing: 8
-
-                        Text {
-                            width: 36; height: 28
-                            verticalAlignment: Text.AlignVCenter
-                            text: "ADD"; color: Theme.textDim
-                            font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody
+                    Cols {
+                        BarSlider {
+                            label: "TAIL LENGTH"
+                            from: 0.1; to: 1.5; step: 0.05; decimals: 2; unit: " s"
+                            value: Theme.trailLength
+                            onMoved: v => Theme.setHub("trailLength", page.round2(v))
+                            onCommitted: v => Theme.setHub("trailLength", page.round2(v))
                         }
-
-                        Rectangle {
-                            width: parent.width - 36 - 8; height: 28; radius: Theme.radius
-                            color: "#00000000"; border.width: 1
-                            border.color: searchInput.activeFocus ? Theme.accent : Theme.border
-
-                            TextInput {
-                                id: searchInput
-                                anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8
-                                verticalAlignment: TextInput.AlignVCenter
-                                clip: true; selectByMouse: true
-                                color: Theme.text
-                                font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody
-                                onTextChanged: page.layoutQuery = text
-
-                                // Esc leaves the field, hands focus back to the settings
-                                // window and asks it to close. The key event can't bubble
-                                // up on its own because the page isn't a child of the
-                                // window's key handler, so it is signalled explicitly.
-                                Keys.onEscapePressed: event => {
-                                    event.accepted = true
-                                    page.releaseSearchFocus()
-                                    page.closeRequested()
-                                }
-                            }
-
-                            Text {
-                                visible: searchInput.text.length === 0
-                                anchors.left: parent.left; anchors.leftMargin: 8
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: "SEARCH LANGUAGE OR LAYOUT"
-                                color: Theme.textDim
-                                font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody
-                            }
+                        BarSlider {
+                            label: "OPACITY"
+                            from: 0.1; to: 1; step: 0.05; unit: "%"; displayScale: 100
+                            value: Theme.trailOpacity
+                            onMoved: v => Theme.setHub("trailOpacity", page.round2(v))
+                            onCommitted: v => Theme.setHub("trailOpacity", page.round2(v))
                         }
-                    }
-
-                    Row {
-                        width: parent.width; spacing: 8
-
-                        Item { width: 36; height: 1 }
-
-                        Rectangle {
-                            width: parent.width - 36 - 8; height: 168; radius: Theme.radius
-                            color: "#00000000"; border.width: 1; border.color: Theme.border
-
-                            ListView {
-                                id: layoutList
-                                anchors.fill: parent; anchors.margins: 1
-                                clip: true
-                                boundsBehavior: Flickable.StopAtBounds
-                                model: page.filteredLayouts()
-
-                                delegate: Rectangle {
-                                    id: layoutRow
-                                    required property var modelData
-                                    width: layoutList.width; height: 26
-                                    color: layoutMouse.containsMouse ? Theme.alpha(Theme.accent, 0.08) : "#00000000"
-
-                                    Text {
-                                        anchors.left: parent.left
-                                        anchors.leftMargin: layoutRow.modelData.indent ? 24 : 8
-                                        anchors.right: codeText.left; anchors.rightMargin: 8
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        elide: Text.ElideRight
-                                        text: layoutRow.modelData.name
-                                        color: Theme.text
-                                        font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody
-                                    }
-
-                                    Text {
-                                        id: codeText
-                                        anchors.right: parent.right; anchors.rightMargin: 8
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: layoutRow.modelData.code
-                                        color: Theme.textDim
-                                        font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody
-                                    }
-
-                                    MouseArea {
-                                        id: layoutMouse
-                                        anchors.fill: parent; hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            page.releaseSearchFocus()
-                                            page.addKbLayout(layoutRow.modelData)
-                                        }
-                                    }
-                                }
-                            }
+                        BarSlider {
+                            label: "THICKNESS"
+                            from: 2; to: 16; step: 1; unit: " px"
+                            value: Theme.trailWidth
+                            onMoved: v => Theme.setHub("trailWidth", Math.round(v))
+                            onCommitted: v => Theme.setHub("trailWidth", Math.round(v))
                         }
                     }
                 }
             }
 
             // ---------------- TOUCHPAD ----------------
-            Row {
-                spacing: 10
+            Column {
+                id: secTouchpad
+                width: parent.width; spacing: 6
+                topPadding: 2
+                bottomPadding: 6
 
-                Text {
-                    text: "TOUCHPAD"; color: Theme.text
-                    font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeSection; font.bold: true; font.letterSpacing: 2
-                }
+                SectionHeader { title: "TOUCHPAD"; key: "touchpad" }
 
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: page.devicesKnown
-                    text: page.touchpadNames.length === 0 ? "NO TOUCHPAD DETECTED" : page.touchpadNames[0]
-                    color: Theme.textDim; font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody
-                }
-            }
-
-            Rectangle {
-                width: parent.width
-                height: touchpadColumn.implicitHeight + 20
-                radius: Theme.radius
-                color: "#00000000"; border.width: 1; border.color: Theme.border
-
-                Column {
-                    id: touchpadColumn
-                    anchors.left: parent.left; anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.margins: 10
-                    spacing: 6
-
-                    Repeater {
-                        model: [{ key: "touchpad.scroll_factor", label: "SCROLL SPEED", min: 0.1, max: 3, suffix: "x", touchpad: true }]
-                        delegate: sliderRow
+                Card {
+                    Note {
+                        visible: page.devicesKnown
+                        text: page.touchpadNames.length === 0 ? "NO TOUCHPAD DETECTED" : page.touchpadNames[0]
                     }
 
-                    Repeater {
-                        model: page.touchpadToggles
-                        delegate: toggleRow
+                    Cols {
+                        cols: 1
+                        OptSlider {
+                            label: "SCROLL SPEED"
+                            optKey: "touchpad.scroll_factor"
+                            enabled: page.touchpadEnabled
+                            from: 0.1; to: 3; step: 0.01; decimals: 2; unit: "x"
+                        }
                     }
-                }
-            }
 
-            Rectangle {
-                width: parent.width; height: 34; radius: Theme.radius
-                color: resetMouse.containsMouse ? Theme.alpha(Theme.accent, 0.08) : "#00000000"
-                border.width: 1
-                border.color: resetMouse.containsMouse ? Theme.accent : Theme.border
-
-                Text {
-                    anchors.centerIn: parent; text: "RESET TO CONFIG"; color: Theme.text
-                    font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeGroup; font.bold: true; font.letterSpacing: 1
-                }
-
-                MouseArea {
-                    id: resetMouse
-                    anchors.fill: parent; hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: page.resetToConfig()
+                    Cols {
+                        Repeater {
+                            model: page.touchpadToggles
+                            delegate: ToggleRow {
+                                required property var modelData
+                                enabled: page.touchpadEnabled
+                                label: modelData.label
+                                checked: page.settings[modelData.key] === true
+                                onToggled: v => page.setOption(modelData.key, v)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1148,6 +1395,7 @@ Item {
     Component.onCompleted: {
         stateDirProcess.running = true
         loadState()
+        if (cursorSaved) applyCursor()
         pLayouts.running = true
         refresh()
     }

@@ -30,6 +30,7 @@ Singleton {
     // ---- persisted power state (single source of truth) -------------------
     property string wantPower: ""         // "on" | "off" | "" (unknown / never set)
     property bool powerRestored: false
+    property real offGuardUntil: 0
 
     onBtSinkChanged: if (!btSink) trackedSink = ""
     onAdapterChanged: restorePower()
@@ -110,8 +111,11 @@ Singleton {
             return
         root.powerRestored = true
 
+        console.log("bluetooth: restore want=" + root.wantPower + " enabled=" + root.adapter.enabled)
         if (root.wantPower === "off") {
             root.reconnectPaused = true
+            root.offGuardUntil = Date.now() + 8000
+            guardTimer.restart()
             root.adapter.enabled = false
         } else if (root.wantPower === "on") {
             root.reconnectPaused = false
@@ -148,6 +152,15 @@ Singleton {
     function togglePower() {
         if (root.adapter)
             root.setPower(!root.adapter.enabled)
+    }
+
+    Timer {
+        id: guardTimer
+        interval: 1500
+        onTriggered: {
+            if (root.adapter && root.wantPower === "off" && root.adapter.enabled)
+                root.adapter.enabled = false
+        }
     }
 
     Timer {
@@ -348,7 +361,12 @@ Singleton {
         target: root.adapter
         function onEnabledChanged() {
             root.reconnectBackoff = ({})
-            if (root.adapter && root.adapter.enabled)
+            if (root.adapter && root.adapter.enabled
+                    && root.wantPower === "off" && Date.now() < root.offGuardUntil) {
+                root.adapter.enabled = false
+                return
+            }
+            if (root.adapter && root.adapter.enabled && root.wantPower !== "off")
                 root.reconnectPaused = false
             root.reconnectRemembered()
         }

@@ -1263,6 +1263,26 @@ Item {
                     }
                 }
             }
+            // ---------------- HOVER ANIMATION ----------------
+            Column {
+                id: secHover
+                width: parent.width; spacing: 6
+                topPadding: 2
+
+                SectionHeader { title: "HOVER ANIMATION"; key: "hover" }
+
+                Card {
+                    BarChoice {
+                        label: "EFFECT"
+                        options: ["off", "line", "dot"]
+                        labels: ({ off: "OFF", line: "LINE", dot: "DOT" })
+                        maxCols: 4
+                        current: page.val("hoverFx")
+                        onPicked: v => page.set("hoverFx", v)
+                    }
+                    Note { text: "Hover effect on bar modules. LINE: accent line on the inner edge. DOT: small accent dot on the inner edge." }
+                }
+            }
             // ---------------- TOOLTIPS ----------------
             Column {
                 id: secTooltips

@@ -27,7 +27,7 @@ Scope {
         trayArrow: true, lightIcons: "star", brightStep: 5, nightStep: 100, brightRing: true, nightRing: true,
         clock24: true, clockSeconds: false, clockPadHour: true, clockAmPm: true, clockDate: true, clockDay: false, clockDot: true, clockDayOnly: false, clockCase: "normal", dateOrder: "md", weekMonday: true,
         weatherIcon: false, weatherF: false, weatherCity: "", weatherCase: "upper", weatherSymbol: false, weatherNumber: true,
-        mediaMaxW: 110, mediaScroll: true, mediaMusicOnly: true,
+        mediaMaxW: 110, mediaScroll: true, mediaMusicOnly: true, hoverFx: "line",
         stripCorner: "tab", stripRadius: 12, stripFlare: 10, stripDivide: "sections", stripPad: 16, stripFrame: true, frameRadius: 16, borderWidth: 1,
         iconHX: 0, iconHY: 0, textHX: 0, textHY: 0, iconVX: 0, iconVY: 0, textVX: 0, textVY: 0,
         clockPrimary: "calendar", clockSecondary: "settings", clockTertiary: "barsettings",
@@ -99,6 +99,7 @@ Scope {
             property bool weatherNumber: root.defaults.weatherNumber
             property int mediaMaxW: root.defaults.mediaMaxW; property bool mediaScroll: root.defaults.mediaScroll
             property bool mediaMusicOnly: root.defaults.mediaMusicOnly
+            property string hoverFx: root.defaults.hoverFx
             property string stripCorner: root.defaults.stripCorner
             property int stripRadius: root.defaults.stripRadius
             property int stripFlare: root.defaults.stripFlare
@@ -141,17 +142,36 @@ Scope {
             const u = String((p.metadata ?? {})["xesam:url"] ?? "").toLowerCase();
             return musicSites.some(s => u.indexOf(s) >= 0);
         }
-        readonly property var player: {
+        readonly property var livePlayer: {
             const all = Mpris.players.values;
             const ps = cfg.mediaMusicOnly ? all.filter(p => isMusic(p)) : all;
             return ps.find(p => p.isPlaying)
                 ?? ps.find(p => (p.trackTitle ?? "") !== "")
                 ?? ps[0] ?? null;
         }
-        readonly property bool playing: player !== null && player.isPlaying
-        readonly property string title: player
-            ? ((player.trackArtist ? player.trackArtist + " - " : "") + player.trackTitle)
+        readonly property bool livePlaying: livePlayer !== null && livePlayer.isPlaying
+        property bool playing: false
+        onLivePlayingChanged: { if (livePlaying) { playTimer.stop(); playing = true; } else playTimer.restart(); }
+        Timer { id: playTimer; interval: 400; onTriggered: mq.playing = false }
+        readonly property string liveTitle: livePlayer
+            ? ((livePlayer.trackArtist ? livePlayer.trackArtist + " - " : "") + (livePlayer.trackTitle ?? ""))
             : ""
+        readonly property bool liveOk: livePlayer !== null && (livePlayer.trackTitle ?? "") !== ""
+
+        // What the bar actually shows: updates instantly, clears only after a short grace period
+        property var player: null
+        property bool held: false
+        property string title: ""
+        function sync() {
+            console.log("[media] liveOk=" + liveOk + " title=" + liveTitle + " shownPlayer=" + (player !== null));
+            if (liveOk) { hideTimer.stop(); held = true; player = livePlayer; title = liveTitle; }
+            else if (!hideTimer.running && held) hideTimer.start();
+        }
+        onLivePlayerChanged: sync()
+        onLiveTitleChanged: sync()
+        onLiveOkChanged: sync()
+        Component.onCompleted: { sync(); playing = livePlaying; }
+        Timer { id: hideTimer; interval: 4000; onTriggered: { mq.held = false; mq.player = null; mq.title = ""; } }
         readonly property string glyph: playing ? "\uDB81\uDC0A" : "\uDB80\uDFE4"
         readonly property string text: title
         readonly property int maxW: cfg.mediaMaxW          // from the slider
@@ -549,7 +569,7 @@ Scope {
     function modVisible(id) {
         if (!isOn(id)) return false;
         switch (id) {
-        case "media":   return mq.player !== null && mq.title !== "";
+        case "media":   return mq.held && mq.title !== "";
         case "battery": return hasBattery;
         case "bt":      return hasBt;
         case "tray":    return cfg.trayArrow ? SystemTray.items.values.length > 0 : hasTray;
@@ -621,6 +641,8 @@ Scope {
         target: cfg
         function onPositionChanged() { root.rebuildBar(); }
         function onStyleChanged() { root.rebuildBar(); }
+        function onStripFrameChanged() { root.rebuildBar(); }
+        function onStripDivideChanged() { root.rebuildBar(); }
     }
     function openSettings() { run("qs ipc call settings bar"); }
     function actionHint(a) {
@@ -923,7 +945,7 @@ Scope {
     Process { id: runner }
     function run(cmd) { runner.command = ["sh", "-c", cmd]; runner.running = true; }
     function mediaAct(kind) {
-        const p = mq.player;
+        const p = mq.livePlayer;
         if (!p) return;
         if (kind === "toggle") {
             if (p.canTogglePlaying) p.togglePlaying();
@@ -1050,6 +1072,30 @@ Scope {
         }
         opacity: disabled ? 0.4 : 1
         Behavior on opacity { NumberAnimation { duration: 120 } }
+        // hover animation: cfg.hoverFx = off | line | dot
+        Rectangle {
+            z: 1
+            visible: it.fx === "dot" && it.hoverT > 0
+            readonly property bool v: root.vertical
+            width: 4 * it.hoverT; height: width; radius: width / 2
+            x: v ? (cfg.position === "left" ? it.width - width - 1 : 1) : (it.width - width) / 2
+            y: v ? (it.height - height) / 2 : (cfg.position === "top" ? it.height - height - 1 : 1)
+            color: Theme.accent2
+        }
+        readonly property string fx: cfg.hoverFx
+        property real hoverT: hovered && interactive && fx !== "off" ? 1 : 0
+        Behavior on hoverT { enabled: it.fx !== "off"; NumberAnimation { duration: 110; easing.type: Easing.OutQuad } }
+        Rectangle {
+            z: 1
+            visible: it.fx === "line" && it.hoverT > 0
+            readonly property bool v: root.vertical
+            width: v ? 2 : Math.max(0, it.width - 8) * it.hoverT
+            height: v ? Math.max(0, it.height - 8) * it.hoverT : 2
+            x: v ? (cfg.position === "left" ? it.width - 2 : 0) : (it.width - width) / 2
+            y: v ? (it.height - height) / 2 : (cfg.position === "top" ? it.height - 2 : 0)
+            radius: 1
+            color: Theme.accent2
+        }
         Rectangle {
             anchors.fill: parent; anchors.margins: 1; anchors.verticalCenterOffset: 3; radius: Theme.radius
             color: ma.pressed && it.interactive && !it.disabled ? IconTune.color(it.mid, "pressed")
@@ -1324,11 +1370,10 @@ Scope {
         readonly property int padAlong: root.islands ? 0
             : cfg.stripPad + (root.stripSections ? root.cornerPad : 0)
         z: dragActive ? 100 : 0
-        onXChanged: Qt.callLater(root.bumpSpans)
-        onYChanged: Qt.callLater(root.bumpSpans)
-        onWidthChanged: Qt.callLater(root.bumpSpans)
-        onHeightChanged: Qt.callLater(root.bumpSpans)
-        onVisibleChanged: Qt.callLater(root.bumpSpans)
+        onYChanged: root.bumpSpans()
+        onWidthChanged: root.bumpSpans()
+        onHeightChanged: root.bumpSpans()
+        onVisibleChanged: root.bumpSpans()
         width: root.vertical ? root.panelThick : laneItem.implicitWidth + padAlong
         height: root.vertical ? laneItem.implicitHeight + padAlong : root.panelThick
         radius: root.barRadius; color: root.joined || root.islands ? "transparent" : root.bgColor
@@ -1413,6 +1458,70 @@ Scope {
                 }
             }
         }
+    }
+    Component {
+      id: frameOverlayC
+      Item {
+        id: holder
+        property var spans: []
+        visible: root.frameOn
+        Item {
+            id: fr
+            anchors.centerIn: parent
+            width: root.vertical ? holder.height : holder.width
+            height: root.vertical ? holder.width : holder.height
+            rotation: cfg.position === "top" ? 0 : cfg.position === "bottom" ? 180
+                    : cfg.position === "left" ? -90 : 90
+            readonly property string outline: root.fullPath(holder.spans, fr.width, fr.height)
+            readonly property string gapPath: {
+                const s = holder.spans, k = root.bInset;
+                let d = "";
+                for (let i = 1; i < s.length; i++)
+                    if (s[i].a > s[i - 1].b)
+                        d += "M " + s[i - 1].b + " 0 L " + s[i].a + " 0 L " + s[i].a + " " + k
+                           + " L " + s[i - 1].b + " " + k + " Z ";
+                return d;
+            }
+            Item {
+                id: fillClip
+                x: 0
+                y: root.panelThick + root.effEdge - root.bInset
+                width: fr.width
+                height: fr.height - y
+                clip: true
+                Shape {
+                    x: 0; y: -fillClip.y
+                    width: fr.width; height: fr.height
+                    preferredRendererType: Shape.CurveRenderer
+                    ShapePath {
+                        fillColor: root.bgColor; strokeColor: "transparent"; strokeWidth: 0
+                        fillRule: ShapePath.OddEvenFill
+                        PathSvg {
+                            path: "M 0 0 L " + fr.width + " 0 L " + fr.width + " " + fr.height
+                                  + " L 0 " + fr.height + " Z " + fr.outline
+                        }
+                    }
+                }
+            }
+            Shape {
+                anchors.fill: parent
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    fillColor: root.bgColor; strokeColor: "transparent"; strokeWidth: 0
+                    PathSvg { path: fr.gapPath }
+                }
+            }
+            Shape {
+                anchors.fill: parent
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    fillColor: "transparent"; strokeColor: root.borderColor
+                    strokeWidth: root.borderW; joinStyle: ShapePath.RoundJoin
+                    PathSvg { path: fr.outline }
+                }
+            }
+        }
+      }
     }
     readonly property Component cornerComp: cornerC
     Component {
@@ -1942,7 +2051,7 @@ Component {
     Component {
         id: mediaC
         Interactive {
-            readonly property bool playing: mq.player !== null && mq.player.isPlaying === true
+            readonly property bool playing: mq.playing
             readonly property real len: strip.totalW
             implicitWidth: root.vertical ? root.panelThick : len + 20; implicitHeight: root.vertical ? len + 20 : 18
             tip: mq.text; primaryHint: playing ? "Pause" : "Play"; secondaryHint: "Next track"
@@ -2055,13 +2164,15 @@ Component {
             required property var modelData
             screen: modelData
             anchors {
-                top: cfg.position !== "bottom"; bottom: cfg.position !== "top"; left: cfg.position !== "right"
-                right: cfg.position !== "left"
+                top: root.frameOn || cfg.position !== "bottom"; bottom: root.frameOn || cfg.position !== "top"
+                left: root.frameOn || cfg.position !== "right"; right: root.frameOn || cfg.position !== "left"
             }
-            implicitWidth: root.vertical ? root.panelThick + root.effEdge : 0
-            implicitHeight: root.vertical ? 0 : root.panelThick + root.effEdge
-            exclusionMode: cfg.reserveSpace ? ExclusionMode.Auto : ExclusionMode.Ignore; color: "transparent"
+            implicitWidth: root.frameOn ? 0 : (root.vertical ? root.panelThick + root.effEdge : 0)
+            implicitHeight: root.frameOn ? 0 : (root.vertical ? 0 : root.panelThick + root.effEdge)
+            exclusionMode: root.frameOn || !cfg.reserveSpace ? ExclusionMode.Ignore : ExclusionMode.Auto
+            color: "transparent"
             visible: root.barVisible
+            mask: Region { item: barStrip }
             function dropModule(modId, sx, sy) {
                 const pt = frame.mapFromItem(null, sx, sy);
                 const pos = root.vertical ? pt.y : pt.x;
@@ -2110,9 +2221,22 @@ Component {
                 root.save();
             }
             Item {
+                id: barStrip
+                x: cfg.position === "right" ? parent.width - width : 0
+                y: cfg.position === "bottom" ? parent.height - height : 0
+                width: root.vertical ? root.panelThick + root.effEdge : parent.width
+                height: root.vertical ? parent.height : root.panelThick + root.effEdge
+            }
+            Loader {
+                z: 10; anchors.fill: parent
+                active: root.frameOn
+                sourceComponent: frameOverlayC
+                onLoaded: item.spans = Qt.binding(() => frame.flipSpans)
+            }
+            Item {
                 id: frame
                 anchors {
-                    fill: parent; topMargin: root.edgeMargin("top"); bottomMargin: root.edgeMargin("bottom")
+                    fill: barStrip; topMargin: root.edgeMargin("top"); bottomMargin: root.edgeMargin("bottom")
                     leftMargin: root.edgeMargin("left"); rightMargin: root.edgeMargin("right")
                 }
                 readonly property real axisLen: root.vertical ? height : width
@@ -2215,83 +2339,23 @@ Component {
             }
         }
     }
+    // Invisible window whose only job is to reserve screen space for the bar
     Variants {
-        model: root.barLive && root.barVisible && root.frameOn
+        model: root.barLive && root.barVisible && root.frameOn && cfg.reserveSpace
             ? (cfg.allScreens ? Quickshell.screens : Quickshell.screens.slice(0, 1))
             : []
         PanelWindow {
-            id: edge
             required property var modelData
             screen: modelData
-            anchors { top: true; bottom: true; left: true; right: true }
-            exclusionMode: ExclusionMode.Ignore
-            color: "transparent"
-            mask: Region {}          // empty region = clicks pass through
-            WlrLayershell.layer: WlrLayer.Overlay
-            visible: !(ToplevelManager.activeToplevel?.fullscreen ?? false)
-            Item {
-                id: holder
-                anchors.fill: parent
-                Item {
-                    id: fr
-                    anchors.centerIn: parent
-                    width: root.vertical ? holder.height : holder.width
-                    height: root.vertical ? holder.width : holder.height
-                    rotation: cfg.position === "top" ? 0 : cfg.position === "bottom" ? 180
-                            : cfg.position === "left" ? -90 : 90
-                    readonly property var mySpans: root.lastSpans
-                    readonly property string outline: root.fullPath(mySpans, fr.width, fr.height)
-                    // thin strips (screen edge to outline) in the gaps between tabs
-                    readonly property string gapPath: {
-                        const s = mySpans, k = root.bInset;
-                        let d = "";
-                        for (let i = 1; i < s.length; i++)
-                            if (s[i].a > s[i - 1].b)
-                                d += "M " + s[i - 1].b + " 0 L " + s[i].a + " 0 L " + s[i].a + " " + k
-                                   + " L " + s[i - 1].b + " " + k + " Z ";
-                        return d;
-                    }
-                    // background around the screen, only below the bar strip (the bar window draws the strip)
-                    Item {
-                        id: fillClip
-                        x: 0
-                        y: root.panelThick + root.effEdge - root.bInset
-                        width: fr.width
-                        height: fr.height - y
-                        clip: true
-                        Shape {
-                            x: 0; y: -fillClip.y
-                            width: fr.width; height: fr.height
-                            preferredRendererType: Shape.CurveRenderer
-                            ShapePath {
-                                fillColor: root.bgColor; strokeColor: "transparent"; strokeWidth: 0
-                                fillRule: ShapePath.OddEvenFill
-                                PathSvg {
-                                    path: "M 0 0 L " + fr.width + " 0 L " + fr.width + " " + fr.height
-                                          + " L 0 " + fr.height + " Z " + fr.outline
-                                }
-                            }
-                        }
-                    }
-                    Shape {
-                        anchors.fill: parent
-                        preferredRendererType: Shape.CurveRenderer
-                        ShapePath {
-                            fillColor: root.bgColor; strokeColor: "transparent"; strokeWidth: 0
-                            PathSvg { path: fr.gapPath }
-                        }
-                    }
-                    Shape {
-                        anchors.fill: parent
-                        preferredRendererType: Shape.CurveRenderer
-                        ShapePath {
-                            fillColor: "transparent"; strokeColor: root.borderColor
-                            strokeWidth: root.borderW; joinStyle: ShapePath.RoundJoin
-                            PathSvg { path: fr.outline }
-                        }
-                    }
-                }
+            anchors {
+                top: cfg.position !== "bottom"; bottom: cfg.position !== "top"
+                left: cfg.position !== "right"; right: cfg.position !== "left"
             }
+            implicitWidth: root.vertical ? root.panelThick + root.effEdge : 0
+            implicitHeight: root.vertical ? 0 : root.panelThick + root.effEdge
+            exclusionMode: ExclusionMode.Auto
+            color: "transparent"
+            mask: Region {}
         }
     }
 }
