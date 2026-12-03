@@ -56,7 +56,7 @@ For reference, I made this project on a 6th-gen i5 Dell laptop with integrated g
 - **Settings** — System settings, customize hyprland appearance, and themes.
 - **Wallpaper picker** — Customizable | Wallpaper-based color generation, and live wallpapers.
 - **Preset Themes** — Monochrome, Nord, Tokyo Night and more, with custom theme support.
-- **App Launcher** — **Rofi** App search, clipboard history, and opacity controls.
+- **App Launcher** — Customizable | App search, clipboard history, and opacity controls.
 - **Zsh + Starship** — Enhanced shell with autosuggestions and command history.
 
 ## Keybinds

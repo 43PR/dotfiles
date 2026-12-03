@@ -16,4 +16,5 @@ ShellRoot {
     DisplayGuard {}
     Lock {}
     CursorTrail {}
+    AppLauncher {}
 }

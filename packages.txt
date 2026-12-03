@@ -12,7 +12,6 @@
 hyprland
 hyprpolkitagent
 quickshell
-rofi
 polkit
 qt6-wayland
 qt6-5compat

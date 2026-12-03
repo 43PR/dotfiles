@@ -837,6 +837,60 @@ Scope {
     function copyText(s, b) { Quickshell.execDetached(["wl-copy", b !== "" ? s + "\n" + b : s]); }
     function copyRaw(s) { Quickshell.execDetached(["wl-copy", s]); }
 
+// Click-to-open: raise the sending app, or launch it if it isn't running.
+// `n` is a Notification, or any object with desktopEntry / appName / actions.
+function openApp(n) {
+    // 1) Apps that offer a "default" action know how to raise themselves best.
+    const acts = n.actions || []
+    for (let i = 0; i < acts.length; i++) {
+        if (acts[i].identifier === "default") { acts[i].invoke(); return true }
+    }
+
+    // 2) Resolve the app's desktop entry
+    let entry = null
+    if (n.desktopEntry && n.desktopEntry !== "") {
+        entry = DesktopEntries.byId(n.desktopEntry)
+             || DesktopEntries.byId(n.desktopEntry + ".desktop")
+    }
+    if (!entry && n.appName && n.appName !== "")
+        entry = DesktopEntries.heuristicLookup(n.appName)
+
+    // ...and the window class names it might be using
+    const ids = []
+    if (n.desktopEntry) ids.push(String(n.desktopEntry).toLowerCase())
+    if (n.appName) ids.push(String(n.appName).toLowerCase())
+    if (entry) {
+        ids.push(entry.id.toLowerCase())
+        if (entry.startupClass) ids.push(entry.startupClass.toLowerCase())
+    }
+
+    // 3) Already running: focus its window
+    const tl = ToplevelManager.toplevels.values
+    for (let j = 0; j < tl.length; j++) {
+        if (tl[j].appId && ids.indexOf(tl[j].appId.toLowerCase()) >= 0) {
+            tl[j].activate()
+            return true
+        }
+    }
+
+    // 4) Not running: launch it
+    if (entry) { entry.execute(); return true }
+    return false
+}
+
+    // The panel holds exclusive keyboard focus while hovered. Close it first and raise
+    // the app a moment later, so the app can actually take focus.
+    property var pendingOpen: null
+    Timer {
+        id: openAppTimer
+        interval: 80
+        onTriggered: {
+            if (root.pendingOpen) root.openApp(root.pendingOpen)
+            root.pendingOpen = null
+        }
+    }
+    function openAppSoon(n) { pendingOpen = n; openAppTimer.restart() }
+
     // ---- history ----
     ListModel { id: history }
     ListModel { id: rows }
@@ -1401,15 +1455,16 @@ Scope {
                                 Behavior on y { NumberAnimation { duration: root.toastAnim; easing.type: Easing.OutCubic } }
                                 Behavior on opacity { NumberAnimation { duration: root.toastAnim; easing.type: Easing.InOutQuad } }
                                 HoverHandler { id: hh }
-                                // left click: dismiss, right click: open notification settings
+                                // left click: open the sending app + dismiss, right click: open notification settings
                                 MouseArea {
                                     anchors.fill: parent
                                     acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                    cursorShape: stackDrag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                                    cursorShape: stackDrag.active ? Qt.ClosedHandCursor : Qt.PointingHandCursor
                                     onClicked: mouse => {
                                         if (mouse.button === Qt.RightButton) {
                                             Quickshell.execDetached(["qs", "ipc", "call", "notifications", "settings"])
                                         } else {
+                                            root.openApp(wrapper.modelData)
                                             wrapper.close(false)
                                         }
                                     }
@@ -1792,8 +1847,8 @@ Scope {
                                                 icon: "󰆴"
                                                 tip: "Clear all"
                                                 tint: root.cAccent
-                                                rest: 0.1
-                                                hot: 0.25
+                                                rest: 0
+                                                hot: 0
                                                 onClicked: root.clearHistory()
                                             }
                                             IconBtn {
@@ -2028,6 +2083,16 @@ Scope {
                                                             const d = event.angleDelta.y
                                                             if (d === 0) { event.accepted = false; return }
                                                             event.accepted = root.scrollGroup(rowItem.groupName, d < 0 ? 1 : -1)
+                                                        }
+                                                    }
+
+                                                    // click an entry: close the panel and open the sending app
+                                                    MouseArea {
+                                                        anchors.fill: parent
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onClicked: {
+                                                            root.openAppSoon({ appName: rowItem.appName, desktopEntry: "", actions: [] })
+                                                            root.closePanel()
                                                         }
                                                     }
 

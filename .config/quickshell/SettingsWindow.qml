@@ -74,6 +74,7 @@ Scope {
         { name: "Bar", icon: "\ue690",  page: "BarPage" },
         { name: "Appearance", icon: "󰏘", page: "AppearancePage" },
         { name: "Side Panel", icon: "\uec02",  page: "SidePanelPage" },
+        { name: "Launcher", icon: "\udb83\udf50",  page: "AppLauncherPage" },
         { name: "Input", icon: "\udb83\udfb0", page: "InputPage" },
         { name: "Network", icon: "󰖩", page: "NetworkPage" },
         { name: "Bluetooth", icon: "\uf294", page: "BluetoothPage" },
@@ -127,7 +128,7 @@ Scope {
     }
 
     // ---- card geometry (persisted snap state) ----------------------------
-    property real cardMargin: 40      // gap used by the snap presets only (top/bottom/left/right)
+    property real cardMargin: 10      // gap used by the snap presets only (top/bottom/left/right)
     property real dragMargin: 0       // gap to screen edge while dragging/resizing: 0 = touch every edge/corner
     // The visible card is scaled by Theme.settingsScale around its center, so clamp on the
     // VISIBLE edges: sc = scale, k = (1+sc)/2 (distance from card origin to visible far edge factor).
@@ -201,13 +202,15 @@ Scope {
             cardWidth = cardWidthCenter
             cardHeight = cardHeightSnapped
             cardX = (root.winW - cardWidth) / 2
-            cardY = cardMargin
+            // compensate for scale so the *visible* top edge is ~10 px from the screen
+            cardY = 10 - cardHeight * (1 - sc) / 2
             break
         case "bottom":
             cardWidth = cardWidthCenter
             cardHeight = cardHeightSnapped
             cardX = (root.winW - cardWidth) / 2
-            cardY = root.winH - cardHeight - cardMargin
+            // compensate for scale so the *visible* bottom edge is ~10 px from the screen
+            cardY = root.winH - cardHeight + cardHeight * (1 - sc) / 2 - 10
             break
         case "left":
             cardWidth = cardWidthSnapped
@@ -354,8 +357,9 @@ Scope {
         function sound(): void { root.selectedIndex = 1, root.show() }
         function appearance(): void { root.selectedIndex = 5, root.show() }
         function bar(): void { root.selectedIndex = 6, root.show() }
-        function network(): void { root.selectedIndex = 9, root.show() }
-        function bluetooth(): void { root.selectedIndex = 10, root.show() }   // <- set the right index
+        function launcher(): void { root.selectedIndex = 8, root.show() }    
+        function network(): void { root.selectedIndex = 10, root.show() }
+        function bluetooth(): void { root.selectedIndex = 11, root.show() }   // <- set the right index
         function snapTop(): void { root.snapTop() }
         function snapCenter(): void { root.snapCenter() }
         function snapBottom(): void { root.snapBottom() }

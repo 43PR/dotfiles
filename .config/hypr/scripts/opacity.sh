@@ -1,34 +1,29 @@
 #!/bin/bash
-# .config/hypr/scripts/opacity.sh
-choice=$(printf "100%%\n90%%\n80%%\n70%%\n60%%\n50%%\n40%%\n30%%\n20%%" | rofi -dmenu -p "")
+# ~/.config/hypr/scripts/opacity.sh <percent>
+# Called by the Quickshell launcher, e.g.:  opacity.sh 80
+pct="${1//%/}"
+[[ "$pct" =~ ^[0-9]+$ ]] && (( pct >= 10 && pct <= 100 )) || exit 1
 
-case "$choice" in
-    "100%") opacity=1.0; alpha=FF ;;
-    "90%")  opacity=0.9; alpha=E6 ;;
-    "80%")  opacity=0.8; alpha=CC ;;
-    "70%")  opacity=0.7; alpha=B3 ;;
-    "60%")  opacity=0.6; alpha=99 ;;
-    "50%")  opacity=0.5; alpha=80 ;;
-    "40%")  opacity=0.4; alpha=66 ;;
-    "30%")  opacity=0.3; alpha=40 ;;
-    "20%")  opacity=0.2; alpha=33 ;;
-    *) exit 0 ;;
-esac
+if (( pct == 100 )); then opacity=1.0; else opacity=$(awk -v p="$pct" 'BEGIN{printf "%g", p/100}'); fi
+alpha=$(printf '%02X' "$(awk -v p="$pct" 'BEGIN{printf "%d", p*255/100 + 0.5}')")
 
 sed -i --follow-symlinks "0,/opacity = \".* override\"/s//opacity = \"$opacity override\"/" ~/.config/hypr/rules.lua
-sed -i -E "s/(bg:[[:space:]]*#[0-9A-Fa-f]{6})([0-9A-Fa-f]{2})?;/\1$alpha;/" ~/.config/rofi/colors.rasi
+
+# Only needed while you still have rofi installed; safe to delete after the migration
+[ -f ~/.config/rofi/colors.rasi ] && \
+    sed -i -E "s/(bg:[[:space:]]*#[0-9A-Fa-f]{6})([0-9A-Fa-f]{2})?;/\1$alpha;/" ~/.config/rofi/colors.rasi
 
 hyprctl reload
+
 # "SYNC OPACITY SCRIPT" is OFF (Missing file/key means ON.)
 if grep -qE '"qsOpacityFollow"[[:space:]]*:[[:space:]]*false' \
     "$HOME/.config/quickshell/state/performance.json" 2>/dev/null; then
     exit 0
 fi
+
 # Quickshell: change the running instance live (no restart, no Theme.qml edit).
 # Theme saves the value to hub.json itself.
 if ! qs ipc call theme setBgAlpha "$opacity" >/dev/null 2>&1; then
-    # Quickshell isn't running (or doesn't have the handler yet): save the value for the
-    # next start, then start it.
     state="$HOME/.config/quickshell/state/hub.json"
     mkdir -p "$(dirname "$state")"
     if command -v jq >/dev/null 2>&1; then
@@ -39,7 +34,6 @@ if ! qs ipc call theme setBgAlpha "$opacity" >/dev/null 2>&1; then
             jq -n --argjson a "$opacity" '{bgAlpha: $a}' > "$tmp"
         fi && mv "$tmp" "$state" || rm -f "$tmp"
     else
-        # no jq: this overwrites the other Hub settings in the file
         printf '{"bgAlpha": %s}\n' "$opacity" > "$state"
     fi
     setsid qs >/dev/null 2>&1 &
