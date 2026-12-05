@@ -14,35 +14,38 @@ import Quickshell.Services.Mpris
 Scope {
     id: root
     readonly property var defaults: ({
-        position: "left", style: "islands", thickness: 21, margin: 4, insetH: 11, insetV: 8,
-        reserveSpace: true, allScreens: true, dragModules: true, autoFit: true,
-        scale: 1, barScale: 0.75, bgOpacity: 0.2, border: true, borderOpacity: 0.3, radius: 15, calRadius: 15, calScale: 0.9,
+        position: "left", style: "strip", thickness: 21, margin: 4, insetH: 13, insetV: 0,
+        reserveSpace: true, noReserve: "top,bottom", frameClear: false, allScreens: true, dragModules: true, autoFit: true,
+        scale: 1, barScale: 0.8, bgOpacity: 0.45, border: true, borderOpacity: 0.1, radius: 15, calRadius: 15, calScale: 0.9,
         tooltips: true, tooltipHints: false, tooltipBorder: true, tipDelay: 450, tooltipScale: 0.85,
         modPad: 0, islandGap: 4, wsDot: 15, wsGap: 10, wsScroll: true, wsStyle: "minimal",
-        wsTextScale: 1.15, wsText: true,
-        tasksScale: 0.75, tasksGap: 2, tasksColor: "accent",
+        wsTextScale: 1.35, wsText: true,
+        tasksScale: 1, tasksGap: 2, tasksColor: "accent",
         statsRing: true, statsNumbers: false, statsPercent: false, statsIcons: false, statsScale: 1, statsBorder: false, statsRadius: 24, statsGap: 0, statsWarn: 85, tempWarn: 85, batLowPct: 15,
-        batNumber: false, batPercent: false, batRing: true, batLabel: false,
-        volStep: 5, volMax: 100, volNumber: false, volPercent: false, volRing: true, volLabel: false,
+        batNumber: false, batPercent: false, batRing: true, batLabel: false, batScale: 1,
+        volStep: 5, volMax: 100, volScale: 1, volNumber: false, volPercent: false, volRing: true, volLabel: false,
         trayArrow: true, lightIcons: "star", brightStep: 5, nightStep: 100, brightRing: true, nightRing: true,
-        clock24: true, clockSeconds: false, clockPadHour: true, clockAmPm: true, clockDate: true, clockDay: false, clockDot: true, clockDayOnly: false, clockCase: "normal", dateOrder: "md", weekMonday: true,
+        clock24: true, clockScale: 1, clockBold: true, dateBold: false, dateBold: false, clockSeconds: false, clockPadHour: true, clockAmPm: true, clockDate: true, clockDay: true, clockDot: true, clockDayOnly: false, clockCase: "normal", dateOrder: "md", weekMonday: true,
         weatherIcon: false, weatherF: false, weatherCity: "", weatherCase: "upper", weatherSymbol: false, weatherNumber: true,
-        mediaMaxW: 110, mediaScroll: true, mediaMusicOnly: true, hoverFx: "line",
-        stripCorner: "tab", stripRadius: 12, stripFlare: 10, stripDivide: "sections", stripPad: 16, stripFrame: true, frameRadius: 16, borderWidth: 1,
-        iconHX: 0, iconHY: 0, textHX: 0, textHY: 0, iconVX: 0, iconVY: 0, textVX: 0, textVY: 0,
+        mediaMaxW: 110, mediaScroll: true, mediaMusicOnly: true, hoverFx: "dot",
+        stripCorner: "tab", stripAngle: 18, stripRadius: 11, stripFlare: 14, stripDivide: "wings", stripPad: 3, stripFrame: true, frameRadius: 13, frameMargin: 4, borderWidth: 1,
+        posTop: 0, posBottom: 0, posLeft: 0, posRight: 0,
         clockPrimary: "calendar", clockSecondary: "settings", clockTertiary: "barsettings",
         settingsPrimary: "settings", settingsSecondary: "barsettings", settingsTertiary: "none",
-        hidden: "gputemp,settings,bright,night,weather,ram,netspeed",
+        hidden: "gputemp,settings,bright,night,weather,netspeed,net",
         startMods: "cputemp,cpu,gpu,ram,tasks,tray,ws,gputemp",
         midLeftMods: "",
         centerMods: "clock,weather",
         midRightMods: "",
-        endMods: "media,volume,net,bt,notif,power,bright,night,battery,settings,netspeed"
+        endMods: "media,volume,net,bt,notif,power,bright,night,battery,settings,netspeed",
+        layout: "{\"top\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"clock\",\"midRight\":\"\",\"end\":\"\"},\"right\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"\",\"midRight\":\"\",\"end\":\"\"},\"bottom\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"tasks\",\"midRight\":\"\",\"end\":\"\"},\"left\":{\"start\":\"cpu,gpu,ram,cputemp,tray,ws,gputemp\",\"midLeft\":\"\",\"center\":\"weather\",\"midRight\":\"\",\"end\":\"volume,battery,bt,media,net,notif,power,bright,night,settings,netspeed\"}}"
     })
     readonly property var positions: ["top", "right", "bottom", "left"]
     readonly property var styles: ["floating", "joined", "strip", "islands"]
     readonly property var sections: ["start", "midLeft", "center", "midRight", "end"]
-    readonly property var config: cfg; Component.onCompleted: BluetoothState.init()
+    required property string edge
+    readonly property var config: cfg
+    Component.onCompleted: { if (root.edge === "top") BluetoothState.init(); }
     FileView {
         id: cfgFile; path: Quickshell.env("HOME") + "/.config/quickshell/state/bar-state.json"; printErrors: false
         watchChanges: true; onFileChanged: reload()
@@ -51,7 +54,7 @@ Scope {
             id: cfg; property string position: root.defaults.position; property string style: root.defaults.style
             property int thickness: root.defaults.thickness; property int margin: root.defaults.margin
             property int insetH: root.defaults.insetH; property int insetV: root.defaults.insetV
-            property bool reserveSpace: root.defaults.reserveSpace; property bool allScreens: root.defaults.allScreens
+            property bool reserveSpace: root.defaults.reserveSpace; property bool frameClear: root.defaults.frameClear; property string noReserve: root.defaults.noReserve; property bool allScreens: root.defaults.allScreens
             property bool dragModules: root.defaults.dragModules; property bool autoFit: root.defaults.autoFit
             property real scale: root.defaults.scale
             property real barScale: root.defaults.barScale; property real bgOpacity: root.defaults.bgOpacity
@@ -75,12 +78,12 @@ Scope {
             property bool batPercent: root.defaults.batPercent; property bool batRing: root.defaults.batRing
             property bool batLabel: root.defaults.batLabel; property bool volRing: root.defaults.volRing
             property bool volLabel: root.defaults.volLabel; property int volStep: root.defaults.volStep
-            property int volMax: root.defaults.volMax; property bool volNumber: root.defaults.volNumber
+            property int volMax: root.defaults.volMax; property real volScale: root.defaults.volScale; property real batScale: root.defaults.batScale; property bool volNumber: root.defaults.volNumber
             property bool volPercent: root.defaults.volPercent; property int brightStep: root.defaults.brightStep
             property int nightStep: root.defaults.nightStep; property bool brightRing: root.defaults.brightRing
             property bool trayArrow: root.defaults.trayArrow
             property bool nightRing: root.defaults.nightRing; property string lightIcons: root.defaults.lightIcons
-            property bool clock24: root.defaults.clock24; property bool clockSeconds: root.defaults.clockSeconds
+            property real clockScale: root.defaults.clockScale; property bool clockBold: root.defaults.clockBold; property bool dateBold: root.defaults.dateBold; property bool clock24: root.defaults.clock24; property bool clockSeconds: root.defaults.clockSeconds
             property bool clockPadHour: root.defaults.clockPadHour; property bool clockAmPm: root.defaults.clockAmPm
             property bool clockDate: root.defaults.clockDate
             property bool clockDot: root.defaults.clockDot
@@ -101,21 +104,21 @@ Scope {
             property bool mediaMusicOnly: root.defaults.mediaMusicOnly
             property string hoverFx: root.defaults.hoverFx
             property string stripCorner: root.defaults.stripCorner
+            property int stripAngle: root.defaults.stripAngle
             property int stripRadius: root.defaults.stripRadius
             property int stripFlare: root.defaults.stripFlare
             property string stripDivide: root.defaults.stripDivide
             property int stripPad: root.defaults.stripPad
             property bool stripFrame: root.defaults.stripFrame
-            property int frameRadius: root.defaults.frameRadius
+            property int frameRadius: root.defaults.frameRadius; property int frameMargin: root.defaults.frameMargin
             property real borderWidth: root.defaults.borderWidth
-            property real iconHX: root.defaults.iconHX; property real iconHY: root.defaults.iconHY
-            property real textHX: root.defaults.textHX; property real textHY: root.defaults.textHY
-            property real iconVX: root.defaults.iconVX; property real iconVY: root.defaults.iconVY
-            property real textVX: root.defaults.textVX; property real textVY: root.defaults.textVY
+            property real posTop: root.defaults.posTop; property real posBottom: root.defaults.posBottom
+            property real posLeft: root.defaults.posLeft; property real posRight: root.defaults.posRight
             property string hidden: root.defaults.hidden; property string startMods: root.defaults.startMods
             property string midLeftMods: root.defaults.midLeftMods
             property string centerMods: root.defaults.centerMods
             property string midRightMods: root.defaults.midRightMods; property string endMods: root.defaults.endMods
+            property string layout: root.defaults.layout
         }
     }
     Scope {
@@ -163,7 +166,6 @@ Scope {
         property bool held: false
         property string title: ""
         function sync() {
-            console.log("[media] liveOk=" + liveOk + " title=" + liveTitle + " shownPlayer=" + (player !== null));
             if (liveOk) { hideTimer.stop(); held = true; player = livePlayer; title = liveTitle; }
             else if (!hideTimer.running && held) hideTimer.start();
         }
@@ -182,7 +184,7 @@ Scope {
         readonly property int holdMs: 2500
 
         readonly property real textW: measure.implicitWidth
-        readonly property bool animating: scrollOn && playing && textW > maxW
+        readonly property bool animating: root.hosts("media") && scrollOn && playing && textW > maxW
 
         property int x: 0
         property bool hold: true
@@ -224,88 +226,26 @@ Scope {
     function save() { saveTimer.restart(); }
     function resetSettings() { for (const k in defaults) cfg[k] = defaults[k]; }
     readonly property bool modified: Object.keys(defaults).some(k => cfg[k] !== defaults[k])
-    readonly property bool vertical: cfg.position === "left" || cfg.position === "right"
+    readonly property bool vertical: root.edge === "left" || root.edge === "right"
     readonly property bool strip: cfg.style === "strip"; readonly property bool islands: cfg.style === "islands"
     readonly property bool joined: cfg.style === "joined" || cfg.style === "strip"
-    readonly property bool stripSplit: strip && cfg.stripDivide === "sections"
+    readonly property bool stripSplit: strip && (cfg.stripDivide === "sections" || cfg.stripDivide === "wings")
     readonly property bool stripSections: stripSplit
     readonly property bool shaped: strip && (cfg.stripCorner !== "square" || stripSplit)
-    readonly property int cornerPad: cfg.stripCorner === "tab"
-        ? 2 * Math.round(Math.min(cfg.stripFlare, panelThick)) : 0
     readonly property real bs: cfg.barScale
 
-    readonly property bool frameOn: stripSections && cfg.stripFrame
-    readonly property real bw: cfg.borderWidth > 0 ? cfg.borderWidth : defaults.borderWidth
-    readonly property real borderW: cfg.border ? bw : 0
-    // line centre sits this far inside the window edge so the anti-aliased fringe is never clipped
-    readonly property real bInset: Math.round(bw) / 2 + 1
-    readonly property real frameR: Math.max(0, cfg.frameRadius)
-    property var frameSpans: ({})
-    property int spanTick: 0
-    property var lastSpans: []
-    function setSpans(name, v) {
-        if (JSON.stringify(v) === JSON.stringify(lastSpans)) return;
-        lastSpans = v;
-    }
-    function bumpSpans() { spanTick++; }
-    function arcTo(rad, sweep, x, y) {
-        return rad > 0 ? " A " + rad + " " + rad + " 0 0 " + sweep + " " + x + " " + y
-                       : " L " + x + " " + y;
-    }
-    function tabRadii(w, h) {
-        const room = h - 2 * bInset;
-        let f = cfg.stripCorner === "tab" ? cfg.stripFlare : 0;
-        let r = cfg.stripCorner === "square" ? 0 : cfg.stripRadius;
-        if (f + r > room) { const s = room / (f + r); f *= s; r *= s; }
-        f = Math.min(f, w / 4);
-        r = Math.min(r, (w - 2 * f) / 2);
-        return { f: f, r: r };
-    }
-    function tabPath(x0, w, h, skipL, skipR) {
-        const k = bInset, b = h - k, x1 = x0 + w;
-        const q = tabRadii(w, h), f = q.f, r = q.r;
-        let d = "";
-        if (!skipL)
-            d += arcTo(f, 1, x0 + f, k + f) + " L " + (x0 + f) + " " + (b - r) + arcTo(r, 0, x0 + f + r, b);
-        if (!skipR)
-            d += " L " + (x1 - f - r) + " " + b + arcTo(r, 0, x1 - f, b - r)
-               + " L " + (x1 - f) + " " + (k + f) + arcTo(f, 1, x1, k);
-        return d;
-    }
-    function framePath(spans, len, h, fill) {
-        const k = bInset, b = h - k, R = frameR, n = spans.length;
-        let d = (fill ? "M 0 0 L 0 " + b + " L " : "M ") + (k + R) + " " + b;
-        let prev = 0;
-        for (let i = 0; i < n; i++) {
-            const a = i === 0 ? 0 : spans[i].a, e = i === n - 1 ? len : spans[i].b;
-            if (i > 0) {
-                if (fill) d += " L " + prev + " 0 L " + a + " 0";
-                d += " L " + a + " " + k;
-            }
-            d += tabPath(a, e - a, h, i === 0, i === n - 1);
-            prev = e;
-        }
-        d += " L " + (len - k - R) + " " + b;
-        return fill ? d + " L " + len + " " + b + " L " + len + " 0 Z" : d;
-    }
-    // The complete outline as ONE closed path: bar bottom line + S-curves, then the screen sides
-    function fullPath(spans, len, cross) {
-        const k = bInset, R = frameR, h = panelThick + effEdge, b = h - k;
-        return framePath(spans, len, h, false)
-             + arcTo(R, 1, len - k, b + R)
-             + " L " + (len - k) + " " + (cross - k - R) + arcTo(R, 1, len - k - R, cross - k)
-             + " L " + (k + R) + " " + (cross - k) + arcTo(R, 1, k, cross - k - R)
-             + " L " + k + " " + (b + R) + arcTo(R, 1, k + R, b) + " Z";
-    }
+    // screen frame + strip tabs live in ScreenFrame.qml
+    readonly property ScreenFrame fg: ScreenFrame { bar: root }
+    readonly property bool frameOn: fg.frameOn
 
     readonly property int baseThick: Math.round((vertical ? cfg.thickness + 12 : cfg.thickness) * bs)
     // Auto fit in strip mode: extra thickness so icons/text keep clear of the border line
-    readonly property int stripFit: cfg.autoFit && strip ? Math.round(baseThick * 0.25) : 0
+    readonly property int stripFit: cfg.autoFit && strip ? Math.round(baseThick * 0.40) : 0
     readonly property int panelThick: baseThick + stripFit
     // Auto fit: spacing to the screen edge and between islands, derived from bar thickness and style.
     // End insets (insetH / insetV) are never touched by auto fit.
     readonly property int fitGap: strip ? 0 : Math.round(baseThick * (islands ? 0.25 : 0.30))
-    readonly property int effEdge: strip ? 0 : (cfg.autoFit ? fitGap : Math.round(cfg.margin * bs))
+    readonly property int effEdge: strip ? fg.margin : (cfg.autoFit ? fitGap : Math.round(cfg.margin * bs))
     readonly property int effGap: strip || cfg.autoFit ? 0 : Math.round(6 * bs)
     readonly property int alongMargin: strip || islands ? 0
         : (cfg.autoFit ? fitGap : Math.round(14 * bs))
@@ -319,12 +259,15 @@ Scope {
     readonly property real barRadius: strip ? 0 : cfg.radius
     readonly property color bgColor: Qt.alpha(Theme.bg, cfg.bgOpacity)
     readonly property color borderColor: Qt.alpha(IconTune.color("*", "ringArc"), cfg.borderOpacity)
+    readonly property real borderPx: cfg.border ? (cfg.borderWidth > 0 ? cfg.borderWidth : defaults.borderWidth) : 0
     function s(n) { return Math.round(n * cfg.scale * cfg.barScale); }
     // IconTune values plus the global offsets from the Bar settings page
     function tune(id, vert, variant) {
-        const t = IconTune.resolve(id, vert, variant, vert && cfg.position === "right");
-        const ix = vert ? cfg.iconVX : cfg.iconHX, iy = vert ? cfg.iconVY : cfg.iconHY;
-        const tx = vert ? cfg.textVX : cfg.textHX, ty = vert ? cfg.textVY : cfg.textHY;
+        const t = IconTune.resolve(id, vert, variant, vert && root.edge === "right");
+        const p = root.edge === "top" ? cfg.posTop : root.edge === "bottom" ? cfg.posBottom
+                : root.edge === "left" ? cfg.posLeft : cfg.posRight;
+        const ix = vert ? p : 0, iy = vert ? 0 : p;
+        const tx = ix, ty = iy;
         // modules whose icon is drawn as text in the icon font (notif, power, wall, settings)
         const glyphAsText = !!(defMap[id] && defMap[id].g);
         t.iconX += ix; t.iconY += iy;
@@ -342,8 +285,8 @@ Scope {
     readonly property int taskGapPx: Math.round(cfg.tasksGap * bs)
     readonly property int trayIconPx: Math.max(8, Math.round(taskIconPx * IconTune.resolve("tray", vertical).trayScale))
     readonly property bool hasTray: SystemTray.items.values.some(i => i.status !== Status.Passive)
-    readonly property int trayEdge: vertical ? (cfg.position === "left" ? Edges.Right : Edges.Left)
-    : (cfg.position === "top" ? Edges.Bottom : Edges.Top)
+    readonly property int trayEdge: vertical ? (root.edge === "left" ? Edges.Right : Edges.Left)
+    : (root.edge === "top" ? Edges.Bottom : Edges.Top)
     function trayChevron(flip) {
         const down = trayEdge === Edges.Bottom, up = trayEdge === Edges.Top, right = trayEdge === Edges.Right;
         if (flip) return down ? "\uf077" : up ? "\uf078" : right ? "\uf053" : "\uf054";
@@ -357,11 +300,25 @@ Scope {
         }
         return null;
     }
+    function cornerBusy(nb) {
+        const sec = (root.edge === "top" || root.edge === "left") ? "start" : "end";
+        if (!layout[nb][sec].some(id => modVisible(id))) return false;
+        // Screen frame: a horizontal bar's corner module keeps the corner, and the vertical bar
+        // ends above / below it. Only the vertical bar ever moves aside, so the two never both
+        // give up the corner (which squeezed the curve) and the module is placed by its inset alone.
+        if (fg.frameMode && !vertical) return false;
+        // reserve the corner only if the two bars' modules could really collide there:
+        // the neighbour's first module must start inside this bar's thickness, and this bar's
+        // first module inside the neighbour's thickness (end insets push them out of the corner)
+        const nbInset = (nb === "left" || nb === "right") ? cfg.insetV : cfg.insetH;
+        return nbInset < thickFor(root.edge) && barInset < thickFor(nb);
+    }
     function edgeMargin(side) {
-        if (cfg.position === side) return effEdge;
+        if (root.edge === side) return effEdge;
         const alongBar = vertical ? (side === "top" || side === "bottom")
                                   : (side === "left" || side === "right");
-        return alongBar ? alongMargin : 0;
+        if (!alongBar) return 0;
+        return alongMargin + (cornerBusy(side) ? thickFor(side) : 0);
     }
     function snapStep(cur, step, dir) {
         return dir > 0 ? (Math.floor(cur / step) + 1) * step : (Math.ceil(cur / step) - 1) * step;
@@ -454,9 +411,31 @@ Scope {
                    : (cfg.dateOrder === "md" ? mm + "\n" + dd : dd + "\n" + mm);
         return t + (cfg.clockDot ? "\n\u2022\n" : "\n") + (cfg.clockDay ? dayText(d) + "\n" : "") + date;
     }
-    property bool batTest: false
-    property int batTestPct: 60
-    property bool batTestCharging: false
+    readonly property bool batTest: BarBus.batTest
+    function bold(on, s) { return on ? "<b>" + s + "</b>" : s; }
+    function clockRichText(d) {
+        const t = bold(cfg.clockBold, clockText(d));
+        if (!cfg.clockDate) return t;
+        const sep = cfg.clockDot ? "&nbsp;\u2022&nbsp;" : "&nbsp;&nbsp;";
+        const date = cfg.clockDayOnly
+            ? (cfg.clockDay ? dayText(d) + " " : "") + Qt.formatDate(d, "dd")
+            : (cfg.clockDay ? dayText(d) + ", " : "")
+              + Qt.formatDate(d, cfg.dateOrder === "md" ? "MM/dd" : "dd/MM");
+        return t + sep + bold(cfg.dateBold, date);
+    }
+    function clockRichV(d) {
+        const p = clockParts(d);
+        if (!cfg.clock24 && cfg.clockAmPm) p.push(ampmText(d));
+        const t = bold(cfg.clockBold, p.join("<br/>"));
+        if (!cfg.clockDate) return t;
+        const dd = Qt.formatDate(d, "dd"), mm = Qt.formatDate(d, "MM");
+        const date = cfg.clockDayOnly ? dd
+                   : (cfg.dateOrder === "md" ? mm + "<br/>" + dd : dd + "<br/>" + mm);
+        const full = (cfg.clockDay ? dayText(d) + "<br/>" : "") + date;
+        return t + (cfg.clockDot ? "<br/>\u2022<br/>" : "<br/>") + bold(cfg.dateBold, full);
+    }
+    readonly property int batTestPct: BarBus.batTestPct
+    readonly property bool batTestCharging: BarBus.batTestCharging
     readonly property var battery: UPower.devices.values.find(d => d.isLaptopBattery)
         ?? (UPower.displayDevice && UPower.displayDevice.isPresent
             && UPower.displayDevice.type === UPowerDeviceType.Battery
@@ -577,24 +556,95 @@ Scope {
         default:        return true;
         }
     }
-    readonly property var startList: csv(cfg.startMods).filter(valid)
-    readonly property var midLeftList: csv(cfg.midLeftMods).filter(valid)
-    readonly property var centerList: csv(cfg.centerMods).filter(valid)
-    readonly property var midRightList: csv(cfg.midRightMods).filter(valid)
-    readonly property var endList: {
-        const a = csv(cfg.endMods).filter(valid);
-        return a.concat(moduleIds.filter(x =>
-            startList.indexOf(x) < 0 && midLeftList.indexOf(x) < 0 && centerList.indexOf(x) < 0
-            && midRightList.indexOf(x) < 0 && a.indexOf(x) < 0));
+    readonly property var edges: ["top", "right", "bottom", "left"]
+    // cfg.position is now the HOME edge: legacy lists migrate there, unplaced modules land there
+    readonly property string home: edges.indexOf(cfg["position"]) >= 0 ? cfg["position"] : "left"
+    // layout[edge][section] = module ids (always all 4 edges x 5 sections)
+    readonly property var layout: {
+        const out = {};
+        for (const e of edges) { out[e] = {}; for (const k of sections) out[e][k] = []; }
+        let raw = null;
+        try { if (cfg.layout !== "") raw = JSON.parse(cfg.layout); } catch (err) { raw = null; }
+        if (raw === null) {
+            const legacy = { start: cfg.startMods, midLeft: cfg.midLeftMods, center: cfg.centerMods,
+                             midRight: cfg.midRightMods, end: cfg.endMods };
+            for (const k of sections) out[home][k] = csv(legacy[k]).filter(valid);
+        } else {
+            for (const e of edges) for (const k of sections)
+                out[e][k] = csv(raw[e] && raw[e][k] ? String(raw[e][k]) : "").filter(valid);
+        }
+        const seen = {};
+        for (const e of edges) for (const k of sections)
+            out[e][k] = out[e][k].filter(id => seen[id] ? false : (seen[id] = true));
+        for (const id of moduleIds) if (!seen[id]) out[home].end.push(id);
+        return out;
     }
-    function listOf(sec) {
-        return (sec === "start" ? startList
-              : sec === "midLeft" ? midLeftList
-              : sec === "center" ? centerList
-              : sec === "midRight" ? midRightList : endList).slice();
+    readonly property var startList: layout[edge].start
+    readonly property var midLeftList: layout[edge].midLeft
+    readonly property var centerList: layout[edge].center
+    readonly property var midRightList: layout[edge].midRight
+    readonly property var endList: layout[edge].end
+    readonly property var hostedIds: startList.concat(midLeftList, centerList, midRightList, endList)
+    function hosts(id) { return hostedIds.indexOf(id) >= 0 && isOn(id); }
+    function edgeHasMods(e) {
+        const l = layout[e];
+        return sections.some(k => l[k].some(id => modVisible(id)));
     }
-    function setList(sec, a) { cfg[sec + "Mods"] = a.join(","); }
-    function sectionOf(id) { return sections.find(k => listOf(k).indexOf(id) >= 0) ?? "end"; }
+    readonly property bool hasMods: edgeHasMods(edge)
+    readonly property bool soleEdge: edges.every(e => e === edge || !edgeHasMods(e))
+    readonly property bool edgeLive: barLive && (hasMods || BarBus.dragging)
+    readonly property var screenList: cfg.allScreens ? Quickshell.screens : Quickshell.screens.slice(0, 1)
+    // panelThick + effEdge of another edge (same formulas as above, so neighbours can leave room)
+    function thickFor(e) {
+        const v = e === "left" || e === "right";
+        const b = Math.round((v ? cfg.thickness + 12 : cfg.thickness) * bs);
+        const f = cfg.autoFit && strip ? Math.round(b * 0.40) : 0;
+        const g = strip ? 0 : Math.round(b * (islands ? 0.25 : 0.30));
+        return b + f + (strip ? fg.margin : (cfg.autoFit ? g : Math.round(cfg.margin * bs)));
+    }
+    function listOf(e, sec) { return layout[e][sec].slice(); }
+    function placeOf(id) {
+        for (const e of edges) for (const k of sections)
+            if (layout[e][k].indexOf(id) >= 0) return { edge: e, sec: k };
+        return { edge: home, sec: "end" };
+    }
+    function cloneLayout() {
+        const n = {};
+        for (const e of edges) { n[e] = {}; for (const k of sections) n[e][k] = layout[e][k].slice(); }
+        return n;
+    }
+    // written immediately (not via saveTimer) so the other edge instances reload at once
+    function commitLayout(next) {
+        const o = {};
+        for (const e of edges) { o[e] = {}; for (const k of sections) o[e][k] = next[e][k].join(","); }
+        cfg.layout = JSON.stringify(o);
+        saveTimer.stop();
+        cfgFile.writeAdapter();
+    }
+    function moveToIndex(id, e, sec, idx) {
+        const next = cloneLayout();
+        const from = next[e][sec].indexOf(id);
+        for (const a of edges) for (const k of sections) next[a][k] = next[a][k].filter(x => x !== id);
+        if (from >= 0 && from < idx) idx -= 1;
+        idx = Math.max(0, Math.min(idx, next[e][sec].length));
+        next[e][sec].splice(idx, 0, id);
+        commitLayout(next);
+    }
+    function moveTo(id, e, sec) { moveToIndex(id, e, sec, layout[e][sec].length); }
+    function shiftBy(id, d) {
+        const p = placeOf(id), a = listOf(p.edge, p.sec), i = a.indexOf(id), j = i + d;
+        if (j < 0 || j >= a.length) return;
+        [a[i], a[j]] = [a[j], a[i]];
+        const next = cloneLayout(); next[p.edge][p.sec] = a; commitLayout(next);
+    }
+    // "move the whole bar to <edge>": swap the two edges' contents and make it home
+    function setHome(pos) {
+        if (edges.indexOf(pos) < 0 || pos === home) return;
+        const next = cloneLayout(), old = home, t = next[pos];
+        next[pos] = next[old]; next[old] = t;
+        cfg["position"] = pos;
+        commitLayout(next);
+    }
     readonly property var statIds: ["cpu", "ram", "gpu", "cputemp", "gputemp", "netspeed"]
     function groupsOf(ids) {
         if (!islands) return [ids];
@@ -609,23 +659,6 @@ Scope {
         }
         return out;
     }
-    function moveToIndex(id, sec, idx) {
-        const next = {};
-        for (const k of sections) next[k] = listOf(k);
-        const from = next[sec].indexOf(id);
-        for (const k of sections) next[k] = next[k].filter(x => x !== id);
-        if (from >= 0 && from < idx) idx -= 1;
-        idx = Math.max(0, Math.min(idx, next[sec].length));
-        next[sec].splice(idx, 0, id);
-        for (const k of sections) setList(k, next[k]);
-    }
-    function moveTo(id, sec) { moveToIndex(id, sec, listOf(sec).length); }
-    function shiftBy(id, d) {
-        const sec = sectionOf(id), a = listOf(sec), i = a.indexOf(id), j = i + d;
-        if (j < 0 || j >= a.length) return;
-        [a[i], a[j]] = [a[j], a[i]];
-        setList(sec, a);
-    }
     function slotOf(item) {
         let p = item;
         while (p) {
@@ -634,16 +667,16 @@ Scope {
         }
         return null;
     }
-    property bool barVisible: true; property bool barLive: true
+    readonly property bool barVisible: BarBus.visible; property bool barLive: true
     function rebuildBar() { barLive = false; rebuildTimer.restart(); }
     Timer { id: rebuildTimer; interval: 80; onTriggered: root.barLive = true }
     Connections {
         target: cfg
-        function onPositionChanged() { root.rebuildBar(); }
         function onStyleChanged() { root.rebuildBar(); }
         function onStripFrameChanged() { root.rebuildBar(); }
         function onStripDivideChanged() { root.rebuildBar(); }
     }
+    Connections { target: root; function onFrameOnChanged() { root.rebuildBar(); } }
     function openSettings() { run("qs ipc call settings bar"); }
     function actionHint(a) {
         return a === "calendar" ? "Side panel"
@@ -670,42 +703,41 @@ Scope {
         const edge = root.panelThick + root.effEdge;
         Quickshell.execDetached(v !== ""
             ? ["qs", "ipc", "call", "sidepanel", "toggleAtView",
-               win.screen.name, cfg.position, String(along), String(edge), v]
+               win.screen.name, root.edge, String(along), String(edge), v]
             : ["qs", "ipc", "call", "sidepanel", "toggleAt",
-               win.screen.name, cfg.position, String(along), String(edge)]);
+               win.screen.name, root.edge, String(along), String(edge)]);
     }
     IpcHandler {
-        target: "bar"
-        function toggle(): void { root.barVisible = !root.barVisible; }
-        function show(): void { root.barVisible = true; }
-        function hide(): void { root.barVisible = false; }
+        // one handler for all four edge instances (target must be unique)
+        target: root.edge === "top" ? "bar" : "bar-" + root.edge
+        enabled: root.edge === "top"
+        function toggle(): void { BarBus.visible = !BarBus.visible; }
+        function show(): void { BarBus.visible = true; }
+        function hide(): void { BarBus.visible = false; }
         function setTrayArrow(on: bool): void { cfg.trayArrow = on; root.save(); }
-        function setPosition(pos: string): void {
-            if (root.positions.indexOf(pos) >= 0) { cfg.position = pos; root.save(); }
-        }
-        function cyclePosition(): void {
-            cfg.position = root.positions[(root.positions.indexOf(cfg.position) + 1) % 4];
-            root.save();
-        }
+        function setPosition(pos: string): void { root.setHome(pos); }
+        function cyclePosition(): void { root.setHome(root.edges[(root.edges.indexOf(root.home) + 1) % 4]); }
         function setStyle(st: string): void {
             if (root.styles.indexOf(st) >= 0) { cfg.style = st; root.save(); }
         }
         function customize(): void { root.openSettings(); }
         function moveModule(id: string, section: string): void {
-            if (root.valid(id) && root.sections.indexOf(section) >= 0) { root.moveTo(id, section); root.save(); }
+            if (root.valid(id) && root.sections.indexOf(section) >= 0) root.moveTo(id, root.placeOf(id).edge, section);
         }
-        function shiftModule(id: string, delta: int): void {
-            if (root.valid(id)) { root.shiftBy(id, delta); root.save(); }
+        function moveModuleTo(id: string, edgeName: string, section: string): void {
+            if (root.valid(id) && root.edges.indexOf(edgeName) >= 0 && root.sections.indexOf(section) >= 0)
+                root.moveTo(id, edgeName, section);
         }
-        function batteryTest(on: bool): void { root.batTest = on; }
-        function batteryLevel(pct: int): void { root.batTestPct = Math.max(0, Math.min(100, pct)); }
-        function batteryCharging(on: bool): void { root.batTestCharging = on; }
+        function shiftModule(id: string, delta: int): void { if (root.valid(id)) root.shiftBy(id, delta); }
+        function batteryTest(on: bool): void { BarBus.batTest = on; }
+        function batteryLevel(pct: int): void { BarBus.batTestPct = Math.max(0, Math.min(100, pct)); }
+        function batteryCharging(on: bool): void { BarBus.batTestCharging = on; }
     }
-    StatsSubscription { active: root.barVisible && root.isOn("cpu");  keys: ["cpu"] }
-    StatsSubscription { active: root.barVisible && root.isOn("ram");  keys: ["mem"] }
-    StatsSubscription { active: root.barVisible && root.isOn("gpu");  keys: ["gpu"] }
-    StatsSubscription { active: root.barVisible && (root.isOn("cputemp") || root.isOn("gputemp")); keys: ["temp"] }
-    StatsSubscription { active: root.barVisible && root.isOn("netspeed"); keys: ["net"]; fast: true }
+    StatsSubscription { active: root.barVisible && root.hosts("cpu");  keys: ["cpu"] }
+    StatsSubscription { active: root.barVisible && root.hosts("ram");  keys: ["mem"] }
+    StatsSubscription { active: root.barVisible && root.hosts("gpu");  keys: ["gpu"] }
+    StatsSubscription { active: root.barVisible && (root.hosts("cputemp") || root.hosts("gputemp")); keys: ["temp"] }
+    StatsSubscription { active: root.barVisible && root.hosts("netspeed"); keys: ["net"]; fast: true }
     readonly property int cpuUsage: Math.round(SystemStats.cpuUsage)
     readonly property int memPercent: Math.round(SystemStats.memPercent)
     readonly property real memUsedG: SystemStats.memUsedG; readonly property real memTotalG: SystemStats.memTotalG
@@ -768,6 +800,7 @@ Scope {
         if (!wxRealProc.running) wxRealProc.running = true;
     }
     function refreshWeather() {
+        if (!root.hosts("weather")) return;
         if (wxHave) fetchWx();
         else if (!geoProc.running) geoProc.running = true;
     }
@@ -816,7 +849,7 @@ Scope {
     }
     Timer {
         interval: 900000; repeat: true; triggeredOnStart: true
-        running: root.barVisible && root.isOn("weather"); onTriggered: root.refreshWeather()
+        running: root.barVisible && root.hosts("weather"); onTriggered: root.refreshWeather()
     }
     Timer { id: wxRecheck; interval: 800; onTriggered: root.refreshWeather() }
     Connections { target: cfg; function onWeatherCityChanged() { root.wxHave = false; wxRecheck.restart(); } }
@@ -864,7 +897,7 @@ Scope {
         }
     }
     Timer {
-        interval: 10000; running: root.barVisible; repeat: true; triggeredOnStart: true
+        interval: 10000; running: root.barVisible && root.hosts("net"); repeat: true; triggeredOnStart: true
         onTriggered: root.refreshNet()
     }
     property int notifCount: 0; property bool notifDnd: false
@@ -917,7 +950,7 @@ Scope {
     function refreshBright() { if (!brightProc.running) brightProc.running = true; }
     Timer { id: brightRecheck; interval: 400; onTriggered: root.refreshBright() }
     Timer {
-        interval: 5000; repeat: true; triggeredOnStart: true; running: root.barVisible && root.isOn("bright")
+        interval: 5000; repeat: true; triggeredOnStart: true; running: root.barVisible && root.hosts("bright")
         onTriggered: root.refreshBright()
     }
     function brightAdjust(dir) {
@@ -983,23 +1016,28 @@ Scope {
             const sp = dm.mapToItem(null, mouse.x, mouse.y);
             const dx = sp.x - startScene.x, dy = sp.y - startScene.y;
             if (!dragging) {
-                if (Math.abs(root.vertical ? dy : dx) < 10) return;
+                if (Math.hypot(dx, dy) < 10) return;
                 dragging = true;
                 suppressClick = true;
                 owner.dragging = true;
+                BarBus.startDrag();
             }
             owner.dragDx = root.vertical ? 0 : dx;
             owner.dragDy = root.vertical ? dy : 0;
+            const win = dm.QsWindow.window;
+            if (win) { const sc = win.toScreen(sp.x, sp.y); BarBus.hoverEdge = win.edgeAt(sc.x, sc.y); }
         }
         onReleased: mouse => {
             if (!dragging) return;
             dragging = false;
+            BarBus.endDrag();
             const sp = dm.mapToItem(null, mouse.x, mouse.y);
-            if (owner !== null) owner.finishDrag(sp.x, sp.y);
+            { const o = owner; if (o !== null) Qt.callLater(() => { if (o) o.finishDrag(sp.x, sp.y); }); }
         }
         onCanceled: {
             if (!dragging) return;
             dragging = false;
+            BarBus.endDrag();
             if (owner !== null) owner.cancelDrag();
         }
     }
@@ -1019,16 +1057,16 @@ Scope {
                 readonly property point p: win.contentItem.mapFromItem(tp.target, 0, 0); anchor.window: win
                 anchor.adjustment: PopupAdjustment.Slide
                 anchor.rect.x: root.vertical
-                    ? (cfg.position === "left" ? p.x + tp.target.width + 6 : p.x - implicitWidth - 6)
+                    ? (root.edge === "left" ? p.x + tp.target.width + 6 : p.x - implicitWidth - 6)
                     : p.x + (tp.target.width - implicitWidth) / 2
                 anchor.rect.y: root.vertical
                     ? p.y + (tp.target.height - implicitHeight) / 2
-                    : (cfg.position === "top" ? p.y + tp.target.height + 6 : p.y - implicitHeight - 6)
+                    : (root.edge === "top" ? p.y + tp.target.height + 6 : p.y - implicitHeight - 6)
                 implicitWidth: tcol.implicitWidth + Math.round(20 * k)
                 implicitHeight: tcol.implicitHeight + Math.round(14 * k); color: "transparent"; visible: true
                 Rectangle {
                     anchors.fill: parent; radius: Math.min(cfg.radius, height / 2); color: root.bgColor
-                    border.width: cfg.tooltipBorder ? 1 : 0; border.color: root.borderColor
+                    border.width: cfg.tooltipBorder ? root.borderPx : 0; border.color: root.borderColor
                     Column {
                         id: tcol; anchors.centerIn: parent; spacing: Math.round(3 * k)
                         Text {
@@ -1078,8 +1116,8 @@ Scope {
             visible: it.fx === "dot" && it.hoverT > 0
             readonly property bool v: root.vertical
             width: 4 * it.hoverT; height: width; radius: width / 2
-            x: v ? (cfg.position === "left" ? it.width - width - 1 : 1) : (it.width - width) / 2
-            y: v ? (it.height - height) / 2 : (cfg.position === "top" ? it.height - height - 1 : 1)
+            x: v ? (root.edge === "left" ? it.width - width - 1 : 1) : (it.width - width) / 2
+            y: v ? (it.height - height) / 2 : (root.edge === "top" ? it.height - height - 1 : 1)
             color: Theme.accent2
         }
         readonly property string fx: cfg.hoverFx
@@ -1089,11 +1127,12 @@ Scope {
             z: 1
             visible: it.fx === "line" && it.hoverT > 0
             readonly property bool v: root.vertical
-            width: v ? 2 : Math.max(0, it.width - 8) * it.hoverT
-            height: v ? Math.max(0, it.height - 8) * it.hoverT : 2
-            x: v ? (cfg.position === "left" ? it.width - 2 : 0) : (it.width - width) / 2
-            y: v ? (it.height - height) / 2 : (cfg.position === "top" ? it.height - 2 : 0)
-            radius: 1
+            readonly property real lw: cfg.borderWidth > 0 ? cfg.borderWidth : root.defaults.borderWidth
+            width: v ? lw : Math.max(0, it.width - 8) * it.hoverT
+            height: v ? Math.max(0, it.height - 8) * it.hoverT : lw
+            x: v ? (root.edge === "left" ? it.width - lw : 0) : (it.width - width) / 2
+            y: v ? (it.height - height) / 2 : (root.edge === "top" ? it.height - lw : 0)
+            radius: lw / 2
             color: Theme.accent2
         }
         Rectangle {
@@ -1167,11 +1206,11 @@ Scope {
         property string numText: ""; property real ringLevel: 0; property string ringGlyph: ""
         property string plainGlyph: ""; property Component plainIcon: null
         readonly property bool asLabel: meter && labelOn && !ringOn
-        property real glyphSize: meter ? root.sz.icon - 2 : 16; property real baseSize: meter ? root.sz.batText : 11
+        property real meterScale: 1; property real glyphSize: meter ? Math.round((root.sz.icon - 2) * meterScale) : 16; property real baseSize: meter ? Math.max(4, Math.round(10 * meterScale * cfg.scale * root.bs)) : 11
         property string tone: "normal"; property bool bold: false; property real xOffset: 0; property real yOffset: 0
         property real iconX: 0; property real iconY: 0; property real textX: 0; property real textY: 0
         property real glyphXScale: 1; property int spacing: meter ? Math.round(4 * root.bs) : root.sizeIconGap
-        property int padX: 0; property string variant: ""
+        property int padX: 0; property bool rich: false; property string variant: ""
         readonly property var tn: root.tune(mid, root.vertical, variant)
         readonly property real iconYEff: meter && ringOn && tn.ringIconY !== null ? tn.ringIconY : tn.iconY
         readonly property real padEff: padX + tn.pad
@@ -1186,9 +1225,8 @@ Scope {
         Component {
             id: ringC
             RingGauge {
-                size: mod.tn.ringSize !== 0
-                      ? Math.max(10, Math.min(root.panelThick - 4, Math.round(root.sz.icon * 1.5) + mod.tn.ringSize))
-                      : 0
+                size: Math.max(10, Math.min(root.panelThick - 4, Math.round(Math.max(4, Math.round(10 * mod.meterScale * cfg.scale * root.bs)) * 2.3)) + mod.tn.ringSize)
+                strokeRatio: 0.08; minStroke: 1.2
                 mid: mod.mid; level: mod.ringLevel; glyph: mod.ringGlyph; fg: mod.fg; warning: mod.warning
             }
         }
@@ -1234,7 +1272,7 @@ Scope {
             }
             Text {
                 visible: mod.shown !== ""; Layout.alignment: Qt.AlignCenter; horizontalAlignment: Text.AlignHCenter
-                text: mod.shown; color: mod.fg
+                text: mod.shown; textFormat: mod.rich ? Text.StyledText : Text.PlainText; color: mod.fg
                 font.family: (root.defMap[mod.mid] && root.defMap[mod.mid].g) ? Theme.iconFont : Theme.fontFamily
                 font.bold: mod.bold
                 font.pixelSize: mod.baseSize + mod.tn.textSize; renderType: Text.NativeRendering
@@ -1324,61 +1362,26 @@ Scope {
         sourceComponent: root.comps[modelData] ?? root.comps.icon
         onLoaded: if (item.mid !== undefined) item.mid = modelData
     }
-    component CornerShape: Item {
-        id: cs
-        readonly property real len: root.vertical ? height : width
-        readonly property real thick: root.vertical ? width : height
-        readonly property real f: cfg.stripCorner === "tab"
-            ? Math.max(0, Math.min(cfg.stripFlare, thick, len / 4)) : 0
-        readonly property real r: cfg.stripCorner === "square" ? 0
-            : Math.max(0, Math.min(cfg.stripRadius, thick - f, (len - 2 * f) / 2))
-        readonly property string d: {
-            const w = cs.len, h = cs.thick, f = cs.f, r = cs.r;
-            const arc = (rad, sweep, x, y) => rad > 0
-                ? " A " + rad + " " + rad + " 0 0 " + sweep + " " + x + " " + y
-                : " L " + x + " " + y;
-            return "M 0 0" + arc(f, 1, f, f)
-                 + " L " + f + " " + (h - r) + arc(r, 0, f + r, h)
-                 + " L " + (w - f - r) + " " + h + arc(r, 0, w - f, h - r)
-                 + " L " + (w - f) + " " + f + arc(f, 1, w, 0);
-        }
-        Item {
-            anchors.centerIn: parent
-            width: cs.len; height: cs.thick
-            rotation: cfg.position === "top" ? 0 : cfg.position === "bottom" ? 180
-                    : cfg.position === "left" ? -90 : 90
-            Shape {
-                anchors.fill: parent
-                preferredRendererType: Shape.CurveRenderer
-                ShapePath {
-                    fillColor: root.bgColor; strokeColor: "transparent"; strokeWidth: 0
-                    PathSvg { path: cs.d + " Z" }
-                }
-                ShapePath {
-                    fillColor: "transparent"; strokeColor: root.borderColor
-                    strokeWidth: cfg.border ? 1 : 0; capStyle: ShapePath.FlatCap
-                    PathSvg { path: cs.d }
-                }
-            }
-        }
-    }
     component Panel: Rectangle {
         id: panel; property var model: []; property bool dragActive: false; readonly property Item lane: laneItem
+        readonly property bool isPanel: true
+        property int mergeSide: 0   // 1 = merged at the screen-left/top end, 2 = at the right/bottom end
+        readonly property real along0: root.vertical ? y : x
+        readonly property real alongLen: root.vertical ? height : width
         signal dropped(string modId, real sx, real sy)
         readonly property bool hasVisible: model.some(id => root.modVisible(id)); visible: hasVisible
         readonly property var visIds: model.filter(id => root.modVisible(id))
         readonly property int padAlong: root.islands ? 0
-            : cfg.stripPad + (root.stripSections ? root.cornerPad : 0)
+            : cfg.stripPad + 6 + (root.stripSections ? root.fg.cornerPad : 0)
         z: dragActive ? 100 : 0
-        onYChanged: root.bumpSpans()
-        onWidthChanged: root.bumpSpans()
-        onHeightChanged: root.bumpSpans()
-        onVisibleChanged: root.bumpSpans()
         width: root.vertical ? root.panelThick : laneItem.implicitWidth + padAlong
         height: root.vertical ? laneItem.implicitHeight + padAlong : root.panelThick
         radius: root.barRadius; color: root.joined || root.islands ? "transparent" : root.bgColor
-        border.width: cfg.border && !root.joined && !root.islands ? 1 : 0; border.color: root.borderColor
-        Loader { anchors.fill: parent; active: root.stripSections && !root.frameOn; visible: active; sourceComponent: root.cornerComp }
+        border.width: !root.joined && !root.islands ? root.borderPx : 0; border.color: root.borderColor
+        Loader {
+            anchors.fill: parent; active: root.stripSections && !root.fg.frameMode; visible: active
+            sourceComponent: ScreenFrame.Tab { geo: root.fg; mergeSide: panel.mergeSide }
+        }
         Lane {
             id: laneItem; anchors.centerIn: parent; gap: root.islands ? root.effGap + root.islandGapPx : 0
             Repeater {
@@ -1392,7 +1395,7 @@ Scope {
                     implicitWidth: root.vertical ? root.panelThick : islLane.implicitWidth + pad
                     implicitHeight: root.vertical ? islLane.implicitHeight + pad : root.panelThick
                     radius: root.barRadius; color: root.islands ? root.bgColor : "transparent"
-                    border.width: root.islands && cfg.border ? 1 : 0; border.color: root.borderColor
+                    border.width: root.islands ? root.borderPx : 0; border.color: root.borderColor
                     onDragActiveChanged: panel.dragActive = dragActive
  
                     Lane {
@@ -1414,8 +1417,8 @@ Scope {
         readonly property int glyphGap: 9
         readonly property var tn: root.tune("media", root.vertical)
         // screen-space offset -> this (possibly rotated) strip's local axes
-        function lx(sx, sy) { return !root.vertical ? sx : cfg.position === "left" ? -sy : sy }
-        function ly(sx, sy) { return !root.vertical ? sy : cfg.position === "left" ? sx : -sx }
+        function lx(sx, sy) { return !root.vertical ? sx : root.edge === "left" ? -sy : sy }
+        function ly(sx, sy) { return !root.vertical ? sy : root.edge === "left" ? sx : -sx }
         // widest of both glyphs, so toggling play/pause never shifts the title
         readonly property real glyphW: Math.ceil(Math.max(gPlay.width, gPause.width))
         readonly property real titleW: Math.min(mq.textW, mq.maxW)
@@ -1459,101 +1462,7 @@ Scope {
             }
         }
     }
-    Component {
-      id: frameOverlayC
-      Item {
-        id: holder
-        property var spans: []
-        visible: root.frameOn
-        Item {
-            id: fr
-            anchors.centerIn: parent
-            width: root.vertical ? holder.height : holder.width
-            height: root.vertical ? holder.width : holder.height
-            rotation: cfg.position === "top" ? 0 : cfg.position === "bottom" ? 180
-                    : cfg.position === "left" ? -90 : 90
-            readonly property string outline: root.fullPath(holder.spans, fr.width, fr.height)
-            readonly property string gapPath: {
-                const s = holder.spans, k = root.bInset;
-                let d = "";
-                for (let i = 1; i < s.length; i++)
-                    if (s[i].a > s[i - 1].b)
-                        d += "M " + s[i - 1].b + " 0 L " + s[i].a + " 0 L " + s[i].a + " " + k
-                           + " L " + s[i - 1].b + " " + k + " Z ";
-                return d;
-            }
-            Item {
-                id: fillClip
-                x: 0
-                y: root.panelThick + root.effEdge - root.bInset
-                width: fr.width
-                height: fr.height - y
-                clip: true
-                Shape {
-                    x: 0; y: -fillClip.y
-                    width: fr.width; height: fr.height
-                    preferredRendererType: Shape.CurveRenderer
-                    ShapePath {
-                        fillColor: root.bgColor; strokeColor: "transparent"; strokeWidth: 0
-                        fillRule: ShapePath.OddEvenFill
-                        PathSvg {
-                            path: "M 0 0 L " + fr.width + " 0 L " + fr.width + " " + fr.height
-                                  + " L 0 " + fr.height + " Z " + fr.outline
-                        }
-                    }
-                }
-            }
-            Shape {
-                anchors.fill: parent
-                preferredRendererType: Shape.CurveRenderer
-                ShapePath {
-                    fillColor: root.bgColor; strokeColor: "transparent"; strokeWidth: 0
-                    PathSvg { path: fr.gapPath }
-                }
-            }
-            Shape {
-                anchors.fill: parent
-                preferredRendererType: Shape.CurveRenderer
-                ShapePath {
-                    fillColor: "transparent"; strokeColor: root.borderColor
-                    strokeWidth: root.borderW; joinStyle: ShapePath.RoundJoin
-                    PathSvg { path: fr.outline }
-                }
-            }
-        }
-      }
-    }
-    readonly property Component cornerComp: cornerC
-    Component {
-        id: cornerC
-        Item {
-            id: cs
-            readonly property real len: root.vertical ? height : width
-            readonly property real thick: root.vertical ? width : height
-            Item {
-                anchors.centerIn: parent
-                width: cs.len; height: cs.thick
-                rotation: cfg.position === "top" ? 0 : cfg.position === "bottom" ? 180
-                        : cfg.position === "left" ? -90 : 90
-                Shape {
-                    anchors.fill: parent
-                    preferredRendererType: Shape.CurveRenderer
-                    ShapePath {
-                        fillColor: root.bgColor; strokeColor: "transparent"; strokeWidth: 0
-                        PathSvg {
-                            path: "M 0 0 L 0 " + root.bInset
-                                  + root.tabPath(0, cs.len, cs.thick, false, false) + " L " + cs.len + " 0 Z"
-                        }
-                    }
-                    ShapePath {
-                        fillColor: "transparent"; strokeColor: root.borderColor
-                        strokeWidth: root.borderW; capStyle: ShapePath.FlatCap
-                        PathSvg { path: "M 0 " + root.bInset + root.tabPath(0, cs.len, cs.thick, false, false) }
-                    }
-                }
-            }
-        }
-    }
+
     Component {
         id: iconC
         Mod {
@@ -1608,15 +1517,15 @@ Scope {
                 if (a === "calendar") root.openSidepanelAt(null);
                 else root.doAction(a);
             }
-            bold: true; baseSize: root.sz.clock; text: root.clockBarText(clk.date)
-            vtext: root.clockBarVText(clk.date); tip: Qt.formatDate(clk.date, "dddd, d MMMM yyyy")
+            rich: true; baseSize: Math.max(4, Math.round(root.sz.clock * cfg.clockScale)); text: root.clockRichText(clk.date)
+            vtext: root.clockRichV(clk.date); tip: Qt.formatDate(clk.date, "dddd, d MMMM yyyy")
             primaryHint: root.actionHint(cfg.clockPrimary); secondaryHint: root.actionHint(cfg.clockSecondary)
             tertiaryHint: root.actionHint(cfg.clockTertiary); noSecondary: secondaryHint === ""
             onPrimary: act(cfg.clockPrimary); onSecondary: act(cfg.clockSecondary); onTertiary: act(cfg.clockTertiary)
         }
     }
     SystemClock {
-        id: clk; enabled: root.isOn("clock"); precision: cfg.clockSeconds ? SystemClock.Seconds : SystemClock.Minutes
+        id: clk; enabled: root.hosts("clock"); precision: cfg.clockSeconds ? SystemClock.Seconds : SystemClock.Minutes
     }
     Component {
         id: weatherC
@@ -1999,11 +1908,11 @@ Component {
                 anchor.window: win
                 anchor.adjustment: PopupAdjustment.Slide
                 anchor.rect.x: root.vertical
-                ? (cfg.position === "left" ? p.x + arrow.width + gap : p.x - implicitWidth - gap)
+                ? (root.edge === "left" ? p.x + arrow.width + gap : p.x - implicitWidth - gap)
                 : p.x + (arrow.width - implicitWidth) / 2
                 anchor.rect.y: root.vertical
                 ? p.y + (arrow.height - implicitHeight) / 2
-                : (cfg.position === "top" ? p.y + arrow.height + gap : p.y - implicitHeight - gap)
+                : (root.edge === "top" ? p.y + arrow.height + gap : p.y - implicitHeight - gap)
                 implicitWidth: card.implicitWidth; implicitHeight: card.implicitHeight
                 color: "transparent"; visible: true
                 HyprlandFocusGrab {
@@ -2020,7 +1929,7 @@ Component {
                         implicitWidth: root.vertical ? arrow.width : grid.implicitWidth + 12
                         implicitHeight: root.vertical ? grid.implicitHeight + 12 : arrow.height
                         radius: Math.min(cfg.radius, Math.min(width, height) / 2); color: root.bgColor
-                        border.width: cfg.border ? 1 : 0; border.color: root.borderColor
+                        border.width: root.borderPx; border.color: root.borderColor
                         GridLayout {
                             id: grid; anchors.centerIn: parent
                             columns: root.vertical ? 1 : pop.count
@@ -2062,7 +1971,7 @@ Component {
                 anchors.centerIn: parent; width: totalW; height: 18
                 anchors.horizontalCenterOffset: tn.x
                 anchors.verticalCenterOffset: tn.y
-                rotation: root.vertical ? (cfg.position === "left" ? -90 : 90) : 0
+                rotation: root.vertical ? (root.edge === "left" ? -90 : 90) : 0
             }
         }
     }
@@ -2074,7 +1983,7 @@ Component {
             readonly property real level: ready ? sink.audio.volume : 0
             readonly property bool muted: ready ? sink.audio.muted : false
             readonly property string speaker: muted || level <= 0 ? "\uDB81\uDD81" : "\uDB81\uDD7E"
-            ringOn: cfg.volRing; labelOn: cfg.volLabel; labelText: "VOL"
+            meterScale: cfg.volScale; ringOn: cfg.volRing; labelOn: cfg.volLabel; labelText: "VOL"
             numText: cfg.volNumber && ready
                 ? String(muted ? 0 : Math.round(level * 100)) + (cfg.volPercent ? "%" : "") : ""
             ringLevel: muted ? 0 : level; ringGlyph: speaker; plainGlyph: speaker; warning: muted; disabled: !ready
@@ -2095,7 +2004,7 @@ Component {
     Component {
         id: batteryC
         Mod {
-            id: bat; meter: true; ringOn: cfg.batRing; labelOn: cfg.batLabel; labelText: "BAT"
+            id: bat; meter: true; meterScale: cfg.batScale; ringOn: cfg.batRing; labelOn: cfg.batLabel; labelText: "BAT"
             numText: cfg.batNumber ? String(root.batPct) + (cfg.batPercent ? "%" : "") : ""
             ringLevel: root.batPct / 100; ringGlyph: "\uDB80\uDC79"; plainGlyph: root.vertical ? "" : root.batGlyphV
             plainIcon: root.vertical ? batHoriz : null; warning: root.batLow; tip: root.batTip
@@ -2156,25 +2065,59 @@ Component {
     }
 
     Variants {
-        model: root.barLive
-            ? (cfg.allScreens ? Quickshell.screens : Quickshell.screens.slice(0, 1))
-            : []
+        model: root.edgeLive ? root.screenList : []
         PanelWindow {
             id: bar
             required property var modelData
             screen: modelData
             anchors {
-                top: root.frameOn || cfg.position !== "bottom"; bottom: root.frameOn || cfg.position !== "top"
-                left: root.frameOn || cfg.position !== "right"; right: root.frameOn || cfg.position !== "left"
+                top: root.frameOn || root.edge !== "bottom"; bottom: root.frameOn || root.edge !== "top"
+                left: root.frameOn || root.edge !== "right"; right: root.frameOn || root.edge !== "left"
             }
             implicitWidth: root.frameOn ? 0 : (root.vertical ? root.panelThick + root.effEdge : 0)
             implicitHeight: root.frameOn ? 0 : (root.vertical ? 0 : root.panelThick + root.effEdge)
-            exclusionMode: root.frameOn || !cfg.reserveSpace ? ExclusionMode.Ignore : ExclusionMode.Auto
+            exclusionMode: ExclusionMode.Ignore   // space is reserved by the separate reserve window below
             color: "transparent"
             visible: root.barVisible
-            mask: Region { item: barStrip }
-            function dropModule(modId, sx, sy) {
-                const pt = frame.mapFromItem(null, sx, sy);
+            mask: Region {
+                Region { item: startPanel.visible ? startPanel : null }
+                Region { item: midLeftPanel.visible ? midLeftPanel : null }
+                Region { item: clockPanel.visible ? clockPanel : null }
+                Region { item: midRightPanel.visible ? midRightPanel : null }
+                Region { item: endPanel.visible ? endPanel : null }
+            }
+            // ---- multi-edge helpers (valid because Ignore gives a fixed, full-length window) ----
+            readonly property real ox: root.edge === "right" ? screen.width - width : 0
+            readonly property real oy: root.edge === "bottom" ? screen.height - height : 0
+            readonly property string busKey: root.edge + ":" + bar.modelData.name
+            function toScreen(x, y) { return Qt.point(ox + x, oy + y); }
+            function toLocal(x, y) { return Qt.point(x - ox, y - oy); }
+            // nearest screen edge; the current edge gets a 48px head start so it doesn't flicker
+            function edgeAt(sx, sy) {
+                const d = { top: sy, bottom: screen.height - sy, left: sx, right: screen.width - sx };
+                // in a corner zone (near one horizontal AND one vertical edge) there is no head start,
+                // so the diagonal decides and both the v and h edge are reachable
+                const reach = Math.max(cfg.insetH, cfg.insetV) + root.panelThick + root.effEdge + 48;
+                const nearH = d.top < reach || d.bottom < reach;
+                const nearV = d.left < reach || d.right < reach;
+                if (!(nearH && nearV)) d[root.edge] -= 48;
+                let best = root.edge;
+                for (const e of root.edges) if (d[e] < d[best]) best = e;
+                return best;
+            }
+            // reassign (not mutate) so bindings on BarBus.bars update when bars come and go
+            Component.onCompleted: { const n = Object.assign({}, BarBus.bars); n[busKey] = bar; BarBus.bars = n; }
+            Component.onDestruction: {
+                if (BarBus.bars[busKey] !== bar) return;
+                const n = Object.assign({}, BarBus.bars); delete n[busKey]; BarBus.bars = n;
+            }
+            // read by ScreenFrame.Overlay in every bar window on this screen
+            readonly property var frameSpans: root.fg.toWindowSpans(frame.flipSpans)
+            readonly property real frameDepth: root.panelThick + root.effEdge
+            readonly property bool frameHasMods: root.hasMods
+            // window-local point -> {sec, idx} a drop there would get on THIS bar
+            function resolveDrop(lx, ly, modId) {
+                const pt = frame.mapFromItem(null, lx, ly);
                 const pos = root.vertical ? pt.y : pt.x;
                 const panels = {
                     start: startPanel, midLeft: midLeftPanel, center: clockPanel,
@@ -2203,7 +2146,7 @@ Component {
                     }
                 }
                 const panel = panels[sec];
-                const list = root.listOf(sec);
+                const list = root.listOf(root.edge, sec);
                 const slots = {};
                 for (const isl of panel.lane.children) {
                     if (!isl.lane) continue;
@@ -2217,21 +2160,39 @@ Component {
                     const c = sl.mapToItem(frame, sl.width / 2, sl.height / 2);
                     if ((root.vertical ? c.y : c.x) < pos) idx = i + 1;
                 }
-                root.moveToIndex(modId, sec, idx);
-                root.save();
+                return { sec: sec, idx: idx };
+            }
+            function dropModule(modId, sx, sy) {
+                const sc = toScreen(sx, sy);
+                const e = edgeAt(sc.x, sc.y);
+                const tgt = e === root.edge ? bar : BarBus.bars[e + ":" + bar.modelData.name];
+                let r = { sec: "end", idx: 1000000 };
+                if (tgt) { const p = tgt.toLocal(sc.x, sc.y); r = tgt.resolveDrop(p.x, p.y, modId); }
+                root.moveToIndex(modId, e, r.sec, r.idx);
             }
             Item {
                 id: barStrip
-                x: cfg.position === "right" ? parent.width - width : 0
-                y: cfg.position === "bottom" ? parent.height - height : 0
+                z: 20
+                x: root.edge === "right" ? parent.width - width : 0
+                y: root.edge === "bottom" ? parent.height - height : 0
                 width: root.vertical ? root.panelThick + root.effEdge : parent.width
                 height: root.vertical ? parent.height : root.panelThick + root.effEdge
+                // drop hint: the edge a module would land on if released now
+                Rectangle {
+                    anchors.fill: parent; radius: root.barRadius
+                    visible: BarBus.dragging && BarBus.hoverEdge === root.edge
+                    color: Qt.alpha(Theme.accent, 0.15)
+                    border.width: 1; border.color: Qt.alpha(Theme.accent, 0.7)
+                }
             }
             Loader {
-                z: 10; anchors.fill: parent
-                active: root.frameOn
-                sourceComponent: frameOverlayC
-                onLoaded: item.spans = Qt.binding(() => frame.flipSpans)
+                z: -1; anchors.fill: parent
+                active: root.fg.frameMode
+                sourceComponent: ScreenFrame.Overlay {
+                    geo: root.fg; screenName: bar.modelData.name
+                    screenW: bar.screen.width; screenH: bar.screen.height
+                    winX: bar.ox; winY: bar.oy
+                }
             }
             Item {
                 id: frame
@@ -2255,47 +2216,31 @@ Component {
                 Rectangle {
                     visible: root.joined && !root.shaped
                     anchors.fill: parent; radius: root.barRadius; color: root.bgColor
-                    border.width: cfg.border ? 1 : 0; border.color: root.borderColor
+                    border.width: root.borderPx; border.color: root.borderColor
                 }
                 Loader {
                     anchors.fill: parent
                     active: root.strip && !root.stripSplit && cfg.stripCorner !== "square"
                     visible: active
-                    sourceComponent: root.cornerComp
+                    sourceComponent: ScreenFrame.Tab { geo: root.fg }
                 }
                 readonly property var flipSpans: {
-                    root.spanTick;   // re-evaluate whenever any panel moves/resizes
-                    const flip = cfg.position === "left" || cfg.position === "bottom";
+                    const flip = root.edge === "left" || root.edge === "bottom";
                     const out = [];
-                    for (const p of [startPanel, midLeftPanel, clockPanel, midRightPanel, endPanel]) {
+                    const panels = [[startPanel, "start"], [midLeftPanel, "midLeft"], [clockPanel, "center"],
+                                    [midRightPanel, "midRight"], [endPanel, "end"]];
+                    for (const [p, sec] of panels) {
                         if (!p.visible) continue;
                         const a = Math.round(root.vertical ? p.y : p.x), b = Math.round(a + (root.vertical ? p.height : p.width));
-                        out.push(flip ? { a: axisLen - b, b: axisLen - a } : { a: a, b: b });
+                        out.push(flip ? { a: axisLen - b, b: axisLen - a, sec: sec } : { a: a, b: b, sec: sec });
                     }
                     out.sort((u, v) => u.a - v.a);
                     return out;
                 }
-                onFlipSpansChanged: root.setSpans(bar.modelData.name, flipSpans)
-                Component.onCompleted: root.setSpans(bar.modelData.name, flipSpans)
-                Item {
-                    visible: root.frameOn
-                    anchors.centerIn: parent
-                    width: frame.axisLen; height: root.panelThick
-                    rotation: cfg.position === "top" ? 0 : cfg.position === "bottom" ? 180
-                            : cfg.position === "left" ? -90 : 90
-                    Shape {
-                        anchors.fill: parent
-                        preferredRendererType: Shape.CurveRenderer
-                        ShapePath {
-                            fillColor: root.bgColor; strokeColor: "transparent"; strokeWidth: 0
-                            PathSvg { path: root.framePath(frame.flipSpans, frame.axisLen, root.panelThick, true) }
-                        }
-                    }
-                }
                 Panel {
-                    id: startPanel; model: root.startList
-                    x: root.vertical ? 0 : root.barInset
-                    y: root.vertical ? root.barInset : 0
+                    id: startPanel; model: root.startList; mergeSide: root.fg.mergeA ? 1 : 0
+                    x: root.vertical ? 0 : root.fg.startAt
+                    y: root.vertical ? root.fg.startAt : 0
                     onDropped: (modId, sx, sy) => bar.dropModule(modId, sx, sy)
                 }
                 Panel {
@@ -2328,12 +2273,12 @@ Component {
                     onDropped: (modId, sx, sy) => bar.dropModule(modId, sx, sy)
                 }
                 Panel {
-                    id: endPanel; model: root.endList; anchors.right: root.vertical ? undefined : frame.right
+                    id: endPanel; model: root.endList; mergeSide: root.fg.mergeB ? 2 : 0; anchors.right: root.vertical ? undefined : frame.right
                     anchors.bottom: root.vertical ? frame.bottom : undefined
                     anchors.top: root.vertical ? undefined : frame.top
                     anchors.left: root.vertical ? frame.left : undefined
-                    anchors.rightMargin: root.vertical ? 0 : root.barInset
-                    anchors.bottomMargin: root.vertical ? root.barInset : 0
+                    anchors.rightMargin: root.vertical ? 0 : root.fg.endAt
+                    anchors.bottomMargin: root.vertical ? root.fg.endAt : 0
                     onDropped: (modId, sx, sy) => bar.dropModule(modId, sx, sy)
                 }
             }
@@ -2341,15 +2286,13 @@ Component {
     }
     // Invisible window whose only job is to reserve screen space for the bar
     Variants {
-        model: root.barLive && root.barVisible && root.frameOn && cfg.reserveSpace
-            ? (cfg.allScreens ? Quickshell.screens : Quickshell.screens.slice(0, 1))
-            : []
+        model: root.barLive && root.barVisible && cfg.noReserve.split(",").indexOf(root.edge) < 0 && root.hasMods ? root.screenList : []
         PanelWindow {
             required property var modelData
             screen: modelData
             anchors {
-                top: cfg.position !== "bottom"; bottom: cfg.position !== "top"
-                left: cfg.position !== "right"; right: cfg.position !== "left"
+                top: root.edge !== "bottom"; bottom: root.edge !== "top"
+                left: root.edge !== "right"; right: root.edge !== "left"
             }
             implicitWidth: root.vertical ? root.panelThick + root.effEdge : 0
             implicitHeight: root.vertical ? 0 : root.panelThick + root.effEdge

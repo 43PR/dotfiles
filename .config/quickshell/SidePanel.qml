@@ -179,6 +179,13 @@ Scope {
     property int barThickness: 20
     property int barMargin: 4
     property real barScale: 0.9
+    property bool barAutoFit: true
+    property int barFrameMargin: 0
+    property bool barStripFrame: true
+    property string barStripDivide: "sections"
+    property real barBorderW: 1
+    property string barLayoutRaw: ""
+    property string barHiddenStr: ""
 
     FileView {
         path: root.home + "/.config/quickshell/state/bar-state.json"
@@ -193,6 +200,13 @@ Scope {
                 if (typeof b.thickness === "number") root.barThickness = b.thickness
                 if (typeof b.margin === "number") root.barMargin = b.margin
                 if (typeof b.barScale === "number") root.barScale = b.barScale
+                if (typeof b.autoFit === "boolean") root.barAutoFit = b.autoFit
+                if (typeof b.frameMargin === "number") root.barFrameMargin = b.frameMargin
+                if (typeof b.stripFrame === "boolean") root.barStripFrame = b.stripFrame
+                if (typeof b.stripDivide === "string") root.barStripDivide = b.stripDivide
+                if (typeof b.borderWidth === "number") root.barBorderW = b.borderWidth
+                root.barLayoutRaw = typeof b.layout === "string" ? b.layout : ""
+                root.barHiddenStr = typeof b.hidden === "string" ? b.hidden : ""
             } catch (e) {}
         }
     }
@@ -245,8 +259,43 @@ Scope {
     readonly property int barEdge: {
         const v = barPos === "left" || barPos === "right"
         const thick = Math.round((v ? barThickness + 12 : barThickness) * barScale)
-        return thick + (barStyle === "strip" ? 0 : Math.round(barMargin * barScale))
+        return thick + (barStyle === "strip" ? stripExtra(thick) : Math.round(barMargin * barScale))
     }
+
+    // ───── screen frame awareness: how far in the frame reaches on each side ─────
+    readonly property bool frameMode: barStyle === "strip" && barStripFrame
+                                      && (barStripDivide === "sections" || barStripDivide === "wings")
+    readonly property int frameGap: 4        // breathing room between frame and panel
+    function stripExtra(b) { return (barAutoFit ? Math.round(b * 0.4) : 0) + (frameMode ? barFrameMargin : 0) }
+    function edgeHasMods(e) {
+        if (barLayoutRaw === "") return e === barPos          // old layout: everything on the home edge
+        try {
+            const l = JSON.parse(barLayoutRaw)[e]
+            if (!l) return false
+            const hid = barHiddenStr.split(",")
+            for (const k in l) {
+                const ids = String(l[k] || "").split(",")
+                for (let i = 0; i < ids.length; i++)
+                    if (ids[i] !== "" && hid.indexOf(ids[i]) < 0) return true
+            }
+        } catch (err) {}
+        return false
+    }
+    function frameBand(e) {
+        if (!frameMode) return 0
+        let d = Math.round(barBorderW) / 2 + 1 + barFrameMargin      // bare frame line
+        if (edgeHasMods(e)) {                                         // edge with strip tabs
+            const b = Math.round(((e === "left" || e === "right") ? barThickness + 12 : barThickness) * barScale)
+            d = b + stripExtra(b)
+        }
+        return d + frameGap
+    }
+    readonly property real bandL: frameBand("left")
+    readonly property real bandR: frameBand("right")
+    readonly property real bandT: frameBand("top")
+    readonly property real bandB: frameBand("bottom")
+    // same gap the side uses: frame line + (edge margin - 2)
+    readonly property real frameBare: frameMode ? Math.round(barBorderW) / 2 + 1 + barFrameMargin + Math.max(0, edgeMargin - 2) : 0
 
     property bool anchorSet: false
     property string anchorPosition: ""
@@ -1595,7 +1644,9 @@ function openApp(n) {
                     readonly property real sideGap: (root.vert && leftSide === (root.sidePos === "left"))
                                                     ? root.edgePx + Math.max(0, root.edgeMargin - 2)
                                                     : root.edgeMargin
-                    readonly property real maxH: (win.height - (root.vert ? 0 : root.edgePx + 4)) * root.panelHeight / 100
+                    readonly property real topLimit: root.vert ? root.frameBare : Math.max(root.bandT, root.sidePos === "top" ? root.edgePx + 4 : 0)
+                    readonly property real bottomLimit: root.vert ? root.frameBare : Math.max(root.bandB, root.sidePos === "top" ? 0 : root.edgePx + 4)
+                    readonly property real maxH: (win.height - topLimit - bottomLimit) * root.panelHeight / 100
                     readonly property int fullW: Math.round(root.panelWidth * root.ui)
                     readonly property int fullH: Math.round(root.notifsHeight > 0
                                                             ? Math.min(panel.implicitHeight, maxH)
@@ -1614,11 +1665,11 @@ function openApp(n) {
                     closedScale: 0.7
 
                     // hugs the left or right screen edge; vertical bars keep their own side
-                    x: Math.round(leftSide ? sideGap : win.width - fullW - sideGap)
+                    x: Math.round(leftSide ? Math.max(sideGap, root.bandL) : win.width - fullW - Math.max(sideGap, root.bandR))
                     y: Math.round(root.vert
-                        ? Math.max(0, Math.min(win.height - fullH, along - Math.floor(fullH / 2)))
-                        : (root.sidePos === "top" ? root.edgePx + 4
-                                                  : win.height - root.edgePx - 4 - fullH))
+                        ? Math.max(topLimit, Math.min(win.height - bottomLimit - fullH, along - Math.floor(fullH / 2)))
+                        : (root.sidePos === "top" ? topLimit
+                                                  : win.height - bottomLimit - fullH))
 
                     Rectangle {
                         id: panel

@@ -16,30 +16,31 @@ Item {
     readonly property string stateDir: Quickshell.env("HOME") + "/.config/quickshell/state"
     // Bar config (shared with the bar through state/bar-state.json)
     readonly property var defaults: ({
-        position: "left", style: "islands", thickness: 21, margin: 4, insetH: 11, insetV: 8,
-        reserveSpace: true, allScreens: true, dragModules: true, autoFit: true,
-        scale: 1, barScale: 0.75, bgOpacity: 0.2, border: true, borderOpacity: 0.3, radius: 15, calRadius: 15, calScale: 0.9,
+        position: "left", style: "strip", thickness: 21, margin: 4, insetH: 13, insetV: 0,
+        reserveSpace: true, noReserve: "top,bottom", frameClear: false, allScreens: true, dragModules: true, autoFit: true,
+        scale: 1, barScale: 0.8, bgOpacity: 0.45, border: true, borderOpacity: 0.1, radius: 15, calRadius: 15, calScale: 0.9,
         tooltips: true, tooltipHints: false, tooltipBorder: true, tipDelay: 450, tooltipScale: 0.85,
         modPad: 0, islandGap: 4, wsDot: 15, wsGap: 10, wsScroll: true, wsStyle: "minimal",
-        wsTextScale: 1.15, wsText: true,
-        tasksScale: 0.75, tasksGap: 2, tasksColor: "accent",
+        wsTextScale: 1.35, wsText: true,
+        tasksScale: 1, tasksGap: 2, tasksColor: "accent",
         statsRing: true, statsNumbers: false, statsPercent: false, statsIcons: false, statsScale: 1, statsBorder: false, statsRadius: 24, statsGap: 0, statsWarn: 85, tempWarn: 85, batLowPct: 15,
-        batNumber: false, batPercent: false, batRing: true, batLabel: false,
-        volStep: 5, volMax: 100, volNumber: false, volPercent: false, volRing: true, volLabel: false,
+        batNumber: false, batPercent: false, batRing: true, batLabel: false, batScale: 1,
+        volStep: 5, volMax: 100, volScale: 1, volNumber: false, volPercent: false, volRing: true, volLabel: false,
         trayArrow: true, lightIcons: "star", brightStep: 5, nightStep: 100, brightRing: true, nightRing: true,
-        clock24: true, clockSeconds: false, clockPadHour: true, clockAmPm: true, clockDate: true, clockDay: false, clockDot: true, clockDayOnly: false, clockCase: "normal", dateOrder: "md", weekMonday: true,
+        clock24: true, clockScale: 1, clockBold: true, dateBold: false, dateBold: false, clockSeconds: false, clockPadHour: true, clockAmPm: true, clockDate: true, clockDay: true, clockDot: true, clockDayOnly: false, clockCase: "normal", dateOrder: "md", weekMonday: true,
         weatherIcon: false, weatherF: false, weatherCity: "", weatherCase: "upper", weatherSymbol: false, weatherNumber: true,
-        mediaMaxW: 110, mediaScroll: true, mediaMusicOnly: true,
-        stripCorner: "tab", stripRadius: 12, stripFlare: 10, stripDivide: "sections", stripPad: 16, stripFrame: true, frameRadius: 16, borderWidth: 1,
-        iconHX: 0, iconHY: 0, textHX: 0, textHY: 0, iconVX: 0, iconVY: 0, textVX: 0, textVY: 0,
+        mediaMaxW: 110, mediaScroll: true, mediaMusicOnly: true, hoverFx: "dot",
+        stripCorner: "tab", stripAngle: 18, stripRadius: 11, stripFlare: 14, stripDivide: "wings", stripPad: 3, stripFrame: true, frameRadius: 13, frameMargin: 4, borderWidth: 1,
+        posTop: 0, posBottom: 0, posLeft: 0, posRight: 0,
         clockPrimary: "calendar", clockSecondary: "settings", clockTertiary: "barsettings",
         settingsPrimary: "settings", settingsSecondary: "barsettings", settingsTertiary: "none",
-        hidden: "gputemp,settings,bright,night,weather,ram,netspeed",
+        hidden: "gputemp,settings,bright,night,weather,netspeed,net",
         startMods: "cputemp,cpu,gpu,ram,tasks,tray,ws,gputemp",
         midLeftMods: "",
         centerMods: "clock,weather",
         midRightMods: "",
-        endMods: "media,volume,net,bt,notif,power,bright,night,battery,settings,netspeed"
+        endMods: "media,volume,net,bt,notif,power,bright,night,battery,settings,netspeed",
+        layout: "{\"top\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"clock\",\"midRight\":\"\",\"end\":\"\"},\"right\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"\",\"midRight\":\"\",\"end\":\"\"},\"bottom\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"tasks\",\"midRight\":\"\",\"end\":\"\"},\"left\":{\"start\":\"cpu,gpu,ram,cputemp,tray,ws,gputemp\",\"midLeft\":\"\",\"center\":\"weather\",\"midRight\":\"\",\"end\":\"volume,battery,bt,media,net,notif,power,bright,night,settings,netspeed\"}}"
     })
     readonly property var positions: ["top", "right", "bottom", "left"]
     readonly property var styles: ["floating", "joined", "strip", "islands"]
@@ -52,29 +53,34 @@ Item {
     readonly property var dateOrderLabels: ({ dm: "DAY / MONTH", md: "MONTH / DAY" })
 
     // Module order / section placement is changed by dragging modules on the bar itself.
-    // This page only turns modules on and off.
+    // This page only turns modules on and off. Drag modules to ANY screen edge on the bar itself.
     readonly property var moduleDefs: [
+        // essentials
         { id: "clock",    l: "CLOCK" },
-        { id: "cpu",      l: "CPU" },
-        { id: "ram",      l: "RAM" },
-        { id: "gpu",      l: "GPU" },
-        { id: "cputemp",  l: "CPU TEMP" },
-        { id: "gputemp",  l: "GPU TEMP" },
+        { id: "weather",  l: "WEATHER" },
         { id: "ws",       l: "WORKSPACES" },
         { id: "tasks",    l: "OPEN APPS" },
         { id: "tray",     l: "SYSTEM TRAY" },
-        { id: "media",    l: "MEDIA" },
+        // everyday status
         { id: "volume",   l: "VOLUME" },
-        { id: "bright",   l: "BRIGHTNESS" },
-        { id: "night",    l: "NIGHT LIGHT" },
         { id: "battery",  l: "BATTERY" },
-        { id: "bt",       l: "BLUETOOTH" },
         { id: "net",      l: "NETWORK" },
-        { id: "netspeed", l: "NET SPEED" },
-        { id: "weather",  l: "WEATHER" },
+        { id: "bt",       l: "BLUETOOTH" },
+        // quick access
+        { id: "media",    l: "MEDIA" },
         { id: "notif",    l: "NOTIFS" },
+        { id: "power",    l: "POWER" },
         { id: "settings", l: "SETTINGS" },
-        { id: "power",    l: "POWER" }
+        // system monitoring
+        { id: "cpu",      l: "CPU" },
+        { id: "ram",      l: "RAM" },
+        { id: "gpu",      l: "GPU" },
+        { id: "netspeed", l: "NET SPEED" },
+        { id: "cputemp",  l: "CPU TEMP" },
+        { id: "gputemp",  l: "GPU TEMP" },
+        // display and extras
+        { id: "bright",   l: "BRIGHTNESS" },
+        { id: "night",    l: "NIGHT LIGHT" }
     ]
 
     // values changed from their defaults (reassigned on every change so bindings update)
@@ -279,6 +285,40 @@ Item {
     component GroupLabel: Text {
         color: Theme.accent2
         font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeGroup; font.bold: true; font.letterSpacing: 1
+    }
+
+    // Collapsible sub-header inside a Card. Click to fold the group that follows it.
+    component SubHeader: Item {
+        id: sub
+        property string title: ""
+        property string key: ""
+        readonly property bool folded: page.isCollapsed(key)
+        width: parent.width
+        height: 24
+
+        GroupLabel {
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            text: sub.title
+        }
+        Text {
+            anchors.right: parent.right
+            anchors.rightMargin: 20
+            anchors.verticalCenter: parent.verticalCenter
+            text: "\uf077"
+            font.family: Theme.iconFont
+            font.pixelSize: Theme.textSizeBody
+            color: subMouse.containsMouse ? Theme.accent : Theme.textDim
+            rotation: sub.folded ? 180 : 0
+            Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+        }
+        MouseArea {
+            id: subMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: page.toggleSection(sub.key)
+        }
     }
 
     // small grey explanation under a section title
@@ -539,10 +579,10 @@ Item {
 
                 Card {
                     BarChoice {
-                        label: "POSITION"
+                        label: "MOVE WHOLE BAR TO"
                         options: page.positions
                         current: page.val("position")
-                        onPicked: v => page.set("position", v)
+                        onPicked: v => Quickshell.execDetached(["qs", "ipc", "call", "bar", "setPosition", v])
                     }
                     BarChoice {
                         label: "STYLE"
@@ -557,31 +597,92 @@ Item {
                             onToggled: v => page.set("autoFit", v)
                         }
                     }
-                    BarChoice {
-                        label: "STRIP DIVIDE"
-                        visible: page.strip
-                        options: ["none", "sections"]
-                        labels: ({ none: "ONE PIECE", sections: "SECTIONS" })
-                        maxCols: 2
-                        current: page.val("stripDivide")
-                        onPicked: v => page.set("stripDivide", v)
-                    }
-                    BarChoice {
-                        label: "STRIP CORNERS"
-                        visible: page.strip
-                        options: ["square", "round", "tab"]
-                        labels: ({ square: "SQUARE", round: "ROUNDED", tab: "TAB FLARE" })
-                        maxCols: 3
-                        current: page.val("stripCorner")
-                        onPicked: v => page.set("stripCorner", v)
+
+                    // ---- STRIP OPTIONS (foldable, only in STRIP style) ----
+                    Divider { visible: page.strip }
+                    SubHeader { title: "STRIP OPTIONS"; key: "stripOpts"; visible: page.strip }
+
+                    Column {
+                        width: parent.width
+                        spacing: 8
+                        visible: page.strip && !page.isCollapsed("stripOpts")
+
+                        BarChoice {
+                            label: "STRIP DIVIDE"
+                            options: ["none", "sections", "wings"]
+                            labels: ({ none: "ONE PIECE", sections: "SECTIONS", wings: "WINGS" })
+                            maxCols: 3
+                            current: page.val("stripDivide")
+                            onPicked: v => page.set("stripDivide", v)
+                        }
+                        BarChoice {
+                            label: "STRIP CORNERS"
+                            options: ["square", "round", "tab", "angle"]
+                            labels: ({ square: "SQUARE", round: "ROUNDED", tab: "TAB FLARE", angle: "ANGLED" })
+                            maxCols: 4
+                            current: page.val("stripCorner")
+                            onPicked: v => page.set("stripCorner", v)
+                        }
+                        Cols {
+                            cols: 1
+                            ToggleRow {
+                                label: "SCREEN FRAME"; checked: page.val("stripFrame")
+                                enabled: page.val("stripDivide") !== "none"
+                                onToggled: v => page.set("stripFrame", v)
+                            }
+                        }
+                        Cols {
+                            BarSlider {
+                                label: "SECTION PADDING"
+                                from: 0; to: 60; step: 1; unit: " px"
+                                value: page.val("stripPad")
+                                onMoved: v => page.set("stripPad", v)
+                            }
+                            BarSlider {
+                                label: "STRIP CORNER RADIUS"
+                                visible: page.val("stripCorner") !== "square"
+                                from: 0; to: 40; step: 1; unit: " px"
+                                value: page.val("stripRadius")
+                                onMoved: v => page.set("stripRadius", v)
+                            }
+                            BarSlider {
+                                label: "STRIP ANGLE"
+                                visible: page.val("stripCorner") === "angle"
+                                from: 10; to: 60; step: 1; unit: "°"
+                                value: page.val("stripAngle")
+                                onMoved: v => page.set("stripAngle", v)
+                            }
+                            BarSlider {
+                                label: "STRIP FLARE SIZE"
+                                visible: page.val("stripCorner") === "tab"
+                                from: 0; to: 40; step: 1; unit: " px"
+                                value: page.val("stripFlare")
+                                onMoved: v => page.set("stripFlare", v)
+                            }
+                            BarSlider {
+                                label: "FRAME CORNER RADIUS"
+                                visible: page.val("stripFrame")
+                                from: 0; to: 20; step: 1; unit: " px"
+                                value: page.val("frameRadius")
+                                onMoved: v => page.set("frameRadius", v)
+                            }
+                            BarSlider {
+                                label: "FRAME MARGIN"
+                                visible: page.val("stripFrame")
+                                from: 0; to: 20; step: 1; unit: " px"
+                                value: page.val("frameMargin")
+                                onMoved: v => page.set("frameMargin", v)
+                            }
+                        }
                     }
 
                     Divider {}
+                    GroupLabel { text: "MAIN SETTINGS" }
 
                     Cols {
                         BarSlider {
                             label: "BAR SCALE"
-                            from: 0.6; to: 1.1; step: 0.05; unit: "×"; decimals: 2
+                            from: 0.8; to: 1.1; step: 0.05; unit: "×"; decimals: 2
                             value: page.val("barScale")
                             onMoved: v => page.set("barScale", v)
                         }
@@ -618,6 +719,18 @@ Item {
                             onMoved: v => page.set("thickness", v)
                         }
                         BarSlider {
+                            label: "H-BAR END INSET"
+                            from: -20; to: 600; step: 1; unit: " px"
+                            value: page.val("insetH")
+                            onMoved: v => page.set("insetH", v)
+                        }
+                        BarSlider {
+                            label: "V-BAR END INSET"
+                            from: -20; to: 600; step: 1; unit: " px"
+                            value: page.val("insetV")
+                            onMoved: v => page.set("insetV", v)
+                        }
+                        BarSlider {
                             label: "EDGE MARGIN"
                             enabled: !page.strip && !page.val("autoFit")
                             from: 0; to: 16; step: 1; unit: " px"
@@ -629,48 +742,6 @@ Item {
                             from: 0.8; to: 1.1; step: 0.1; unit: "×"; decimals: 2
                             value: page.val("scale")
                             onMoved: v => page.set("scale", v)
-                        }
-                        BarSlider {
-                            label: "H-BAR END INSET"
-                            enabled: !page.vertical
-                            from: -20; to: 600; step: 1; unit: " px"
-                            value: page.val("insetH")
-                            onMoved: v => page.set("insetH", v)
-                        }
-                        BarSlider {
-                            label: "V-BAR END INSET"
-                            enabled: page.vertical
-                            from: -20; to: 600; step: 1; unit: " px"
-                            value: page.val("insetV")
-                            onMoved: v => page.set("insetV", v)
-                        }
-                        BarSlider {
-                            label: "STRIP CORNER RADIUS"
-                            visible: page.strip && page.val("stripCorner") !== "square"
-                            from: 0; to: 40; step: 1; unit: " px"
-                            value: page.val("stripRadius")
-                            onMoved: v => page.set("stripRadius", v)
-                        }
-                        BarSlider {
-                            label: "STRIP FLARE SIZE"
-                            visible: page.strip && page.val("stripCorner") === "tab"
-                            from: 0; to: 40; step: 1; unit: " px"
-                            value: page.val("stripFlare")
-                            onMoved: v => page.set("stripFlare", v)
-                        }
-                        BarSlider {
-                            label: "SECTION PADDING"
-                            visible: page.strip
-                            from: 0; to: 60; step: 1; unit: " px"
-                            value: page.val("stripPad")
-                            onMoved: v => page.set("stripPad", v)
-                        }
-                        BarSlider {
-                            label: "FRAME CORNER RADIUS"
-                            visible: page.strip && page.val("stripFrame")
-                            from: 0; to: 20; step: 1; unit: " px"
-                            value: page.val("frameRadius")
-                            onMoved: v => page.set("frameRadius", v)
                         }
                         BarSlider {
                             label: "BORDER OPACITY"
@@ -696,10 +767,7 @@ Item {
                             label: "BORDER"; checked: page.val("border")
                             onToggled: v => page.set("border", v)
                         }
-                        ToggleRow {
-                            label: "RESERVE SPACE"; checked: page.val("reserveSpace")
-                            onToggled: v => page.set("reserveSpace", v)
-                        }
+
                         ToggleRow {
                             label: "ALL MONITORS"; checked: page.val("allScreens")
                             onToggled: v => page.set("allScreens", v)
@@ -708,10 +776,30 @@ Item {
                             label: "DRAG MODULES"; checked: page.val("dragModules")
                             onToggled: v => page.set("dragModules", v)
                         }
+                    }
+                    Divider {}
+                    GroupLabel { text: "RESERVE SPACE" }
+                    Cols {
+                        cols: 1
                         ToggleRow {
-                            label: "SCREEN FRAME"; checked: page.val("stripFrame")
-                            enabled: page.strip && page.val("stripDivide") === "sections"
-                            onToggled: v => page.set("stripFrame", v)
+                            label: "KEEP WINDOWS CLEAR OF FRAME"; checked: page.val("frameClear")
+                            onToggled: v => page.set("frameClear", v)
+                        }
+                    }
+                    Cols {
+                        cols: 4
+                        Repeater {
+                            model: page.positions
+                            delegate: ToggleRow {
+                                required property string modelData
+                                label: modelData.toUpperCase()
+                                checked: page.val("noReserve").split(",").indexOf(modelData) < 0
+                                onToggled: v => {
+                                    const l = page.val("noReserve").split(",").filter(x => x && x !== modelData)
+                                    if (!v) l.push(modelData)
+                                    page.set("noReserve", l.join(","))
+                                }
+                            }
                         }
                     }
                 }
@@ -763,6 +851,21 @@ Item {
 
                     Cols {
                         cols: 3
+                        BarSlider {
+                            label: "CLOCK TEXT SCALE"
+                            from: 0.6; to: 1.6; step: 0.05; unit: "×"; decimals: 2
+                            value: page.val("clockScale")
+                            onMoved: v => page.set("clockScale", v)
+                        }
+                        ToggleRow {
+                            label: "BOLD TIME"; checked: page.val("clockBold")
+                            onToggled: v => page.set("clockBold", v)
+                        }
+                        ToggleRow {
+                            label: "BOLD DATE"; checked: page.val("dateBold")
+                            enabled: page.val("clockDate")
+                            onToggled: v => page.set("dateBold", v)
+                        }
                         ToggleRow {
                             label: "24-HOUR"; checked: page.val("clock24")
                             onToggled: v => page.set("clock24", v)
@@ -1111,6 +1214,13 @@ Item {
                                 onToggled: v => page.set("batPercent", v)
                             }
                             BarSlider {
+                                label: "SIZE"
+                                enabled: page.isOn("battery")
+                                from: 0.6; to: 1.6; step: 0.05; unit: "×"; decimals: 2
+                                value: page.val("batScale")
+                                onMoved: v => page.set("batScale", v)
+                            }
+                            BarSlider {
                                 label: "LOW WARNING"
                                 enabled: page.isOn("battery")
                                 from: 5; to: 50; step: 5; unit: "%"
@@ -1143,6 +1253,13 @@ Item {
                                 label: "% SYMBOL"; checked: page.val("volPercent")
                                 enabled: page.isOn("volume") && page.val("volNumber")
                                 onToggled: v => page.set("volPercent", v)
+                            }
+                            BarSlider {
+                                label: "SIZE"
+                                enabled: page.isOn("volume")
+                                from: 0.6; to: 1.6; step: 0.05; unit: "×"; decimals: 2
+                                value: page.val("volScale")
+                                onMoved: v => page.set("volScale", v)
                             }
                             BarSlider {
                                 label: "SCROLL STEP"
@@ -1215,50 +1332,35 @@ Item {
                 width: parent.width; spacing: 6
                 topPadding: 2
 
-                SectionHeader { title: "ICON & TEXT POSITION"; key: "nudge" }
+                SectionHeader { title: "ICON POSITION"; key: "nudge" }
 
                 Card {
-                    Note { text: "Moves every icon / label on the bar. Added on top of the per-module values in IconTune. + is right / down." }
+                    Note { text: "Moves every icon and label on that bar together, on top of the per-module values in IconTune. Top / bottom bars move up / down (+ is down). Left / right bars move sideways (+ is right)." }
 
-                    GroupLabel {
-                        text: "HORIZONTAL BAR (TOP / BOTTOM)"
-                        opacity: page.vertical ? 0.4 : 1.0
-                    }
                     Cols {
-                        enabled: !page.vertical
                         BarSlider {
-                            label: "ICONS Y"
+                            label: "TOP BAR (Y)"
                             from: -10; to: 10; step: 0.5; unit: " px"; decimals: 1
-                            value: page.val("iconHY")
-                            onMoved: v => page.set("iconHY", v)
+                            value: page.val("posTop")
+                            onMoved: v => page.set("posTop", v)
                         }
                         BarSlider {
-                            label: "TEXT Y"
+                            label: "BOTTOM BAR (Y)"
                             from: -10; to: 10; step: 0.5; unit: " px"; decimals: 1
-                            value: page.val("textHY")
-                            onMoved: v => page.set("textHY", v)
-                        }
-                    }
-
-                    Divider {}
-
-                    GroupLabel {
-                        text: "VERTICAL BAR (LEFT / RIGHT)"
-                        opacity: page.vertical ? 1.0 : 0.4
-                    }
-                    Cols {
-                        enabled: page.vertical
-                        BarSlider {
-                            label: "ICONS X"
-                            from: -10; to: 10; step: 0.5; unit: " px"; decimals: 1
-                            value: page.val("iconVX")
-                            onMoved: v => page.set("iconVX", v)
+                            value: page.val("posBottom")
+                            onMoved: v => page.set("posBottom", v)
                         }
                         BarSlider {
-                            label: "TEXT X"
+                            label: "LEFT BAR (X)"
                             from: -10; to: 10; step: 0.5; unit: " px"; decimals: 1
-                            value: page.val("textVX")
-                            onMoved: v => page.set("textVX", v)
+                            value: page.val("posLeft")
+                            onMoved: v => page.set("posLeft", v)
+                        }
+                        BarSlider {
+                            label: "RIGHT BAR (X)"
+                            from: -10; to: 10; step: 0.5; unit: " px"; decimals: 1
+                            value: page.val("posRight")
+                            onMoved: v => page.set("posRight", v)
                         }
                     }
                 }

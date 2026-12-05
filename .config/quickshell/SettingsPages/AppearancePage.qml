@@ -105,9 +105,58 @@ Item {
         speedBorder: 5,
         speedFade: 4,
         speedWorkspaces: 6,
-        workspaceStyle: "slidefadevert"
+        workspaceStyle: "slidefadevert",
     })
     property var look: Object.assign({}, lookDefaults)
+
+    // ---- screen frame: read from the bar's state, gives the minimum outer gap per side ----
+    property var barCfg: ({})
+    FileView {
+        path: page.stateDir + "/bar-state.json"
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: { try { page.barCfg = JSON.parse(text()); console.log("BARCFG loaded, frameClear =", page.barCfg.frameClear) } catch (e) { console.log("BARCFG parse error", e) } }
+    }
+    readonly property var frameMin: {
+        const none = { top: 0, right: 0, bottom: 0, left: 0 }
+        const c = barCfg
+        if (c.frameClear === false || c.style !== "strip" || c.stripFrame === false
+            || (c.stripDivide !== "sections" && c.stripDivide !== "wings")) return none
+        const edges = ["top", "right", "bottom", "left"]
+        const bw = c.borderWidth > 0 ? c.borderWidth : 1
+        const margin = Math.max(0, c.frameMargin ?? 0)
+        const bs = c.barScale ?? 0.75
+        const thick = c.thickness ?? 21
+        const R = Math.max(0, c.frameRadius ?? 16)
+        // frame line distance from the screen edge, plus room for the rounded frame corner
+        const bare = Math.round(bw) / 2 + 1 + margin
+        const corner = Math.max(0, R - look.rounding) * (1 - Math.SQRT1_2)
+        const home = edges.indexOf(c.position) >= 0 ? c.position : "left"
+        const hid = String(c.hidden ?? "").split(",")
+        const noRes = String(c.noReserve ?? "").split(",")
+        let raw = null
+        try { if (c.layout) raw = JSON.parse(c.layout) } catch (e) { raw = null }
+        const hasMods = e => {
+            if (raw === null) return e === home
+            const l = raw[e]
+            if (!l) return false
+            for (const k in l)
+                for (const id of String(l[k] || "").split(","))
+                    if (id !== "" && hid.indexOf(id) < 0) return true
+            return false
+        }
+        const out = {}
+        for (const e of edges) {
+            if (!hasMods(e)) { out[e] = Math.ceil(bare + corner); continue }
+            if (noRes.indexOf(e) < 0) { out[e] = 0; continue }      // bar reserves its own space
+            const v = e === "left" || e === "right"
+            const b = Math.round((v ? thick + 12 : thick) * bs)
+            out[e] = b + (c.autoFit === false ? 0 : Math.round(b * 0.4)) + margin
+        }
+        return out
+    }
+    onFrameMinChanged: { applyTimer.restart(); saveTimer.restart() }
 
     readonly property string stateDir: Quickshell.env("HOME") + "/.config/quickshell/state"
     readonly property bool lowPower: currentProfile === "power-saver"
@@ -322,7 +371,8 @@ Item {
         const cfg = {
             general: {
                 gaps_in: l.gapsIn,
-                gaps_out: { top: l.gapsTop, right: l.gapsRight, bottom: l.gapsBottom, left: l.gapsLeft },
+                gaps_out: { top: (l.gapsTop + frameMin.top), right: (l.gapsRight + frameMin.right),
+                            bottom: (l.gapsBottom + frameMin.bottom), left: (l.gapsLeft + frameMin.left) },
                 border_size: l.borderSize,
                 resize_on_border: l.resizeOnBorder,
                 allow_tearing: l.allowTearing,
@@ -545,7 +595,7 @@ Item {
         const cmd = evalCommand()
         if (cmd === lastLua) return
         lastLua = cmd
-        hyprApply.command = ["sh", "-c", cmd]
+        console.log("FRAMEMIN", JSON.stringify(frameMin), "barCfg style", barCfg.style, "frameClear", barCfg.frameClear); hyprApply.command = ["sh", "-c", cmd]
         hyprApply.running = true
     }
 
