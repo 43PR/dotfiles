@@ -26,17 +26,30 @@ Item {
     property string cursorTheme: "Adwaita"
     property int cursorSize: 24
     property bool cursorSaved: false
+    property bool cursorDotOnly: false
+    readonly property var fixableCursorThemes: ["Dot-cursors"]
+    readonly property bool cursorFixedActive: cursorDotOnly && fixableCursorThemes.indexOf(cursorTheme) >= 0
+    readonly property string effectiveCursorTheme: cursorFixedActive ? cursorTheme + "-fixed" : cursorTheme
     readonly property var cursorThemes: [
         { id: "Adwaita", label: "ADWAITA" },
-        { id: "Vimix-cursors", label: "VIMIX" },
-        { id: "Vimix-white-cursors", label: "VIMIX WHITE" },
         { id: "Dot-cursors", label: "DOT" }
     ]
     readonly property var cursorThemeIds: cursorThemes.map(c => c.id)
+
+    // Popular cursor themes installable from the Arch repos / AUR.
+    // theme = folder name the package installs (used to show "installed").
+    readonly property var cursorCatalog: [
+        { label: "VIMIX", pkg: "vimix-cursors", theme: "Vimix-cursors" },
+        { label: "PHINGER", pkg: "phinger-cursors", theme: "phinger-cursors-light" },
+        { label: "CAPITAINE", pkg: "capitaine-cursors", theme: "capitaine-cursors" },
+        { label: "BIBATA", pkg: "bibata-cursor-theme", theme: "Bibata-Modern-Classic" },
+        { label: "CATPPUCCIN", pkg: "catppuccin-cursors-mocha", theme: "catppuccin-mocha-dark-cursors" }
+    ]
+
+    // Terminal used to run the installer (needs to accept "-e"): kitty, alacritty, foot...
+    property string installTerminal: "kitty"
     readonly property var cursorThemeLabels: ({
         "Adwaita": "ADWAITA",
-        "Vimix-cursors": "VIMIX",
-        "Vimix-white-cursors": "VIMIX WHITE",
         "Dot-cursors": "DOT"
     })
 
@@ -234,10 +247,11 @@ Item {
                 settings = Object.assign({}, defaults, overrides)
             }
             if (saved && saved.cursor && typeof saved.cursor === "object") {
-                const t = cursorThemes.some(c => c.id === saved.cursor.theme) ? saved.cursor.theme : "Adwaita"
+                const t = (typeof saved.cursor.theme === "string" && /^[A-Za-z0-9._+-]+$/.test(saved.cursor.theme)) ? saved.cursor.theme : "Adwaita"
                 const s = typeof saved.cursor.size === "number" ? Math.max(16, Math.min(64, Math.round(saved.cursor.size))) : 24
                 cursorTheme = t
                 cursorSize = s
+                cursorDotOnly = saved.cursor.dotOnly === true
                 cursorSaved = true
             }
         } catch (error) {}
@@ -255,10 +269,10 @@ Item {
             try {
                 devicesFile.setText(JSON.stringify({
                     settings: page.overrides,
-                    cursor: page.cursorSaved ? { theme: page.cursorTheme, size: page.cursorSize } : undefined
+                    cursor: page.cursorSaved ? { theme: page.cursorTheme, size: page.cursorSize, dotOnly: page.cursorDotOnly } : undefined
                 }, null, 2))
                 if (page.cursorSaved)
-                    cursorSh.setText("#!/bin/sh\nhyprctl setcursor \"" + page.cursorTheme + "\" " + page.cursorSize + "\n")
+                    cursorSh.setText("#!/bin/sh\nhyprctl setcursor \"" + page.effectiveCursorTheme + "\" " + page.cursorSize + "\n")
                 devicesLua.setText(page.luaFileText())
             } catch (error) {}
         }
@@ -342,20 +356,261 @@ Item {
 
     Process { id: pCursor }
 
+    // ---- installed cursor themes ----
+    property var installedThemes: ({})
+    property bool installedKnown: false
+    readonly property var missingCursorThemes:
+        installedKnown ? cursorThemeIds.filter(id => installedThemes[id] !== true) : []
+
+    Process {
+        id: pInstalled
+        command: [
+            "sh", "-c",
+            "for d in \"$HOME/.local/share/icons\" \"$HOME/.icons\" /usr/share/icons; do "
+            + "for t in \"$d\"/*/cursors; do [ -d \"$t\" ] && basename \"$(dirname \"$t\")\"; done; done; true"
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const found = {}
+                const lines = text.split("\n")
+                for (let i = 0; i < lines.length; i++)
+                    if (lines[i].trim() !== "") found[lines[i].trim()] = true
+                page.installedThemes = found
+                page.installedKnown = true
+                page.generatePreviews()
+            }
+        }
+    }
+
+    function refreshInstalled() { pInstalled.running = true }
+
+    // ---- cursor previews (PNG of each installed theme's pointer) ----
+    readonly property string previewDir: stateDir + "/cursor-previews-hq"
+    property int previewVersion: 0
+
+    function previewSource(theme) {
+        return "file://" + previewDir + "/" + theme + ".png?v=" + previewVersion
+    }
+
+    readonly property string previewScript: [
+        "import os, struct, zlib, sys",
+        "out = sys.argv[1]",
+        "os.makedirs(out, exist_ok=True)",
+        "home = os.path.expanduser('~')",
+        "dirs = [home + '/.local/share/icons', home + '/.icons', '/usr/share/icons']",
+        "def chunk(t, d):",
+        "    return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)",
+        "def png(w, h, rgba):",
+        "    raw = b''.join(bytes([0]) + bytes(rgba[y*w*4:(y+1)*w*4]) for y in range(h))",
+        "    return bytes.fromhex('89504e470d0a1a0a') + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b'')",
+        "def load(path):",
+        "    with open(path, 'rb') as f:",
+        "        d = f.read()",
+        "    if d[:4] != b'Xcur':",
+        "        return None",
+        "    n = struct.unpack_from('<I', d, 12)[0]",
+        "    best = None",
+        "    for i in range(n):",
+        "        t, sub, pos = struct.unpack_from('<3I', d, 16 + 12 * i)",
+        "        if t == 0xfffd0002 and sub <= 96 and (best is None or sub > best[0]):",
+        "            best = (sub, pos)",
+        "    if best is None:",
+        "        return None",
+        "    pos = best[1]",
+        "    w, h = struct.unpack_from('<2I', d, pos + 16)",
+        "    px = struct.unpack_from('<%dI' % (w * h), d, pos + 36)",
+        "    rgba = bytearray()",
+        "    for p in px:",
+        "        a = p >> 24",
+        "        r = (p >> 16) & 255",
+        "        g = (p >> 8) & 255",
+        "        b = p & 255",
+        "        if 0 < a < 255:",
+        "            r = min(255, r * 255 // a)",
+        "            g = min(255, g * 255 // a)",
+        "            b = min(255, b * 255 // a)",
+        "        rgba += bytes([r, g, b, a])",
+        "    xs = [i % w for i in range(w * h) if rgba[i * 4 + 3] > 8]",
+        "    ys = [i // w for i in range(w * h) if rgba[i * 4 + 3] > 8]",
+        "    if not xs:",
+        "        return w, h, rgba",
+        "    x0, x1, y0, y1 = min(xs), max(xs) + 1, min(ys), max(ys) + 1",
+        "    crop = bytearray()",
+        "    for y in range(y0, y1):",
+        "        crop += rgba[(y * w + x0) * 4:(y * w + x1) * 4]",
+        "    return x1 - x0, y1 - y0, crop",
+        "seen = set()",
+        "for base in dirs:",
+        "    if not os.path.isdir(base):",
+        "        continue",
+        "    for name in os.listdir(base):",
+        "        if name in seen or name.endswith('-fixed'):",
+        "            continue",
+        "        cur = os.path.join(base, name, 'cursors')",
+        "        if not os.path.isdir(cur):",
+        "            continue",
+        "        seen.add(name)",
+        "        dst = os.path.join(out, name + '.png')",
+        "        if os.path.exists(dst):",
+        "            continue",
+        "        for c in ('left_ptr', 'default', 'arrow'):",
+        "            try:",
+        "                r = load(os.path.join(cur, c))",
+        "                if r:",
+        "                    with open(dst, 'wb') as f:",
+        "                        f.write(png(*r))",
+        "                    break",
+        "            except Exception:",
+        "                pass"
+    ].join("\n")
+
+    Process {
+        id: pPreview
+        stderr: StdioCollector {
+            onStreamFinished: if (text.trim().length > 0) console.warn("[cursors] preview error:", text.trim())
+        }
+        onExited: exitCode => page.previewVersion++
+    }
+
+    function generatePreviews() {
+        if (pPreview.running) return
+        pPreview.command = ["python3", "-c", previewScript, previewDir]
+        pPreview.running = true
+    }
+
+    // Installed cursor themes that aren't in the built-in list (imported or from packages).
+    readonly property var extraCursorThemes: installedKnown
+        ? Object.keys(installedThemes).filter(n => /^[A-Za-z0-9._+-]+$/.test(n)
+              && !/-fixed$/.test(n) && n !== "Cross-cursors" && cursorThemeIds.indexOf(n) < 0).sort()
+        : []
+
+    // Runs paru/yay (or pacman) in a terminal so you can enter your password.
+    Process {
+        id: pPkgInstall
+        onExited: exitCode => page.refreshInstalled()
+    }
+
+    function installCursorPackage(pkg) {
+        if (pPkgInstall.running) return
+        const script =
+            "h=$(command -v paru || command -v yay); "
+            + "case \"$h\" in "
+            + "*paru) \"$h\" -S --needed --skipreview \"$1\";; "
+            + "*yay) \"$h\" -S --needed --answerclean None --answerdiff None --answeredit None --answerupgrade None \"$1\";; "
+            + "*) sudo pacman -S --needed \"$1\";; esac; "
+            + "echo; echo 'Press Enter to close'; read _"
+        pPkgInstall.command = [installTerminal, "-e", "sh", "-c", script, "sh", pkg]
+        pPkgInstall.running = true
+    }
+
+    // Removes a cursor theme. User-level themes are deleted directly; themes owned by a
+    // package (in /usr/share/icons) are removed with pacman in a terminal.
+    Process {
+        id: pRemove
+        property string theme: ""
+        stderr: StdioCollector {
+            onStreamFinished: if (text.trim().length > 0) console.warn("[cursors] remove error:", text.trim())
+        }
+        onExited: exitCode => {
+            page.refreshInstalled()
+            activeCheckTimer.restart()
+        }
+    }
+
+    // If the active theme no longer exists after a removal, fall back to Adwaita.
+    Timer {
+        id: activeCheckTimer
+        interval: 800
+        onTriggered: {
+            if (page.installedKnown && page.cursorTheme !== "Adwaita"
+                    && page.installedThemes[page.cursorTheme] !== true)
+                page.setCursorTheme("Adwaita")
+        }
+    }
+
+    function removeCursorTheme(theme) {
+        if (pRemove.running || theme === "Adwaita" || !/^[A-Za-z0-9._+-]+$/.test(theme)) return
+        const script =
+            "t=\"$1\"; term=\"$2\"; prev=\"$3\"; found=0; "
+            + "for d in \"$HOME/.local/share/icons\" \"$HOME/.icons\"; do "
+            + "if [ -d \"$d/$t/cursors\" ]; then rm -rf \"$d/$t\" \"$d/$t-fixed\"; found=1; fi; done; "
+            + "rm -f \"$prev/$t.png\"; "
+            + "if [ \"$found\" = 1 ]; then exit 0; fi; "
+            + "pkg=$(pacman -Qqo \"/usr/share/icons/$t\" 2>/dev/null); "
+            + "if [ -z \"$pkg\" ]; then echo \"no package owns $t\" >&2; exit 1; fi; "
+            + "exec \"$term\" -e sh -c 'sudo pacman -Rns \"$1\"; echo; echo \"Press Enter to close\"; read _' sh \"$pkg\""
+        pRemove.theme = theme
+        pRemove.command = ["sh", "-c", script, "sh", theme, installTerminal, previewDir]
+        pRemove.running = true
+    }
+
+    // Copies a theme folder, or extracts an archive, into ~/.local/share/icons.
+    Process {
+        id: pImport
+        stderr: StdioCollector {
+            onStreamFinished: if (text.trim().length > 0) console.warn("[cursors] import error:", text.trim())
+        }
+        onExited: exitCode => {
+            page.refreshInstalled()
+            if (exitCode === 0) importInput.text = ""
+        }
+    }
+
+    function importCursorTheme(path) {
+        const p = path.trim()
+        if (p === "" || pImport.running) return
+        const script =
+            "p=\"$1\"; case \"$p\" in \"~\"*) p=\"$HOME${p#\"~\"}\";; esac; "
+            + "d=\"$HOME/.local/share/icons\"; mkdir -p \"$d\"; "
+            + "if [ -d \"$p\" ]; then "
+            + "if [ -d \"$p/cursors\" ]; then cp -r \"$p\" \"$d/\"; else cp -r \"$p\"/*/ \"$d/\"; fi; "
+            + "elif [ -f \"$p\" ]; then "
+            + "case \"$p\" in *.zip) unzip -oq \"$p\" -d \"$d\";; *) tar -xf \"$p\" -C \"$d\";; esac; "
+            + "else echo \"not found: $p\" >&2; exit 1; fi"
+        pImport.command = ["sh", "-c", script, "sh", p]
+        pImport.running = true
+    }
+
     Timer { id: cursorTimer; interval: 150; onTriggered: page.applyCursor() }
 
     // Theme ids come from the fixed cursorThemes list; both values are passed as
     // arguments, not interpolated into the shell string.
     function applyCursor() {
         if (pCursor.running) { cursorTimer.restart(); return }
+        // Args: $1 = theme to apply, $2 = size, $3 = 1 if a "-fixed" copy is needed,
+        // $4 = source theme. Builds ~/.local/share/icons/<theme>-fixed once: every cursor
+        // name is a symlink to the source theme's default pointer.
+        const build =
+            "dst=\"$HOME/.local/share/icons/$1\"; "
+            + "if [ \"$3\" = 1 ] && [ ! -d \"$dst/cursors\" ]; then "
+            + "src=; for d in \"$HOME/.local/share/icons\" \"$HOME/.icons\" /usr/share/icons; do "
+            + "[ -d \"$d/$4/cursors\" ] && { src=\"$d/$4\"; break; }; done; "
+            + "if [ -n \"$src\" ]; then "
+            + "base=$(readlink -f \"$src/cursors/left_ptr\" 2>/dev/null); "
+            + "[ -e \"$base\" ] || base=$(readlink -f \"$src/cursors/default\"); "
+            + "mkdir -p \"$dst/cursors\"; "
+            + "for f in \"$src/cursors\"/*; do ln -sf \"$base\" \"$dst/cursors/$(basename \"$f\")\"; done; "
+            + "printf '[Icon Theme]\\nName=%s\\n' \"$1\" > \"$dst/index.theme\"; "
+            + "fi; fi; "
         pCursor.command = [
             "sh", "-c",
-            "hyprctl setcursor \"$1\" \"$2\" >/dev/null 2>&1; "
+            build
+            + "hyprctl setcursor \"$1\" \"$2\" >/dev/null 2>&1; "
             + "gsettings set org.gnome.desktop.interface cursor-theme \"$1\" 2>/dev/null; "
             + "gsettings set org.gnome.desktop.interface cursor-size \"$2\" 2>/dev/null; true",
-            "sh", cursorTheme, String(cursorSize)
+            "sh", effectiveCursorTheme, String(cursorSize),
+            cursorFixedActive ? "1" : "0",
+            cursorTheme
         ]
         pCursor.running = true
+    }
+
+    function setCursorDotOnly(v) {
+        if (v === cursorDotOnly) return
+        cursorDotOnly = v
+        cursorSaved = true
+        stateSaveTimer.restart()
+        cursorTimer.restart()
     }
 
     function setCursorTheme(id) {
@@ -674,6 +929,7 @@ Item {
         settings = Object.assign({}, defaults)
         activeLayout = 0
         cursorSaved = false
+        cursorDotOnly = false
         cursorTheme = "Adwaita"
         cursorSize = 24
         pReset.command = [
@@ -915,6 +1171,190 @@ Item {
         }
     }
 
+    // Header inside a card. Clicking it folds the Fold block below it.
+    component SubHeader: Item {
+        id: subh
+        property string title: ""
+        property string key: ""
+        property string actionLabel: ""
+        readonly property bool folded: page.isCollapsed(key)
+        signal action()
+        width: parent.width
+        height: 22
+
+        GroupLabel {
+            id: subhTitle
+            y: (22 - height) / 2
+            text: subh.title
+        }
+        MouseArea {
+            id: subhMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: page.toggleSection(subh.key)
+        }
+        Text {
+            id: subhChev
+            anchors.right: parent.right
+            anchors.rightMargin: 8
+            y: (22 - implicitHeight) / 2
+            text: "\uf077"
+            font.family: Theme.iconFont
+            font.pixelSize: Theme.textSizeBody
+            color: subhMouse.containsMouse ? Theme.accent : Theme.textDim
+            rotation: subh.folded ? 180 : 0
+            Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+        }
+        SmallButton {
+            visible: subh.actionLabel !== "" && !subh.folded
+            anchors.right: subhChev.left
+            anchors.rightMargin: 12
+            y: 0
+            width: 70; height: 22
+            label: subh.actionLabel
+            onClicked: subh.action()
+        }
+    }
+
+    // Holds the content of a card below its SubHeader and hides when that is folded.
+    component Fold: Column {
+        property string key: ""
+        width: parent.width
+        spacing: 8
+        visible: !page.isCollapsed(key)
+    }
+
+    // Button with a cursor preview image on the left.
+    component PreviewButton: Rectangle {
+        id: pb
+        property string label: ""
+        property string theme: ""
+        property bool current: false
+        property bool buttonEnabled: true
+        property bool deletable: false
+        property bool confirming: false
+        signal clicked()
+        signal removeRequested()
+        height: 32; radius: Theme.radius
+        opacity: buttonEnabled ? 1.0 : 0.35
+        color: current ? Theme.alpha(Theme.accent, 0.10) : (pbMouse.containsMouse ? Theme.alpha(Theme.accent, 0.08) : "#00000000")
+        border.width: 1
+        border.color: current || pbMouse.containsMouse ? Theme.accent : Theme.border
+
+        Row {
+            anchors.centerIn: parent
+            spacing: 8
+
+            Item {
+                width: 22; height: 22
+                anchors.verticalCenter: parent.verticalCenter
+                Image {
+                    anchors.fill: parent
+                    source: pb.theme !== "" ? page.previewSource(pb.theme) : ""
+                    fillMode: Image.PreserveAspectFit
+                    cache: false
+                    asynchronous: true
+                    smooth: true
+                    mipmap: true
+                }
+            }
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, pb.width - 22 - 8 - 16 - (pb.deletable ? 64 : 0))
+                elide: Text.ElideRight
+                text: pb.label
+                color: pb.current ? Theme.accent : Theme.text
+                font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody; font.bold: true; font.letterSpacing: 1
+            }
+        }
+
+        MouseArea {
+            id: pbMouse
+            anchors.fill: parent; hoverEnabled: true
+            enabled: pb.buttonEnabled
+            cursorShape: Qt.PointingHandCursor
+            onClicked: pb.clicked()
+        }
+
+        // First click arms the delete, a second click within 3 s confirms it.
+        Timer { id: pbArm; interval: 3000; onTriggered: pb.confirming = false }
+
+        Text {
+            visible: pb.deletable
+            anchors.right: parent.right; anchors.rightMargin: 10
+            anchors.verticalCenter: parent.verticalCenter
+            text: pb.confirming ? "DELETE?" : "\u00d7"
+            color: (pb.confirming || delMouse.containsMouse) ? "#ff5555" : Theme.textDim
+            font.family: Theme.fontFamily
+            font.pixelSize: pb.confirming ? Theme.textSizeBody : Theme.textSizeSection
+            font.bold: true; font.letterSpacing: pb.confirming ? 1 : 0
+
+            MouseArea {
+                id: delMouse
+                anchors.fill: parent; anchors.margins: -6
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    if (pb.confirming) {
+                        pb.confirming = false
+                        pbArm.stop()
+                        pb.removeRequested()
+                    } else {
+                        pb.confirming = true
+                        pbArm.restart()
+                    }
+                }
+            }
+        }
+    }
+
+    // Like BarChoice, but every option is a PreviewButton (option id = theme folder name).
+    component ThemeChoice: Item {
+        id: tc
+        property string label: ""
+        property var options: []
+        property string current: ""
+        property var labels: ({})
+        property var disabledOptions: []
+        property int cols: 2
+        signal picked(string v)
+
+        width: parent.cellWidth ?? parent.width
+        height: tcLabel.implicitHeight + 3 + tcFlow.implicitHeight
+        opacity: enabled ? 1.0 : 0.4
+
+        Text {
+            id: tcLabel
+            text: tc.label
+            color: Theme.textDim
+            font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody; font.letterSpacing: 1
+        }
+
+        Flow {
+            id: tcFlow
+            y: tcLabel.implicitHeight + 3
+            width: parent.width
+            spacing: 6
+
+            Repeater {
+                model: tc.options
+                delegate: PreviewButton {
+                    required property string modelData
+                    width: Math.floor((tc.width - (tc.cols - 1) * 6) / tc.cols)
+                    theme: modelData
+                    label: tc.labels[modelData] ?? modelData.toUpperCase()
+                    current: modelData === tc.current
+                    buttonEnabled: tc.enabled && tc.disabledOptions.indexOf(modelData) < 0
+                    deletable: buttonEnabled && modelData !== "Adwaita"
+                    onClicked: tc.picked(modelData)
+                    onRemoveRequested: page.removeCursorTheme(modelData)
+                }
+            }
+        }
+    }
+
     // ---------- UI ----------
 
     // Clicking anywhere outside a text field releases its keyboard focus.
@@ -924,6 +1364,7 @@ Item {
         grabPermissions: PointerHandler.ApprovesTakeOverByAnything
         onTapped: {
             if (trailHexInput.activeFocus) { trailHexInput.focus = false; page.searchFocusReleased() }
+            else if (importInput.activeFocus) { importInput.focus = false; page.searchFocusReleased() }
             else if (searchInput.activeFocus) page.releaseSearchFocus()
         }
     }
@@ -1210,12 +1651,23 @@ Item {
                 SectionHeader { title: "CURSOR"; key: "cursor" }
 
                 Card {
-                    BarChoice {
-                        label: "THEME / COLOR"
+                    ThemeChoice {
+                        label: "THEMES"
                         options: page.cursorThemeIds
                         labels: page.cursorThemeLabels
                         current: page.cursorTheme
+                        disabledOptions: page.missingCursorThemes
                         onPicked: v => page.setCursorTheme(v)
+                    }
+
+                    Cols {
+                        cols: 1
+                        visible: page.fixableCursorThemes.indexOf(page.cursorTheme) >= 0
+                        ToggleRow {
+                            label: "ALWAYS THIS SHAPE (IGNORE HOVER)"
+                            checked: page.cursorDotOnly
+                            onToggled: v => page.setCursorDotOnly(v)
+                        }
                     }
 
                     Cols {
@@ -1233,21 +1685,112 @@ Item {
                         text: "Most cursor themes only ship a few bitmap sizes, so several slider steps can look identical."
                     }
                 }
-            }
 
-            // ---------------- CURSOR TRAIL ----------------
-            Column {
-                id: secTrail
-                width: parent.width; spacing: 6
-                topPadding: 2
+                Card {
+                    SubHeader { title: "CURSOR THEMES"; key: "cursorThemes" }
 
-                SectionHeader {
-                    title: "CURSOR TRAIL"; key: "trail"
-                    actionLabel: "RESET"
-                    onAction: page.resetTrail()
+                    Fold {
+                    key: "cursorThemes"
+
+                    GroupLabel { text: "INSTALL (ARCH / AUR)" }
+
+                    Cols {
+                        Repeater {
+                            model: page.cursorCatalog
+                            delegate: PreviewButton {
+                                required property var modelData
+                                readonly property bool have: page.installedThemes[modelData.theme] === true
+                                theme: modelData.theme
+                                width: parent.cellWidth
+                                label: (have ? "● " : "+ ") + modelData.label
+                                current: have
+                                buttonEnabled: !pPkgInstall.running
+                                deletable: have
+                                onClicked: have ? page.setCursorTheme(modelData.theme) : page.installCursorPackage(modelData.pkg)
+                                onRemoveRequested: page.removeCursorTheme(modelData.theme)
+                            }
+                        }
+                    }
+
+                    Note {
+                        text: "Opens a terminal (" + page.installTerminal + ") running paru, yay or pacman so you can enter your password."
+                    }
+
+                    ThemeChoice {
+                        visible: page.extraCursorThemes.length > 0
+                        label: "OTHER INSTALLED THEMES"
+                        options: page.extraCursorThemes
+                        current: page.cursorTheme
+                        onPicked: v => page.setCursorTheme(v)
+                    }
+
+                    Divider {}
+
+                    GroupLabel { text: "IMPORT FROM FILE OR FOLDER" }
+
+                    Row {
+                        width: parent.width
+                        spacing: 6
+
+                        Rectangle {
+                            width: parent.width - importBtn.width - parent.spacing
+                            height: 26; radius: Theme.radius
+                            color: "#00000000"; clip: true
+                            border.width: 1
+                            border.color: importInput.activeFocus ? Theme.accent : Theme.border
+
+                            TextInput {
+                                id: importInput
+                                anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8
+                                verticalAlignment: TextInput.AlignVCenter
+                                clip: true; selectByMouse: true
+                                color: Theme.text
+                                selectionColor: Theme.accent
+                                font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody
+                                onAccepted: page.importCursorTheme(text)
+                                Keys.onEscapePressed: event => {
+                                    event.accepted = true
+                                    focus = false
+                                    page.searchFocusReleased()
+                                    page.closeRequested()
+                                }
+                            }
+
+                            Text {
+                                visible: importInput.text.length === 0
+                                anchors.left: parent.left; anchors.leftMargin: 8
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "~/Downloads/theme.tar.gz"
+                                color: Theme.textFaint
+                                font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody
+                            }
+                        }
+
+                        SmallButton {
+                            id: importBtn
+                            width: 90
+                            label: pImport.running ? "..." : "IMPORT"
+                            buttonEnabled: !pImport.running && importInput.text.trim() !== ""
+                            onClicked: page.importCursorTheme(importInput.text)
+                        }
+                    }
+
+                    Note {
+                        text: "Paste the path to a theme folder or a .tar.gz / .tar.xz / .zip archive. It is copied to ~/.local/share/icons and then appears in the list above."
+                    }
+                    }
                 }
 
                 Card {
+                    SubHeader {
+                        title: "CURSOR TRAIL"; key: "trail"
+                        actionLabel: "RESET"
+                        onAction: page.resetTrail()
+                    }
+
+                    Fold {
+                    key: "trail"
+
                     Cols {
                         ToggleRow {
                             label: "COMET TRAIL"; checked: Theme.trailEnabled
@@ -1347,6 +1890,7 @@ Item {
                             onCommitted: v => Theme.setHub("trailWidth", Math.round(v))
                         }
                     }
+                    }
                 }
             }
 
@@ -1397,6 +1941,7 @@ Item {
         loadState()
         if (cursorSaved) applyCursor()
         pLayouts.running = true
+        refreshInstalled()
         refresh()
     }
 }

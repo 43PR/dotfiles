@@ -48,7 +48,8 @@ Scope {
     Component.onCompleted: { if (root.edge === "top") BluetoothState.init(); }
     FileView {
         id: cfgFile; path: Quickshell.env("HOME") + "/.config/quickshell/state/bar-state.json"; printErrors: false
-        watchChanges: true; onFileChanged: reload()
+        watchChanges: true
+        onFileChanged: { if (BarBus.dragging) reloadLater.restart(); else reload(); }
         onLoadFailed: error => { if (error === FileViewError.FileNotFound) writeAdapter(); }
         adapter: JsonAdapter {
             id: cfg; property string position: root.defaults.position; property string style: root.defaults.style
@@ -222,6 +223,7 @@ Scope {
             }
         }
     }
+    Timer { id: reloadLater; interval: 250; onTriggered: { if (BarBus.dragging) restart(); else cfgFile.reload(); } }
     Timer { id: saveTimer; interval: 300; onTriggered: cfgFile.writeAdapter() }
     function save() { saveTimer.restart(); }
     function resetSettings() { for (const k in defaults) cfg[k] = defaults[k]; }
@@ -592,7 +594,7 @@ Scope {
     }
     readonly property bool hasMods: edgeHasMods(edge)
     readonly property bool soleEdge: edges.every(e => e === edge || !edgeHasMods(e))
-    readonly property bool edgeLive: barLive && (hasMods || BarBus.dragging)
+    readonly property bool edgeLive: barLive
     readonly property var screenList: cfg.allScreens ? Quickshell.screens : Quickshell.screens.slice(0, 1)
     // panelThick + effEdge of another edge (same formulas as above, so neighbours can leave room)
     function thickFor(e) {
