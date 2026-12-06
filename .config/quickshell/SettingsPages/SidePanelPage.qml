@@ -46,7 +46,8 @@ Item {
         notifTextSize:  { min: 70,   max: 200,  def: 100,  step: 5,   unit: "%" },
         quickColumns:   { min: 2,    max: 8,    def: 6,    step: 1,   unit: "" },
         quickTileOpacity: { min: 0,  max: 60,   def: 5,    step: 1,   unit: "%" },
-        edgeMargin:     { min: 0,    max: 60,   def: 8,    step: 1,   unit: "px" }
+        edgeMargin:     { min: 0,    max: 60,   def: 8,    step: 1,   unit: "px" },
+        borderWidth:    { min: 0,    max: 4,    def: 0,    step: 1,   unit: "px" }
     })
     readonly property var numKeys: Object.keys(numSpec)
     readonly property var boolDefaults: ({
@@ -54,7 +55,6 @@ Item {
         showQuick: true,
         showNotifs: true,
         showTileLabels: false,
-        border: false,
         syncOpacity: true,
         weekMonday: true,
         clock24: true,
@@ -647,7 +647,15 @@ Item {
                             onMoved: v => page.set("bgOpacity", v)
                         }
                         BarSlider {
+                            label: "BORDER WIDTH"
+                            from: page.numSpec.borderWidth.min; to: page.numSpec.borderWidth.max
+                            step: page.numSpec.borderWidth.step; unit: " " + page.numSpec.borderWidth.unit
+                            value: page.val("borderWidth")
+                            onMoved: v => page.set("borderWidth", v)
+                        }
+                        BarSlider {
                             label: "BORDER OPACITY"
+                            enabled: page.val("borderWidth") > 0
                             from: page.numSpec.borderOpacity.min
                             to: page.numSpec.borderOpacity.max
                             step: page.numSpec.borderOpacity.step
@@ -675,11 +683,7 @@ Item {
 
                     Cols {
                         ToggleRow {
-                            label: "BORDER"; checked: page.val("border")
-                            onToggled: v => page.set("border", v)
-                        }
-                        ToggleRow {
-                            label: "SYNC OPACITY"; checked: page.val("syncOpacity")
+                            label: "SYNC BG OPACITY"; checked: page.val("syncOpacity")
                             onToggled: v => page.set("syncOpacity", v)
                         }
                         CycleChoice {

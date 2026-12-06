@@ -34,6 +34,9 @@ QtObject {
     // ---- Global border opacity (Hyprland window borders + Theme.accent) ----
     property real borderOpacity: 1.0
 
+    // ---- Global border width (px) for cards, buttons and collapse buttons ----
+    property real borderWidth: 1
+
     // ---- Hyprland window border style ----
     property string hyprBorderStyle: "full"   // "full" | "corner"
 
@@ -95,7 +98,7 @@ QtObject {
 
     readonly property var hubKeys: [
         "tiltStrength", "settingsScale", "settingsBorder", "bgAlpha", "radius", "hideSettingsIcons",
-        "borderOpacity", "hyprBorderStyle", "fontFamily",
+        "borderOpacity", "borderWidth", "hyprBorderStyle", "fontFamily",
         "bgImageEnabled", "bgImagePath", "bgImageOpacity", "bgImageBlur",
         "bgImageFadeTop", "bgImageFadeBottom",
         "bgImageZoom", "bgImagePosX", "bgImagePosY",
@@ -115,6 +118,7 @@ QtObject {
         bgAlpha = 0.7
         radius = 10
         borderOpacity = 1.0
+        borderWidth = 1
         hyprBorderStyle = "full"
         fontFamily = "JetBrains Mono"
         hideSettingsIcons = false
@@ -138,6 +142,7 @@ QtObject {
             bgAlpha: bgAlpha,
             radius: radius,
             borderOpacity: borderOpacity,
+            borderWidth: borderWidth,
             hyprBorderStyle: hyprBorderStyle,
             fontFamily: fontFamily,
             hideSettingsIcons: hideSettingsIcons,
@@ -189,6 +194,7 @@ QtObject {
                 if (typeof s.bgAlpha === "number") root.bgAlpha = Math.max(0, Math.min(1, s.bgAlpha))
                 if (typeof s.radius === "number") root.radius = Math.round(Math.max(0, Math.min(50, s.radius)))
                 if (typeof s.borderOpacity === "number") root.borderOpacity = Math.max(0.1, Math.min(1, s.borderOpacity))
+                if (typeof s.borderWidth === "number") root.borderWidth = Math.round(Math.max(1, Math.min(4, s.borderWidth)))
                 if (s.hyprBorderStyle === "full" || s.hyprBorderStyle === "corner") root.hyprBorderStyle = s.hyprBorderStyle
                 if (typeof s.hideSettingsIcons === "boolean") root.hideSettingsIcons = s.hideSettingsIcons
                 if (typeof s.fontFamily === "string" && s.fontFamily.trim() !== "") root.fontFamily = s.fontFamily
@@ -235,6 +241,9 @@ QtObject {
         }
         function setBorderOpacity(value: real): void {
             root.setHub("borderOpacity", Math.max(0.1, Math.min(1, value)))
+        }
+        function setBorderWidth(value: real): void {
+            root.setHub("borderWidth", Math.round(Math.max(1, Math.min(4, value))))
         }
         function setSettingsScale(value: real): void {
             root.setHub("settingsScale", Math.max(0.6, Math.min(1.2, value)))

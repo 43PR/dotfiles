@@ -18,7 +18,7 @@ Item {
     readonly property var defaults: ({
         position: "left", style: "strip", thickness: 21, margin: 4, insetH: 13, insetV: 0,
         reserveSpace: true, noReserve: "top,bottom", frameClear: false, allScreens: true, dragModules: true, autoFit: true,
-        scale: 1, barScale: 0.8, bgOpacity: 0.45, border: true, borderOpacity: 0.1, radius: 15, calRadius: 15, calScale: 0.9,
+        scale: 1, barScale: 0.8, bgOpacity: 0.45, syncOpacity: false, border: true, borderOpacity: 0.1, radius: 15, calRadius: 15, calScale: 0.9,
         tooltips: true, tooltipHints: false, tooltipBorder: true, tipDelay: 450, tooltipScale: 0.85,
         modPad: 0, islandGap: 4, wsDot: 15, wsGap: 10, wsScroll: true, wsStyle: "minimal",
         wsTextScale: 1.35, wsText: true,
@@ -688,6 +688,7 @@ Item {
                         }
                         BarSlider {
                             label: "BG OPACITY"
+                            enabled: !page.val("syncOpacity")
                             from: 0; to: 1; step: 0.05; unit: "%"; displayScale: 100
                             value: page.val("bgOpacity")
                             onMoved: v => page.set("bgOpacity", v)
@@ -775,6 +776,10 @@ Item {
                         ToggleRow {
                             label: "DRAG MODULES"; checked: page.val("dragModules")
                             onToggled: v => page.set("dragModules", v)
+                        }
+                        ToggleRow {
+                            label: "SYNC BG OPACITY"; checked: page.val("syncOpacity")
+                            onToggled: v => page.set("syncOpacity", v)
                         }
                     }
                     Divider {}

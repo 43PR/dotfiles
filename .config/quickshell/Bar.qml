@@ -16,7 +16,7 @@ Scope {
     readonly property var defaults: ({
         position: "left", style: "strip", thickness: 21, margin: 4, insetH: 13, insetV: 0,
         reserveSpace: true, noReserve: "top,bottom", frameClear: false, allScreens: true, dragModules: true, autoFit: true,
-        scale: 1, barScale: 0.8, bgOpacity: 0.45, border: true, borderOpacity: 0.1, radius: 15, calRadius: 15, calScale: 0.9,
+        scale: 1, barScale: 0.8, bgOpacity: 0.45, syncOpacity: false, border: true, borderOpacity: 0.1, radius: 15, calRadius: 15, calScale: 0.9,
         tooltips: true, tooltipHints: false, tooltipBorder: true, tipDelay: 450, tooltipScale: 0.85,
         modPad: 0, islandGap: 4, wsDot: 15, wsGap: 10, wsScroll: true, wsStyle: "minimal",
         wsTextScale: 1.35, wsText: true,
@@ -59,6 +59,7 @@ Scope {
             property bool dragModules: root.defaults.dragModules; property bool autoFit: root.defaults.autoFit
             property real scale: root.defaults.scale
             property real barScale: root.defaults.barScale; property real bgOpacity: root.defaults.bgOpacity
+            property bool syncOpacity: root.defaults.syncOpacity
             property bool border: root.defaults.border; property real borderOpacity: root.defaults.borderOpacity
             property int radius: root.defaults.radius; property int calRadius: root.defaults.calRadius
             property real calScale: root.defaults.calScale; property bool tooltips: root.defaults.tooltips
@@ -259,7 +260,7 @@ Scope {
     readonly property int wsBoxPx: Math.max(3, Math.round(cfg.wsDot * bs))
     readonly property int wsGapPx: Math.round(cfg.wsGap * bs)
     readonly property real barRadius: strip ? 0 : cfg.radius
-    readonly property color bgColor: Qt.alpha(Theme.bg, cfg.bgOpacity)
+    readonly property color bgColor: Qt.alpha(Theme.bg, cfg.syncOpacity ? Theme.bgAlpha : cfg.bgOpacity)
     readonly property color borderColor: Qt.alpha(IconTune.color("*", "ringArc"), cfg.borderOpacity)
     readonly property real borderPx: cfg.border ? (cfg.borderWidth > 0 ? cfg.borderWidth : defaults.borderWidth) : 0
     function s(n) { return Math.round(n * cfg.scale * cfg.barScale); }
@@ -1501,7 +1502,7 @@ Scope {
                 anchors.verticalCenterOffset: -Math.round(root.sz.icon / 2) + 1
                 width: Math.max(height, badgeText.implicitWidth + 6)
                 height: Math.max(11, badgeText.implicitHeight + 1); radius: height / 2
-                color: Qt.alpha(Theme.bg, cfg.bgOpacity)
+                color: root.bgColor
                 Text {
                     id: badgeText; anchors.centerIn: parent; text: root.notifCount > 9 ? "9+" : root.notifCount
                     color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: Math.max(8, root.s(8))

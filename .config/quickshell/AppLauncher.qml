@@ -20,9 +20,9 @@ Scope {
 
     // Keep in sync with `defaults` in AppLauncherPage.qml
     readonly property var defaults: ({
-        width: 420, lines: 3, typingLines: 4, inputAlpha: 0, iconAlpha: 1, iconColor: "accent", dragEnabled: true, offX: 0, offY: 0, itemH: 44, iconSize: 24, radius: 10, inputH: 38, scale: 1, borderWidth: 1, dim: 0,
+        width: 420, lines: 3, typingLines: 4, inputAlpha: 0, iconAlpha: 1, iconColor: "accent", dragEnabled: true, syncOpacity: false, offX: 0, offY: 0, itemH: 44, iconSize: 24, radius: 10, inputH: 38, scale: 1, borderWidth: 1, dim: 0,
         startMode: "apps", matching: "prefix", sortMode: "recent",
-        showWindows: true, showIcons: true, showTabs: false, showHints: false, centerInput: false,
+        showWindows: true, showIcons: true, showTabs: false, centerInput: false,
         hoverSelect: true, clickToExit: true, wrapNav: true, animate: true, placeholder: "",
         clipMax: 200, opacityMin: 20, opacityStep: 10,
         opacityScript: "~/.config/hypr/scripts/opacity.sh"
@@ -43,6 +43,7 @@ Scope {
             property real inputAlpha: root.defaults.inputAlpha; property real iconAlpha: root.defaults.iconAlpha
             property string iconColor: root.defaults.iconColor
             property bool dragEnabled: root.defaults.dragEnabled
+            property bool syncOpacity: root.defaults.syncOpacity
             property int offX: root.defaults.offX; property int offY: root.defaults.offY
             property int itemH: root.defaults.itemH; property int iconSize: root.defaults.iconSize
             property int radius: root.defaults.radius; property int inputH: root.defaults.inputH
@@ -51,7 +52,7 @@ Scope {
             property string startMode: root.defaults.startMode; property string matching: root.defaults.matching
             property string sortMode: root.defaults.sortMode
             property bool showWindows: root.defaults.showWindows; property bool showIcons: root.defaults.showIcons
-            property bool showTabs: root.defaults.showTabs; property bool showHints: root.defaults.showHints
+            property bool showTabs: root.defaults.showTabs
             property bool centerInput: root.defaults.centerInput; property bool hoverSelect: root.defaults.hoverSelect
             property bool clickToExit: root.defaults.clickToExit; property bool wrapNav: root.defaults.wrapNav
             property bool animate: root.defaults.animate; property string placeholder: root.defaults.placeholder
@@ -334,7 +335,6 @@ Scope {
                 readonly property real fullH: pad * 2 + root.s(cfg.inputH)
                     + (cfg.showTabs ? root.s(12) + root.s(24) : 0)
                     + (maxRows > 0 ? root.s(12) + maxRows * root.s(cfg.itemH) + (maxRows - 1) * gap : 0)
-                    + (cfg.showHints ? root.s(12) + hintText.implicitHeight : 0)
                 readonly property real baseX: (win.width - width) / 2
                 readonly property real baseY: (win.height - fullH) / 2
                 x: Math.max(0, Math.min(win.width - width, baseX + cfg.offX))
@@ -345,7 +345,8 @@ Scope {
                 opacity: t
                 width: root.s(cfg.width)
                 height: col.implicitHeight + pad * 2
-                radius: root.s(cfg.radius); color: Theme.bg
+                radius: root.s(cfg.radius)
+                color: cfg.syncOpacity ? Qt.alpha(Theme.bg, Theme.bgAlpha) : Theme.bg
                 border.width: cfg.borderWidth; border.color: Theme.border
 
                 // drag from the card's padding and gaps; double-click resets to center
@@ -563,16 +564,6 @@ Scope {
                                   ? (root.clipOk ? "Clipboard history is empty" : "cliphist not found")
                                   : root.mode === "opacity" ? "No matching value" : "No results"
                         }
-                    }
-
-                    // ---- hints (optional) ----
-                    Text {
-                        id: hintText
-                        Layout.fillWidth: true; visible: cfg.showHints; horizontalAlignment: Text.AlignHCenter
-                        color: Theme.textDim; font.family: Theme.fontFamily; font.pixelSize: root.s(10)
-                        text: "\u21b5 select  \u00b7  Tab mode  \u00b7  Esc close"
-                              + (root.mode === "clipboard" ? "  \u00b7  Del remove  \u00b7  Ctrl+Shift+Del wipe"
-                                 : root.mode === "apps" ? "  \u00b7  > run command" : "")
                     }
                 }
             }

@@ -37,7 +37,8 @@ Scope {
         notifTextSize:  { min: 70,   max: 200,  def: 100,  step: 5,   unit: "%" },
         quickColumns:   { min: 2,    max: 8,    def: 6,    step: 1,   unit: "" },
         quickTileOpacity: { min: 0,  max: 60,   def: 5,    step: 1,   unit: "%" },
-        edgeMargin:     { min: 0,    max: 60,   def: 8,    step: 1,   unit: "px" }
+        edgeMargin:     { min: 0,    max: 60,   def: 8,    step: 1,   unit: "px" },
+        borderWidth:    { min: 0,    max: 4,    def: 0,    step: 1,   unit: "px" }
     })
     readonly property var numKeys: Object.keys(numSpec)
     readonly property var boolDefaults: ({
@@ -45,7 +46,6 @@ Scope {
         showQuick: true,
         showNotifs: true,
         showTileLabels: false,
-        border: false,
         weekMonday: true,
         clock24: true,
         clockSeconds: false,
@@ -86,12 +86,12 @@ Scope {
     property int quickColumns: numSpec.quickColumns.def
     property int quickTileOpacity: numSpec.quickTileOpacity.def
     property int edgeMargin: numSpec.edgeMargin.def
+    property int borderWidth: numSpec.borderWidth.def
 
     property bool showCalendar: boolDefaults.showCalendar
     property bool showQuick: boolDefaults.showQuick
     property bool showNotifs: boolDefaults.showNotifs
     property bool showTileLabels: boolDefaults.showTileLabels
-    property bool border: boolDefaults.border
     property bool weekMonday: boolDefaults.weekMonday
     property bool clock24: boolDefaults.clock24
     property bool clockSeconds: boolDefaults.clockSeconds
@@ -451,6 +451,7 @@ Scope {
                     if (typeof s[k] === "number") root[k] = root.clamp(s[k], root.numSpec[k].min, root.numSpec[k].max)
                 })
                 root.boolKeys.forEach(k => { if (typeof s[k] === "boolean") root[k] = s[k] })
+                if (typeof s.borderWidth !== "number" && s.border === true) root.borderWidth = 1
                 if (typeof s.accentSource === "string" && root.accentChoices.some(c => c.id === s.accentSource))
                     root.accentSource = s.accentSource
                 if (s.panelSide === "auto" || s.panelSide === "left" || s.panelSide === "right")
@@ -1692,7 +1693,7 @@ function openApp(n) {
                             color: "transparent"
                             radius: root.cornerRadius
                             antialiasing: true
-                            border.width: root.border ? 1 : 0
+                            border.width: root.borderWidth
                             border.color: Theme.alpha(root.cAccent, root.borderOpacity / 100)
                         }
                         // background picture: fills the whole panel, edge to edge

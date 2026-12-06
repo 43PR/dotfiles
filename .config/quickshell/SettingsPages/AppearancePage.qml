@@ -809,7 +809,7 @@ Item {
         width: parent.width
         height: cardColumn.implicitHeight + 20
         radius: Theme.radius
-        color: "#00000000"; border.width: 1; border.color: Theme.border
+        color: "#00000000"; border.width: Theme.borderWidth; border.color: Theme.border
 
         Column {
             id: cardColumn
@@ -828,7 +828,7 @@ Item {
         height: 26; radius: Theme.radius
         opacity: buttonEnabled ? 1.0 : 0.35
         color: current ? Theme.alpha(Theme.accent, 0.10) : (sbMouse.containsMouse ? Theme.alpha(Theme.accent, 0.08) : "#00000000")
-        border.width: 1
+        border.width: Theme.borderWidth
         border.color: current || sbMouse.containsMouse ? Theme.accent : Theme.border
 
         Text {
@@ -1037,6 +1037,14 @@ Item {
             cursorShape: Qt.PointingHandCursor
             onClicked: page.toggleSection(sh.key)
         }
+        Rectangle {
+            anchors.centerIn: chev
+            width: 22; height: 22
+            radius: Math.min(Theme.radius, 11)
+            color: "#00000000"
+            border.width: Theme.borderWidth
+            border.color: hdrMouse.containsMouse ? Theme.accent : Theme.border
+        }
         Text {
             id: chev
             anchors.right: parent.right
@@ -1146,160 +1154,6 @@ Item {
                 }
             }
 
-            // ---------------- WINDOWS & GAPS ----------------
-            Column {
-                id: secWindows
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader {
-                    title: "WINDOWS & GAPS"; key: "windows"
-                    actionLabel: "RESET"
-                    onAction: page.resetLook()
-                }
-
-                Card {
-                    GroupLabel { text: "GAPS" }
-                    Cols {
-                        BarSlider {
-                            label: "INNER"
-                            from: 0; to: 40; step: 1; unit: " px"
-                            value: page.look.gapsIn
-                            onMoved: v => page.setLook("gapsIn", v)
-                        }
-                        BarSlider {
-                            label: "OUTER TOP"
-                            from: 0; to: 60; step: 1; unit: " px"
-                            value: page.look.gapsTop
-                            onMoved: v => page.setLook("gapsTop", v)
-                        }
-                        BarSlider {
-                            label: "OUTER RIGHT"
-                            from: 0; to: 60; step: 1; unit: " px"
-                            value: page.look.gapsRight
-                            onMoved: v => page.setLook("gapsRight", v)
-                        }
-                        BarSlider {
-                            label: "OUTER BOTTOM"
-                            from: 0; to: 60; step: 1; unit: " px"
-                            value: page.look.gapsBottom
-                            onMoved: v => page.setLook("gapsBottom", v)
-                        }
-                        BarSlider {
-                            label: "OUTER LEFT"
-                            from: 0; to: 60; step: 1; unit: " px"
-                            value: page.look.gapsLeft
-                            onMoved: v => page.setLook("gapsLeft", v)
-                        }
-                    }
-
-                    Divider {}
-
-                    GroupLabel { text: "WINDOWS" }
-                    Cols {
-                        BarSlider {
-                            label: "BORDER SIZE"
-                            from: 0; to: 8; step: 1; unit: " px"
-                            value: page.look.borderSize
-                            onMoved: v => page.setLook("borderSize", v)
-                        }
-                        BarSlider {
-                            label: "ROUNDING"
-                            from: 0; to: 30; step: 1; unit: " px"
-                            value: page.look.rounding
-                            onMoved: v => page.setLook("rounding", v)
-                        }
-                        BarSlider {
-                            label: "ACCENT COLOR OPACITY"
-                            from: page.borderOpacityMin; to: page.borderOpacityMax; step: 0.05
-                            unit: "%"; displayScale: 100
-                            value: Theme.borderOpacity
-                            onMoved: v => Theme.borderOpacity = v
-                            onCommitted: v => { Theme.setHub("borderOpacity", page.round2(v)); page.syncRofiBorder(v) }
-                        }
-                        BarChoice {
-                            label: "BORDER STYLE"
-                            enabled: page.look.borderSize > 0
-                            options: page.borderStyleOptions
-                            current: Theme.hyprBorderStyle
-                            onPicked: v => Theme.setHub("hyprBorderStyle", v)
-                        }
-                    }
-                    Note {
-                        visible: page.look.borderSize === 0
-                        text: "Set BORDER SIZE above 0 to see the border style and accent opacity."
-                    }
-
-                    Cols {
-                        cols: 3
-                        ToggleRow {
-                            label: "RESIZE ON BORDER"; checked: page.look.resizeOnBorder
-                            onToggled: v => page.setLook("resizeOnBorder", v)
-                        }
-                        ToggleRow {
-                            label: "ALLOW TEARING"; checked: page.look.allowTearing
-                            onToggled: v => page.setLook("allowTearing", v)
-                        }
-                        ToggleRow {
-                            label: "EXPAND TEXTURES"; checked: page.look.expandUndersized
-                            onToggled: v => page.setLook("expandUndersized", v)
-                        }
-                    }
-
-                    BarChoice {
-                        label: "LAYOUT"
-                        options: page.layoutOptions
-                        current: page.look.layout
-                        onPicked: v => page.setLook("layout", v)
-                    }
-                }
-            }
-            // ---------------- ANIMATIONS ----------------
-            Column {
-                id: secAnim
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "ANIMATIONS & SPEED"; key: "anim" }
-
-                Card {
-                    Cols {
-                        BarSlider {
-                            label: "WINDOWS"
-                            from: 1; to: 20; step: 1
-                            value: page.look.speedWindows
-                            onMoved: v => page.setLook("speedWindows", v)
-                        }
-                        BarSlider {
-                            label: "BORDER"
-                            from: 1; to: 20; step: 1
-                            value: page.look.speedBorder
-                            onMoved: v => page.setLook("speedBorder", v)
-                        }
-                        BarSlider {
-                            label: "FADE"
-                            from: 1; to: 20; step: 1
-                            value: page.look.speedFade
-                            onMoved: v => page.setLook("speedFade", v)
-                        }
-                        BarSlider {
-                            label: "WORKSPACES"
-                            from: 1; to: 20; step: 1
-                            value: page.look.speedWorkspaces
-                            onMoved: v => page.setLook("speedWorkspaces", v)
-                        }
-                    }
-
-                    BarChoice {
-                        label: "WORKSPACE STYLE"
-                        options: page.workspaceStyleOptions
-                        labels: page.workspaceStyleLabels
-                        current: page.look.workspaceStyle
-                        onPicked: v => page.setLook("workspaceStyle", v)
-                    }
-                }
-            }
-
             // ---------------- HUB ----------------
             Column {
                 id: secHub
@@ -1344,6 +1198,21 @@ Item {
                             onMoved: v => Theme.settingsScale = page.round2(v)
                             onCommitted: v => Theme.setHub("settingsScale", page.round2(v))
                         }
+                        BarSlider {
+                            label: "ACCENT COLOR OPACITY"
+                            from: page.borderOpacityMin; to: page.borderOpacityMax; step: 0.05
+                            unit: "%"; displayScale: 100
+                            value: Theme.borderOpacity
+                            onMoved: v => Theme.borderOpacity = v
+                            onCommitted: v => { Theme.setHub("borderOpacity", page.round2(v)); page.syncRofiBorder(v) }
+                        }
+                        BarSlider {
+                            label: "BORDER WIDTH"
+                            from: 1; to: 4; step: 1; unit: " px"
+                            value: Theme.borderWidth
+                            onMoved: v => Theme.borderWidth = Math.round(v)
+                            onCommitted: v => Theme.setHub("borderWidth", Math.round(v))
+                        }
                     }
 
                     BarChoice {
@@ -1366,11 +1235,9 @@ Item {
                         }
                     }
                 }
-            }
-
             // ---------------- BACKGROUND IMAGE ----------------
             Column {
-                id: secImage
+                id: secImage; readonly property bool isCard: true
                 width: parent.width; spacing: 6
                 topPadding: 2
                 bottomPadding: 6
@@ -1379,7 +1246,7 @@ Item {
 
                 Note {
                     visible: !page.isCollapsed("image") && Theme.bgAlpha > 0.9
-                    text: "Lower BACKGROUND OPACITY in HUB to see the picture."
+                    text: "Lower BACKGROUND OPACITY above to see the picture."
                 }
 
                 Card {
@@ -1483,6 +1350,152 @@ Item {
                             onMoved: v => Theme.bgImageBlur = v
                             onCommitted: v => Theme.setHub("bgImageBlur", page.round2(v))
                         }
+                    }
+                }
+            }
+            }
+            // ---------------- WINDOWS & GAPS ----------------
+            Column {
+                id: secWindows
+                width: parent.width; spacing: 6
+                topPadding: 2
+
+                SectionHeader {
+                    title: "WINDOWS & GAPS"; key: "windows"
+                    actionLabel: "RESET"
+                    onAction: page.resetLook()
+                }
+
+                Card {
+                    GroupLabel { text: "GAPS" }
+                    Cols {
+                        BarSlider {
+                            label: "INNER"
+                            from: 0; to: 40; step: 1; unit: " px"
+                            value: page.look.gapsIn
+                            onMoved: v => page.setLook("gapsIn", v)
+                        }
+                        BarSlider {
+                            label: "OUTER TOP"
+                            from: 0; to: 60; step: 1; unit: " px"
+                            value: page.look.gapsTop
+                            onMoved: v => page.setLook("gapsTop", v)
+                        }
+                        BarSlider {
+                            label: "OUTER RIGHT"
+                            from: 0; to: 60; step: 1; unit: " px"
+                            value: page.look.gapsRight
+                            onMoved: v => page.setLook("gapsRight", v)
+                        }
+                        BarSlider {
+                            label: "OUTER BOTTOM"
+                            from: 0; to: 60; step: 1; unit: " px"
+                            value: page.look.gapsBottom
+                            onMoved: v => page.setLook("gapsBottom", v)
+                        }
+                        BarSlider {
+                            label: "OUTER LEFT"
+                            from: 0; to: 60; step: 1; unit: " px"
+                            value: page.look.gapsLeft
+                            onMoved: v => page.setLook("gapsLeft", v)
+                        }
+                    }
+
+                    Divider {}
+
+                    GroupLabel { text: "WINDOWS" }
+                    Cols {
+                        BarSlider {
+                            label: "BORDER WIDTH"
+                            from: 0; to: 8; step: 1; unit: " px"
+                            value: page.look.borderSize
+                            onMoved: v => page.setLook("borderSize", v)
+                        }
+                        BarSlider {
+                            label: "ROUNDING"
+                            from: 0; to: 30; step: 1; unit: " px"
+                            value: page.look.rounding
+                            onMoved: v => page.setLook("rounding", v)
+                        }
+                        BarChoice {
+                            label: "BORDER STYLE"
+                            enabled: page.look.borderSize > 0
+                            options: page.borderStyleOptions
+                            current: Theme.hyprBorderStyle
+                            onPicked: v => Theme.setHub("hyprBorderStyle", v)
+                        }
+                    }
+                    Note {
+                        visible: page.look.borderSize === 0
+                        text: "Set BORDER WIDTH above 0 to see the border style."
+                    }
+
+                    Cols {
+                        cols: 3
+                        ToggleRow {
+                            label: "RESIZE ON BORDER"; checked: page.look.resizeOnBorder
+                            onToggled: v => page.setLook("resizeOnBorder", v)
+                        }
+                        ToggleRow {
+                            label: "ALLOW TEARING"; checked: page.look.allowTearing
+                            onToggled: v => page.setLook("allowTearing", v)
+                        }
+                        ToggleRow {
+                            label: "EXPAND TEXTURES"; checked: page.look.expandUndersized
+                            onToggled: v => page.setLook("expandUndersized", v)
+                        }
+                    }
+
+                    BarChoice {
+                        label: "LAYOUT"
+                        options: page.layoutOptions
+                        current: page.look.layout
+                        onPicked: v => page.setLook("layout", v)
+                    }
+                }
+            }
+            // ---------------- ANIMATIONS ----------------
+            Column {
+                id: secAnim
+                width: parent.width; spacing: 6
+                topPadding: 2
+
+                SectionHeader { title: "ANIMATIONS & SPEED"; key: "anim" }
+
+                Card {
+                    Cols {
+                        BarSlider {
+                            label: "WINDOWS"
+                            from: 1; to: 20; step: 1
+                            value: page.look.speedWindows
+                            onMoved: v => page.setLook("speedWindows", v)
+                        }
+                        BarSlider {
+                            label: "BORDER"
+                            from: 1; to: 20; step: 1
+                            value: page.look.speedBorder
+                            onMoved: v => page.setLook("speedBorder", v)
+                        }
+                        BarSlider {
+                            label: "FADE"
+                            from: 1; to: 20; step: 1
+                            value: page.look.speedFade
+                            onMoved: v => page.setLook("speedFade", v)
+                        }
+                        BarSlider {
+                            label: "WORKSPACES"
+                            from: 1; to: 20; step: 1
+                            value: page.look.speedWorkspaces
+                            onMoved: v => page.setLook("speedWorkspaces", v)
+                        }
+                    }
+
+                    BarChoice {
+                        label: "WORKSPACE STYLE"
+                        options: page.workspaceStyleOptions
+                        labels: page.workspaceStyleLabels
+                        current: page.look.workspaceStyle
+                        onPicked: v => page.setLook("workspaceStyle", v)
                     }
                 }
             }

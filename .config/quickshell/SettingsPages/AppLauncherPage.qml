@@ -20,9 +20,9 @@ Item {
     // Keep in sync with `defaults` in AppLauncher.qml
     readonly property var defaults: ({
         width: 420, lines: 3, typingLines: 4, itemH: 44, iconSize: 24, radius: 10, inputH: 38, scale: 1, borderWidth: 1, dim: 0,
-        inputAlpha: 0, iconAlpha: 1, iconColor: "accent", dragEnabled: true, offX: 0, offY: 0,
+        inputAlpha: 0, iconAlpha: 1, iconColor: "accent", dragEnabled: true, syncOpacity: false, offX: 0, offY: 0,
         startMode: "apps", matching: "prefix", sortMode: "recent",
-        showWindows: true, showIcons: true, showTabs: false, showHints: false, centerInput: false,
+        showWindows: true, showIcons: true, showTabs: false, centerInput: false,
         hoverSelect: true, clickToExit: true, wrapNav: true, animate: true, placeholder: "",
         clipMax: 200, opacityMin: 20, opacityStep: 10,
         opacityScript: "~/.config/hypr/scripts/opacity.sh"
@@ -522,8 +522,8 @@ Item {
                             onToggled: v => page.set("showTabs", v)
                         }
                         ToggleRow {
-                            label: "KEY HINTS"; checked: page.val("showHints")
-                            onToggled: v => page.set("showHints", v)
+                            label: "SYNC BG OPACITY"; checked: page.val("syncOpacity")
+                            onToggled: v => page.set("syncOpacity", v)
                         }
                         ToggleRow {
                             label: "CENTER INPUT"; checked: page.val("centerInput")
