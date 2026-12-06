@@ -26,6 +26,7 @@ Scope {
     property real lockIconScale: 1.0
 
     property real iconOffsetX: 1
+    property real logoutIconOffsetH: 1
 
     onShowingChanged: {
         if (showing) {
@@ -100,6 +101,7 @@ Scope {
     readonly property var numSpec: ({
         menuSize:     { min: 70,  max: 260, def: 185, step: 5, unit: "%" },
         animMs:       { min: 0,   max: 500, def: 200, step: 10, unit: " ms" },
+        tooltipScale: { min: 50,  max: 200, def: 80, step: 5,  unit: "%" },
         cardWidth:    { min: 60,  max: 700, def: 275, step: 5, unit: "px" },
         itemHeight:   { min: 40,  max: 120, def: 52,  step: 4,  unit: "px" },
         itemWidth:    { min: 24,  max: 200, def: 52,  step: 4,  unit: "px" },
@@ -107,7 +109,7 @@ Scope {
         panelPadding: { min: 0,   max: 24,  def: 0,   step: 2,  unit: "px" },
         topGap:       { min: 0,   max: 120, def: 12,  step: 4,  unit: "px" },
         sideGap:      { min: 0,   max: 120, def: 24,  step: 4,  unit: "px" },
-        panelRadius:  { min: 0,   max: 40,  def: 20,  step: 2,  unit: "px" },
+        panelRadius:  { min: 0,   max: 40,  def: 40,  step: 2,  unit: "px" },
         itemRadius:   { min: 0,   max: 40,  def: 36,  step: 2,  unit: "px" },
         iconSize:     { min: 12,  max: 56,  def: 18,  step: 2,  unit: "px" },
         labelSize:    { min: 9,   max: 22,  def: 11,  step: 1,  unit: "px" },
@@ -115,8 +117,8 @@ Scope {
         inactiveBorderWidth: { min: 0, max: 4, def: 1, step: 1, unit: "px" },
 
         panelOpacity: { min: 0,   max: 100, def: 0,   step: 5,  unit: "%" },
-        itemOpacity:  { min: 0,   max: 100, def: 10,  step: 5,  unit: "%" },
-        hoverBoost:   { min: 0,   max: 40,  def: 32,  step: 2,  unit: "%" },
+        itemOpacity:  { min: 0,   max: 100, def: 70,  step: 5,  unit: "%" },
+        hoverBoost:   { min: 0,   max: 40,  def: 40,  step: 2,  unit: "%" },
         dimOpacity:   { min: 0,   max: 100, def: 40,  step: 5,  unit: "%" },
 
         labelOpacity:          { min: 0, max: 100, def: 100, step: 5, unit: "%" },
@@ -140,7 +142,8 @@ Scope {
         wrapNav: true,
         hoverSelect: true,
         closeOnOutside: true,
-        autoFit: true
+        autoFit: true,
+        hoverGrow: true
     })
     readonly property var boolKeys: Object.keys(boolDefaults)
 
@@ -168,7 +171,7 @@ Scope {
     ]
 
     readonly property var colorDefaults: ({
-        panelBgColor:        "accent",
+        panelBgColor:        "bg",
         itemBgColor:         "bg",
         itemBgActiveColor:   "bg",
         borderColor:         "highlight",
@@ -190,6 +193,7 @@ Scope {
 
     property int menuSize: numSpec.menuSize.def
     property int animMs: numSpec.animMs.def
+    property int tooltipScale: numSpec.tooltipScale.def
     property int cardWidth: numSpec.cardWidth.def
     property int itemHeight: numSpec.itemHeight.def
     property int itemWidth: numSpec.itemWidth.def
@@ -227,6 +231,7 @@ Scope {
     property bool hoverSelect: boolDefaults.hoverSelect
     property bool closeOnOutside: boolDefaults.closeOnOutside
     property bool autoFit: boolDefaults.autoFit
+    property bool hoverGrow: boolDefaults.hoverGrow
 
     property string accentSource: "accent"
 
@@ -318,6 +323,12 @@ Scope {
     // how much of the panel must stay on screen when dragged past borders
     readonly property int keepVisible: 40
 
+    // extra room so a grown button stays inside the panel (0.05 = (scale - 1) / 2)
+    readonly property int growPad: hoverGrow
+        ? Math.ceil((horizontal ? Math.max(itemWidth, itemHeight) : cardWidth) * 0.05) + 1
+        : 0
+    readonly property int effPad: panelPadding + growPad
+
     // box around the icon glyph = icon size + 12px
     readonly property int iconBox: showIcons ? iconSize + 12 : 0
 
@@ -335,7 +346,7 @@ Scope {
     readonly property int panelWidth: (autoFit && horizontal)
         ? visibleActions.length * itemWidth
           + Math.max(0, visibleActions.length - 1) * itemSpacing
-          + 2 * panelPadding
+          + 2 * effPad
         : cardWidth
 
     readonly property real panelScale: menuSize / 100
@@ -408,6 +419,10 @@ Scope {
     function iconScaleOf(name) {
         var v = root[name + "IconScale"]
         return (typeof v === "number" && v > 0) ? v : 1.0
+    }
+    function iconOffsetHOf(name) {
+        var v = root[name + "IconOffsetH"]
+        return (typeof v === "number") ? v : 0
     }
     function iconOffsetOf(name) {
         var v = root[name + "IconOffsetX"]
@@ -664,7 +679,7 @@ Scope {
 
     // ---- collapsed settings sections (saved in the state file) ----
     // Advanced groups start folded; anything the user toggles is remembered.
-    property var collapsedSections: ({ inactive: true, active: true, hints: true })
+    property var collapsedSections: ({ actions: true, active: true, general: true, colors: true, appearance: true, behavior: true, hints: true })
     function isCollapsed(k) { return collapsedSections[k] === true }
     function toggleSection(k) {
         var o = Object.assign({}, collapsedSections)
@@ -874,7 +889,7 @@ Scope {
                 Rectangle {
                     id: panel
                     width: root.panelWidth
-                    height: panelCol.height + 2 * root.panelPadding
+                    height: panelCol.height + 2 * root.effPad
                     radius: root.panelRadius
                     color: root.panelColor
                     transformOrigin: Item.TopRight
@@ -974,7 +989,7 @@ Scope {
                         anchors.top: parent.top
                         anchors.left: parent.left
                         anchors.right: parent.right
-                        anchors.margins: root.panelPadding
+                        anchors.margins: root.effPad
                         spacing: 6
 
 
@@ -1010,12 +1025,14 @@ Scope {
                                             ? root.fade(root.themeColor(root.iconActiveColor), root.iconActiveOpacity)
                                             : root.fade(root.themeColor(root.iconColor), root.iconOpacity))
 
-                                    z: entryTip.shown ? 100 : 0
+                                    z: entryTip.shown ? 100 : (entry.active ? 10 : 0)
                                     width: root.horizontal
                                         ? Math.max(0, (actionGrid.width - root.itemSpacing * (count - 1)) / count)
                                         : actionGrid.width
                                     height: root.itemHeight
                                     radius: root.itemRadius
+                                    scale: (root.hoverGrow && entry.active) ? 1.1 : 1.0
+                                    Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutBack } }
                                     color: entry.active
                                         ? root.itemHoverColor
                                         : root.itemColor
@@ -1040,7 +1057,7 @@ Scope {
                                         // Font icon, coloured by the icon colour settings
                                         Text {
                                             anchors.horizontalCenter: parent.horizontalCenter
-                                            anchors.horizontalCenterOffset: root.horizontal ? 0 : root.iconOffsetOf(entry.modelData.name)
+                                            anchors.horizontalCenterOffset: root.horizontal ? root.iconOffsetHOf(entry.modelData.name) : root.iconOffsetOf(entry.modelData.name)
                                             anchors.verticalCenter: parent.verticalCenter
                                             text: entry.modelData.glyph
                                             font.family: "Symbols Nerd Font"
@@ -1336,6 +1353,7 @@ Scope {
                                 width: parent.width; columns: 2; columnSpacing: 18 * settingsWin.u
                                 CustomizationSettings.SliderRow { host: root; key: "menuSize"; label: "Scale" }
                                 CustomizationSettings.SliderRow { host: root; key: "animMs"; label: "Animation" }
+                                CustomizationSettings.SliderRow { host: root; key: "tooltipScale"; label: "Tooltip size"; enabled: root.showTooltips }
                                 CustomizationSettings.ToggleRow {
                                     host: root
                                     key: "showTooltips"
@@ -1460,6 +1478,7 @@ Scope {
                                 CustomizationSettings.ToggleRow { host: root; key: "wrapNav"; label: "Wrap around"; checked: root.wrapNav }
                                 CustomizationSettings.ToggleRow { host: root; key: "hoverSelect"; label: "Hover selects"; checked: root.hoverSelect }
                                 CustomizationSettings.ToggleRow { host: root; key: "closeOnOutside"; label: "Click outside"; checked: root.closeOnOutside }
+                                CustomizationSettings.ToggleRow { host: root; key: "hoverGrow"; label: "Hover grow"; checked: root.hoverGrow }
                             }
 
                             // ---------------- COLORS ----------------
@@ -1809,7 +1828,7 @@ Scope {
         property bool hovered: false
         // Default cancels the panel's scale (menuSize / 100) so the tooltip
         // always renders at 12px.
-        property real u: 100 / root.menuSize
+        property real u: (100 / root.menuSize) * (root.tooltipScale / 100)
         property string family: Qt.application.font.family
         // left | below | belowStart | belowEnd | above
         property string side: "belowStart"

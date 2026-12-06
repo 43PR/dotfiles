@@ -15,13 +15,13 @@ Singleton {
     readonly property var table: ({
         // Applied to every module first. Example: "*": { all: { y: 0 } }
         "*": {},
-        notif:         { h: { x: -1, y: 0.5, textY: -1, pad: 4 }, v: { x: 0, textY: 0 } },
+        notif:         { h: { x: -1, y: 0.5, textY: -1, pad: 4 }, v: { x: -1, textY: 0 } },
         settings:      { h: { x: -1, y: 0 }, v: { x: -1 } },
-        power:         { h: { x: -1, y: 1, textY: -1, pad: 4 }, v: { x: -1, textY: 0 } },
+        power:         { all: { textSize: 1 }, h: { x: -1, y: 1, textY: -1, pad: 4 }, v: { x: -1, textY: 0 } },
         clock:         { h: { y: 2, textY: -1, pad: 8 }, v: { pad: 8 } },
         weather:       { h: { y: 2, iconY: -1, textY: -1, spacing: -3, pad: 4 }, v: { iconX: -1 } },
         net:           { h: { x: -1, y: 1, iconY: -1 }, v: { x: -1, iconY: 0 } },
-        bt:            { all: { scaleX: 1.17 }, h: { x: 0, y: 1, iconY: -1, pad: 4 }, v: { x: 1, iconY: 0 } },
+        bt:            { all: { glyphSize: 2 }, h: { x: 0, y: 1, iconY: -1, pad: 4 }, v: { x: 0, iconY: 0 } },
         volume:        { h: { y: 1.25, iconY: -1, textY: -1, pad: 6 }, v: { x: 0, iconY: 0, textY: -1, pad: 20 } },
         battery:       { h: { y: 1.25, iconY: -1.25, ringIconY: -1, textY: -1, pad: 6 }, v: { x: 0, iconY: 0, textY: -1, pad: 20 } },
         bright:        { h: { y: 0 }, v: { x: 0 } },
@@ -49,7 +49,7 @@ Singleton {
         // Applied to every module first. Example: "*": { normal: "text" }
         "*": {},
         net: { ok: "text", off: "textDim" },
-        bt:  { off: "text", connected: "text", idle: "accent" },
+        bt:  { off: "text", connected: "accent2", idle: "accent2" },
         night: { active: "text" }
     })
     // Theme colour by name. Add a case here to expose another Theme colour.

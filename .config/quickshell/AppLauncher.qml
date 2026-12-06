@@ -69,7 +69,10 @@ Scope {
     property string query: ""
     property string screenName: ""
     property int sel: 0
-    readonly property int visibleRows: query.trim() === "" ? cfg.lines : cfg.typingLines
+    readonly property int visibleRows: {
+        const base = query.trim() === "" ? cfg.lines : cfg.typingLines;
+        return base <= 0 ? 0 : Math.max(1, Math.min(base, results.length));
+    }
 
     function s(n) { return Math.round(n * cfg.scale); }
 
@@ -241,10 +244,7 @@ Scope {
         const raw = query.trim();
         return mode === "clipboard" ? clipResults(raw) : mode === "opacity" ? opacityResults(raw) : appResults(raw);
     }
-    onResultsChanged: {
-        const i = mode === "opacity" ? results.findIndex(r => r.current) : 0;
-        sel = Math.max(0, i);
-    }
+    onResultsChanged: sel = 0
 
     // ------------------------------------------------------------------
     // Actions
@@ -481,6 +481,10 @@ Scope {
                         Layout.fillWidth: true
                         visible: root.visibleRows > 0
                         Layout.preferredHeight: root.visibleRows * root.s(cfg.itemH) + (root.visibleRows - 1) * card.gap
+                        Behavior on Layout.preferredHeight {
+                            enabled: cfg.animate
+                            NumberAnimation { duration: Theme.animMed; easing.type: Easing.OutQuad }
+                        }
                         model: root.results; spacing: card.gap; clip: true
                         boundsBehavior: Flickable.StopAtBounds; highlightMoveDuration: 0; reuseItems: true
                         Connections {

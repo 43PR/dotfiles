@@ -38,7 +38,7 @@ Scope {
         centerMods: "clock,weather",
         midRightMods: "",
         endMods: "media,volume,net,bt,notif,power,bright,night,battery,settings,netspeed",
-        layout: "{\"top\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"clock\",\"midRight\":\"\",\"end\":\"\"},\"right\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"\",\"midRight\":\"\",\"end\":\"\"},\"bottom\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"tasks\",\"midRight\":\"\",\"end\":\"\"},\"left\":{\"start\":\"cpu,gpu,ram,cputemp,tray,ws,gputemp\",\"midLeft\":\"\",\"center\":\"weather\",\"midRight\":\"\",\"end\":\"volume,battery,bt,media,net,notif,power,bright,night,settings,netspeed\"}}"
+        layout: "{\"top\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"clock\",\"midRight\":\"\",\"end\":\"\"},\"right\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"\",\"midRight\":\"\",\"end\":\"\"},\"bottom\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"tasks\",\"midRight\":\"\",\"end\":\"\"},\"left\":{\"start\":\"cpu,gpu,ram,cputemp,tray,ws,gputemp\",\"midLeft\":\"\",\"center\":\"weather\",\"midRight\":\"\",\"end\":\"bt,media,volume,notif,power,battery,net,bright,night,settings,netspeed\"}}"
     })
     readonly property var positions: ["top", "right", "bottom", "left"]
     readonly property var styles: ["floating", "joined", "strip", "islands"]
@@ -486,9 +486,9 @@ Scope {
         return out;
     }
     readonly property bool btConnecting: btDevices().some(d => d.state === BluetoothDeviceState.Connecting)
-    readonly property string btGlyph: !btOn ? "\uf294"
-    : btConnectedNames.length > 0 ? "\uDB80\uDCB1"
-    : "\uf294"
+    readonly property string btGlyph: !btOn ? "\uEA37"
+    : btConnectedNames.length > 0 ? "\uECEA"
+    : "\uEA37"
     readonly property string btTip: !btOn ? "Bluetooth: off"
     : btConnecting ? "Bluetooth: connecting…"
     : btConnectedNames.length > 0 ? "Bluetooth: " + btConnectedNames.join(", ")
@@ -516,7 +516,7 @@ Scope {
                                               tip: "Notifications", hint: "Toggle notification panel" },
         { id: "settings", l: "Settings",      cmd: "qs ipc call settings toggle", g: "\uDB81\uDC93",
                                               tip: "Settings", hint: "Open settings" },
-        { id: "power",    l: "Power",         cmd: "qs ipc call powermenu toggle", g: "\u23FB",
+        { id: "power",    l: "Power",         cmd: "qs ipc call powermenu toggle", g: "\uDB81\uDC25",
                                               tip: "Power menu", hint: "Open" }
     ]
     readonly property var moduleIds: moduleDefs.map(d => d.id)
@@ -1204,7 +1204,7 @@ Scope {
         property string vglyph: glyph; property Component iconComp: null; property bool meter: false
         property bool ringOn: false; property bool labelOn: false; property string labelText: ""
         property string numText: ""; property real ringLevel: 0; property string ringGlyph: ""
-        property string plainGlyph: ""; property Component plainIcon: null
+        property string plainGlyph: ""; property Component plainIcon: null; property string glyphFont: Theme.iconFont
         readonly property bool asLabel: meter && labelOn && !ringOn
         property real meterScale: 1; property real glyphSize: meter ? Math.round((root.sz.icon - 2) * meterScale) : 16; property real baseSize: meter ? Math.max(4, Math.round(10 * meterScale * cfg.scale * root.bs)) : 11
         property string tone: "normal"; property bool bold: false; property real xOffset: 0; property real yOffset: 0
@@ -1257,7 +1257,7 @@ Scope {
             Text {
                 id: glyphText; visible: mod.shownGlyph !== ""; Layout.alignment: Qt.AlignCenter
                 horizontalAlignment: Text.AlignHCenter; text: mod.shownGlyph; color: mod.fg
-                font.family: Theme.iconFont; font.pixelSize: mod.glyphSize + mod.tn.glyphSize
+                font.family: mod.glyphFont; font.pixelSize: mod.glyphSize + mod.tn.glyphSize
                 renderType: Text.NativeRendering
                 transform: [
                     Translate { x: mod.iconX + mod.tn.iconX; y: mod.iconY + mod.iconYEff },
@@ -1469,7 +1469,7 @@ Scope {
             id: ic; property var def: root.defMap[mid] ?? ({}); readonly property bool isNotif: mid === "notif"
             readonly property bool isSettings: mid === "settings"
             readonly property bool isPower: mid === "power"                                   // NEW
-            baseSize: mid === "power" ? root.sz.power - 3 : root.sz.icon - 2
+            baseSize: root.sz.icon - 2
             text: isNotif && root.notifDnd ? "\uec08" : (def.g ?? ""); tip: isNotif ? root.notifTip : (def.tip ?? "")
             primaryHint: isSettings ? root.actionHint(cfg.settingsPrimary) : (def.hint ?? "")
             secondaryHint: isSettings ? root.actionHint(cfg.settingsSecondary)
@@ -1574,7 +1574,7 @@ Scope {
     Component {
         id: btC
         Mod {
-            glyphSize: root.sz.icon - 2; glyph: root.btGlyph
+            glyphSize: root.sz.icon - 2; glyph: root.btGlyph; glyphFont: Theme.tablerFont
             tone: !root.btOn ? "off" : root.btConnectedNames.length > 0 ? "connected" : "idle"; disabled: !root.hasBt
             disabledReason: "No Bluetooth adapter"; tip: root.btTip; primaryHint: "Open Bluetooth settings"
             secondaryHint: root.btOn ? "Turn Bluetooth off" : "Turn Bluetooth on"
