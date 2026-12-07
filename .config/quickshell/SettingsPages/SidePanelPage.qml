@@ -31,7 +31,7 @@ Item {
         notifsHeight:   { min: 0,    max: 800,  def: 775,  step: 1,   unit: "px" },
         cornerRadius:   { min: 0,    max: 40,   def: 16,   step: 2,   unit: "px" },
         bgOpacity:      { min: 0,    max: 100,  def: 70,   step: 5,   unit: "%" },
-        borderOpacity:  { min: 0,    max: 100,  def: 100,  step: 5,   unit: "%" },
+        borderOpacity:  { min: 0,    max: 100,  def: 5,    step: 5,   unit: "%" },
         animMs:         { min: 0,    max: 500,  def: 200,  step: 20,  unit: " ms" },
         groupLimit:     { min: 2,    max: 8,    def: 3,    step: 1,   unit: "" },
         notifBgOpacity: { min: 0,    max: 100,  def: 30,   step: 5,   unit: "%" },
@@ -42,12 +42,13 @@ Item {
         notifBgPosY:       { min: -100, max: 100, def: 0,  step: 1,   unit: "%" },
         brightnessStep: { min: 1,    max: 20,   def: 5,    step: 1,   unit: "%" },
         nightStep:      { min: 50,   max: 500,  def: 100,  step: 50,  unit: " K" },
-        tiltStrength:   { min: 0,    max: 15,   def: 1,    step: 1,   unit: "" },
-        notifTextSize:  { min: 70,   max: 200,  def: 100,  step: 5,   unit: "%" },
+        tiltStrength:   { min: 0,    max: 15,   def: 0,    step: 1,   unit: "" },
+        notifTextSize:  { min: 70,   max: 200,  def: 130,  step: 5,   unit: "%" },
         quickColumns:   { min: 2,    max: 8,    def: 6,    step: 1,   unit: "" },
         quickTileOpacity: { min: 0,  max: 60,   def: 5,    step: 1,   unit: "%" },
         edgeMargin:     { min: 0,    max: 60,   def: 8,    step: 1,   unit: "px" },
-        borderWidth:    { min: 0,    max: 4,    def: 0,    step: 1,   unit: "px" }
+        borderWidth:    { min: 0,    max: 4,    def: 1,    step: 1,   unit: "px" },
+        notifCardOpacity: { min: 0,  max: 20,   def: 2,    step: 1,   unit: "%" }
     })
     readonly property var numKeys: Object.keys(numSpec)
     readonly property var boolDefaults: ({
@@ -64,10 +65,10 @@ Item {
         notifBgEnabled: false,
         scrollSwitch: true,
         showCity: true,
-        notifTitleUpper: false,
+        notifTitleUpper: true,
         quickAutoFit: true,
-        calUpper: false,
-        showDate: true
+        calUpper: true,
+        showDate: false
     })
     readonly property var boolKeys: Object.keys(boolDefaults)
 
@@ -80,6 +81,9 @@ Item {
     readonly property var accentLabels: ({
         accent: "ACCENT", accent2: "ACCENT 2", text: "TEXT"
     })
+
+    readonly property var iconColorIds: ["normal", "accent"]
+    readonly property var iconColorLabels: ({ normal: "NORMAL", accent: "ACCENT" })
 
     readonly property var viewIds: ["last", "calendar", "weather"]
     readonly property var viewLabels: ({ last: "LAST USED", calendar: "CALENDAR", weather: "WEATHER" })
@@ -110,6 +114,7 @@ Item {
     readonly property var defaults: {
         const o = {
             accentSource: "accent",
+            notifIconColor: "normal",
             panelSide: "auto",
             defaultView: "last",
             notifBgPath: "",
@@ -248,6 +253,8 @@ Item {
                 if (typeof j[k] === "boolean") o[k] = j[k]
             if (typeof j.accentSource === "string" && accentIds.indexOf(j.accentSource) >= 0)
                 o.accentSource = j.accentSource
+            if (j.notifIconColor === "normal" || j.notifIconColor === "accent")
+                o.notifIconColor = j.notifIconColor
             if (j.panelSide === "auto" || j.panelSide === "left" || j.panelSide === "right")
                 o.panelSide = j.panelSide
             if (typeof j.notifBgPath === "string") o.notifBgPath = j.notifBgPath
@@ -900,6 +907,22 @@ Item {
                             zeroText: "AUTO"
                             value: page.val("notifsHeight")
                             onMoved: v => page.set("notifsHeight", v)
+                        }
+                        BarSlider {
+                            label: "CARD BG OPACITY"
+                            from: page.numSpec.notifCardOpacity.min; to: page.numSpec.notifCardOpacity.max
+                            step: page.numSpec.notifCardOpacity.step; unit: page.numSpec.notifCardOpacity.unit
+                            value: page.val("notifCardOpacity")
+                            onMoved: v => page.set("notifCardOpacity", v)
+                        }
+                    }
+                    Cols {
+                        CycleChoice {
+                            label: "ICON COLOR"
+                            options: page.iconColorIds
+                            labels: page.iconColorLabels
+                            current: page.val("notifIconColor")
+                            onPicked: v => page.set("notifIconColor", v)
                         }
                     }
                     Divider {}

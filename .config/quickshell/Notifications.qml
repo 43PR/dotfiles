@@ -32,9 +32,9 @@ Scope {
     }
 
     readonly property var numSpec: ({
-        popupWidth:  { min: 240,  max: 600,   def: 310,  step: 10,  unit: " px" },
+        popupWidth:  { min: 240,  max: 600,   def: 360,  step: 10,  unit: " px" },
         popupHeight: { min: 56,   max: 240,   def: 56,   step: 2,   unit: " px" },
-        uiScale:     { min: 70,   max: 160,   def: 90,   step: 5,   unit: " %" },
+        uiScale:     { min: 70,   max: 160,   def: 85,   step: 5,   unit: " %" },
         textSize:    { min: 9,    max: 28,    def: 12,   step: 1,   unit: " px" },
         bgOpacity:   { min: 0,    max: 100,   def: 50,   step: 5,   unit: " %" },
         radius:      { min: 0,    max: 60,    def: 12,   step: 1,   unit: " px" },
@@ -45,7 +45,7 @@ Scope {
 
     readonly property var boolDefaults: ({
         showIcon: true,
-        showBody: true,
+        showBody: false,
         showBorder: true,
         hoverPause: true
     })
@@ -152,6 +152,12 @@ Scope {
         id: stateFile
         path: root.statePath
         printErrors: false
+        blockWrites: true
+        onSaveFailed: error => console.warn("notification settings: could not save:", error)
+        // first run: create the file with the defaults
+        onLoadFailed: error => {
+            if (error === FileViewError.FileNotFound) root.saveState()
+        }
         onLoaded: {
             try {
                 var s = JSON.parse(stateFile.text())
@@ -168,8 +174,12 @@ Scope {
         path: Quickshell.env("HOME") + "/.config/quickshell/state/notifications-ui.json"
         printErrors: false
     }
-    // clear a stale flag after a crash or reload
-    Component.onCompleted: uiFlag.setText('{"open":false}')
+    // create the state folder, then clear a stale flag after a crash or reload
+    Process {
+        running: true
+        command: ["mkdir", "-p", Quickshell.env("HOME") + "/.config/quickshell/state"]
+        onExited: uiFlag.setText('{"open":false}')
+    }
     IpcHandler {
         target: "notifsettings"
         function toggle(): void { root.toggleSettings() }

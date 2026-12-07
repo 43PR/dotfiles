@@ -876,7 +876,6 @@ Scope {
 
                             ChipBtn {
                                 id: modeBtn
-                                solid: true
                                 ui: root.ui
                                 tx: root.tx
                                 anchors.left: parent.left

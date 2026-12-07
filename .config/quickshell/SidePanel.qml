@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Qt5Compat.GraphicalEffects
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -21,7 +22,7 @@ Scope {
         notifsHeight:   { min: 0,    max: 800,  def: 775,  step: 1,   unit: "px" },
         cornerRadius:   { min: 0,    max: 40,   def: 16,   step: 2,   unit: "px" },
         bgOpacity:      { min: 0,    max: 100,  def: 70,   step: 5,   unit: "%" },
-        borderOpacity:  { min: 0,    max: 100,  def: 100,  step: 5,   unit: "%" },
+        borderOpacity:  { min: 0,    max: 100,  def: 5,    step: 5,   unit: "%" },
         animMs:         { min: 0,    max: 500,  def: 200,  step: 20,  unit: " ms" },
         groupLimit:     { min: 2,    max: 8,    def: 3,    step: 1,   unit: "" },
         notifBgOpacity: { min: 0,    max: 100,  def: 30,   step: 5,   unit: "%" },
@@ -33,12 +34,13 @@ Scope {
         brightnessStep: { min: 1,    max: 20,   def: 5,    step: 1,   unit: "%" },
         nightTemp:      { min: 2500, max: 6500, def: 4800, step: 100, unit: " K" },
         nightStep:      { min: 50,   max: 500,  def: 100,  step: 50,  unit: " K" },
-        tiltStrength:   { min: 0,    max: 15,   def: 1,    step: 1,   unit: "" },
-        notifTextSize:  { min: 70,   max: 200,  def: 100,  step: 5,   unit: "%" },
+        tiltStrength:   { min: 0,    max: 15,   def: 0,    step: 1,   unit: "" },
+        notifTextSize:  { min: 70,   max: 200,  def: 130,  step: 5,   unit: "%" },
         quickColumns:   { min: 2,    max: 8,    def: 6,    step: 1,   unit: "" },
         quickTileOpacity: { min: 0,  max: 60,   def: 5,    step: 1,   unit: "%" },
         edgeMargin:     { min: 0,    max: 60,   def: 8,    step: 1,   unit: "px" },
-        borderWidth:    { min: 0,    max: 4,    def: 0,    step: 1,   unit: "px" }
+        borderWidth:    { min: 0,    max: 4,    def: 1,    step: 1,   unit: "px" },
+        notifCardOpacity: { min: 0,  max: 20,   def: 2,    step: 1,   unit: "%" }
     })
     readonly property var numKeys: Object.keys(numSpec)
     readonly property var boolDefaults: ({
@@ -55,10 +57,10 @@ Scope {
         syncOpacity: true,
         scrollSwitch: true,
         showCity: true,
-        notifTitleUpper: false,
+        notifTitleUpper: true,
         quickAutoFit: true,
-        calUpper: false,
-        showDate: true
+        calUpper: true,
+        showDate: false
     })
     readonly property var boolKeys: Object.keys(boolDefaults)
 
@@ -87,7 +89,7 @@ Scope {
     property int quickTileOpacity: numSpec.quickTileOpacity.def
     property int edgeMargin: numSpec.edgeMargin.def
     property int borderWidth: numSpec.borderWidth.def
-
+    property int notifCardOpacity: numSpec.notifCardOpacity.def
     property bool showCalendar: boolDefaults.showCalendar
     property bool showQuick: boolDefaults.showQuick
     property bool showNotifs: boolDefaults.showNotifs
@@ -117,6 +119,7 @@ Scope {
     property real toastY: 0
     // highlight colour: accent | accent2 | text
     property string accentSource: "accent"
+    property string notifIconColor: "accent"   // normal | accent
     property string panelSide: "auto"
     property string defaultView: "last"       // last | calendar | weather
     readonly property var accentChoices: [
@@ -146,7 +149,7 @@ Scope {
         { name: "night",  label: "Night light",    short: "Night" },
         { name: "bright", label: "Brightness",     short: "Brightness" }
     ]
-    property var hiddenNames: []
+    property var hiddenNames: ["bright"]
     readonly property var visibleTiles: allActions.filter(a => hiddenNames.indexOf(a.name) < 0)
     readonly property bool brightVisible: hiddenNames.indexOf("bright") < 0
     readonly property bool nightVisible: hiddenNames.indexOf("night") < 0
@@ -159,11 +162,12 @@ Scope {
         numKeys.some(k => root[k] !== numSpec[k].def)
         || boolKeys.some(k => root[k] !== boolDefaults[k])
         || accentSource !== "accent"
+        || notifIconColor !== "accent"
         || defaultView !== "last"
         || panelSide !== "auto"
         || notifBgPath !== defaultNotifBg
         || toastSet
-        || hiddenNames.length > 0
+        || hiddenNames.join(",") !== "bright"
         || sectionOrder.join(",") !== defaultSectionOrder.join(",")
     // ───────────────────────── Scale helpers ─────────────────────────
     readonly property real ui: uiScale / 100
@@ -416,6 +420,7 @@ Scope {
                 dnd: root.dnd,
                 night: root.nightOn,
                 accentSource: root.accentSource,
+                notifIconColor: root.notifIconColor,
                 panelSide: root.panelSide,
                 defaultView: root.defaultView,
                 notifBgPath: root.notifBgPath,
@@ -454,6 +459,8 @@ Scope {
                 if (typeof s.borderWidth !== "number" && s.border === true) root.borderWidth = 1
                 if (typeof s.accentSource === "string" && root.accentChoices.some(c => c.id === s.accentSource))
                     root.accentSource = s.accentSource
+                if (s.notifIconColor === "normal" || s.notifIconColor === "accent")
+                    root.notifIconColor = s.notifIconColor
                 if (s.panelSide === "auto" || s.panelSide === "left" || s.panelSide === "right")
                     root.panelSide = s.panelSide
                 if (s.defaultView === "last" || s.defaultView === "calendar" || s.defaultView === "weather")
@@ -518,12 +525,13 @@ Scope {
         numKeys.forEach(k => root[k] = numSpec[k].def)
         boolKeys.forEach(k => root[k] = boolDefaults[k])
         accentSource = "accent"
+        notifIconColor = "accent"
         panelSide = "auto"
         defaultView = "last"
         notifBgPath = defaultNotifBg
         sectionOrder = defaultSectionOrder.slice()
         toastSet = false
-        hiddenNames = []
+        hiddenNames = ["bright"]
         saveState()
         nightApplyTimer.restart()
     }
@@ -1527,6 +1535,7 @@ function openApp(n) {
 
                                     Thumb {
                                         id: thumb
+                                        active: hh.hovered
                                         size: 40 * root.toastK / root.ui
                                         visible: root.toastIcon
                                         color: "transparent"
@@ -1889,12 +1898,6 @@ function openApp(n) {
                                                 onClicked: root.toggleSound()
                                             }
                                             IconBtn {
-                                                visible: root.groupCount > 1
-                                                icon: root.allCollapsed ? root.icDown : root.icUp
-                                                tip: root.allCollapsed ? "Expand all groups" : "Collapse all groups"
-                                                onClicked: root.toggleCollapseAll()
-                                            }
-                                            IconBtn {
                                                 visible: history.count > 0
                                                 icon: "\uea81"
                                                 iconScale: 0.4  
@@ -1990,7 +1993,7 @@ function openApp(n) {
                                                     width: parent.width
                                                     height: Math.max(root.px(22), pagerLabel.implicitHeight + root.px(6))
                                                     radius: root.px(10)
-                                                    color: Theme.alpha(Theme.text, hdrArea.containsMouse ? 0.1 : 0.04)
+                                                    color: Theme.alpha(Theme.text, root.notifCardOpacity / 100 + (hdrArea.containsMouse ? 0.06 : 0))
 
                                                     MouseArea {
                                                         id: hdrArea
@@ -2008,6 +2011,7 @@ function openApp(n) {
                                                     }
                                                     Thumb {
                                                         id: hThumb
+                                                        active: hdrArea.containsMouse
                                                         size: 18
                                                         color: "transparent"
                                                         src: root.resolveIcon("", rowItem.appIcon, rowItem.appName, rowItem.summary)
@@ -2036,7 +2040,7 @@ function openApp(n) {
                                                         visible: rowItem.collapsed
                                                         anchors {
                                                             left: badge.right; leftMargin: root.px(8)
-                                                            right: hClear.left; rightMargin: root.px(6)
+                                                            right: parent.right; rightMargin: root.px(8)
                                                             verticalCenter: parent.verticalCenter
                                                         }
                                                         sz: 9
@@ -2091,12 +2095,14 @@ function openApp(n) {
                                                     width: parent.width - root.px(6)
                                                     height: Math.max(root.px(52), textCol.implicitHeight + root.px(20))
                                                     radius: root.px(12)
-                                                    color: Theme.alpha(Theme.text, rowItem.copied ? 0.2 : 0.06)
+                                                    color: Theme.alpha(Theme.text, rowItem.copied ? Math.max(0.2, root.notifCardOpacity / 100 + 0.14)
+                                              : root.notifCardOpacity / 100)
                                                     clip: heightAnim.running
                                                     Behavior on height {
                                                         NumberAnimation { id: heightAnim; duration: 220; easing.type: Easing.OutCubic }
                                                     }
                                                     transform: Translate { id: slideTr }
+                                                    HoverHandler { id: itemHover }
                                                     Component.onCompleted: {
                                                         if (!root.scrollAnimating || root.animMs <= 0) return
                                                         if (rowItem.rowType !== "item" || rowItem.groupName !== root.scrollGroupName) return
@@ -2139,6 +2145,7 @@ function openApp(n) {
 
                                                     Thumb {
                                                         id: eThumb
+                                                        active: itemHover.hovered
                                                         size: 30
                                                         color: Theme.alpha(Theme.text, 0.1)
                                                         src: root.resolveIcon(rowItem.image, rowItem.appIcon, rowItem.appName, rowItem.summary)
@@ -2285,6 +2292,10 @@ function openApp(n) {
         property real size: 40
         property string src: ""
         property string glyph: "󰂚"
+        property bool tintable: true
+        property bool active: false      // hovered / selected
+        readonly property bool tinted: tintable && root.notifIconColor === "accent"
+        readonly property color tintColor: IconTune.color("tasks", active ? "taskActive" : "normal")
         width: root.px(size)
         height: width
         radius: root.px(8)
@@ -2292,10 +2303,19 @@ function openApp(n) {
         Image {
             id: im
             anchors.fill: parent
+            visible: !th.tinted
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             sourceSize: Qt.size(th.width * 2, th.height * 2)
             source: th.src
+        }
+        MultiEffect {
+            anchors.fill: parent
+            source: im
+            visible: th.tinted && im.status === Image.Ready
+            colorization: 1.0
+            colorizationColor: th.tintColor
+            opacity: th.active ? 1 : 0.5
         }
         Text {
             anchors.centerIn: parent
@@ -2303,7 +2323,8 @@ function openApp(n) {
             text: th.glyph
             font.family: Theme.iconFont
             font.pixelSize: Math.round(th.width * 0.45)
-            color: Theme.text
+            color: th.tinted ? th.tintColor : Theme.text
+            opacity: th.tinted && !th.active ? 0.5 : 1
         }
     }
 
