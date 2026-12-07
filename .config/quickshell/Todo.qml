@@ -174,12 +174,15 @@ Scope {
                 done: e.done,
                 remindAt: e.remindAt,
                 notified: e.notified,
-                collapsed: e.collapsed
+                collapsed: e.collapsed,
+                category: e.category
             })
         }
         store.setText(JSON.stringify({
             menuSize: root.menuSize,
             textSize: root.textSize,
+            categories: root.categories,
+            activeCat: root.activeCat,
             offsetX: root.offsetX,
             offsetY: root.offsetY,
             items: out
@@ -196,7 +199,8 @@ Scope {
             done: false,
             remindAt: 0,
             notified: false,
-            collapsed: false
+            collapsed: false,
+            category: root.activeCat
         })
         saveTimer.restart()
         return true
@@ -213,7 +217,8 @@ Scope {
             done: false,
             remindAt: ts,
             notified: false,
-            collapsed: false
+            collapsed: false,
+            category: ""
         })
         saveTimer.restart()
         root.checkReminders()
@@ -244,7 +249,49 @@ Scope {
         todos.setProperty(i, "collapsed", !todos.get(i).collapsed)
         saveTimer.restart()
     }
+    // ---- categories ----
+    property var categories: []       // ["Work", "Home", ...]
+    property string activeCat: ""     // "" = All
 
+    function visibleCount() {
+        if (root.activeCat === "") return todos.count
+        var c = 0
+        for (var i = 0; i < todos.count; i++)
+            if (todos.get(i).category === root.activeCat) c++
+        return c
+    }
+
+    function setActiveCat(c) {
+        root.activeCat = c
+        saveTimer.restart()
+    }
+
+    function addCategory(name) {
+        name = name.trim()
+        if (name === "") return false
+        if (root.categories.indexOf(name) < 0) {
+            if (root.categories.length >= 12) return false
+            root.categories = root.categories.concat([name])
+        }
+        root.activeCat = name
+        saveTimer.restart()
+        return true
+    }
+
+    // notes in the deleted category are kept (they become uncategorized)
+    function removeCategory(name) {
+        for (var i = 0; i < todos.count; i++)
+            if (todos.get(i).category === name) todos.setProperty(i, "category", "")
+        root.categories = root.categories.filter(function (c) { return c !== name })
+        if (root.activeCat === name) root.activeCat = ""
+        saveTimer.restart()
+    }
+
+    function setCategory(i, c) {
+        if (i < 0 || i >= todos.count) return
+        todos.setProperty(i, "category", c)
+        saveTimer.restart()
+    }
     function removeTodo(i) {
         todos.remove(i)
         saveTimer.restart()
@@ -508,6 +555,10 @@ Scope {
                         root.menuSize = Math.max(60, Math.min(200, Math.round(data.menuSize)))
                     if (typeof data.textSize === "number")
                         root.textSize = Math.max(60, Math.min(200, Math.round(data.textSize)))
+                    if (Array.isArray(data.categories))
+                        root.categories = data.categories.filter(function (c) { return typeof c === "string" && c !== "" })
+                    if (typeof data.activeCat === "string" && root.categories.indexOf(data.activeCat) >= 0)
+                        root.activeCat = data.activeCat
                     if (typeof data.offsetX === "number") root.offsetX = data.offsetX
                     if (typeof data.offsetY === "number") root.offsetY = data.offsetY
                 }
@@ -519,7 +570,8 @@ Scope {
                             done: arr[i].done === true,
                             remindAt: typeof arr[i].remindAt === "number" ? arr[i].remindAt : 0,
                             notified: arr[i].notified === true,
-                            collapsed: arr[i].collapsed === true
+                            collapsed: arr[i].collapsed === true,
+                            category: typeof arr[i].category === "string" ? arr[i].category : ""
                         })
                 }
             } catch (e) {
@@ -559,20 +611,36 @@ Scope {
         property real ui: 1
         property real tx: 1
         property string label: ""
+        property bool active: false
+        property bool solid: false      // true = same background as the input / timer boxes
+        property bool square: false     // true = width equals height (icon buttons)
+        property bool danger: false     // red outline + red text (confirm actions)
+        property string fontFamily: ""  // optional, e.g. the Nerd Font for icons
+        property real glyphScale: 1     // < 1 makes the label smaller without changing the button size
         signal clicked()
 
-        height: Math.max(Math.round(24 * ui), chipText.implicitHeight + Math.round(8 * ui))
-        width: chipText.implicitWidth + Math.round(20 * ui)
+        // square chips ignore the glyph's own size, so "+" and the icons are always identical
+        height: chip.square
+                ? Math.max(Math.round(24 * ui), Math.round(11 * ui * tx) + Math.round(12 * ui))
+                : Math.max(Math.round(24 * ui), chipText.implicitHeight + Math.round(8 * ui))
+        width: chip.square ? height : chipText.implicitWidth + Math.round(20 * ui)
         radius: Math.round(8 * ui)
-        color: chipArea.containsMouse ? Theme.alpha(Theme.text, 0.18) : Theme.alpha(Theme.text, 0.08)
+        color: chip.solid ? Theme.bg
+             : chip.active ? Theme.alpha(Theme.accent, 0.35)
+             : chipArea.containsMouse ? Theme.alpha(Theme.text, 0.18) : Theme.alpha(Theme.text, 0.08)
+        // solid chips can't change shade, so they show state with a border instead
+        border.width: (chip.solid && (chip.active || chip.danger || chipArea.containsMouse)) ? 1 : 0
+        border.color: chip.danger ? Theme.danger
+                    : chip.active ? Theme.accent : Theme.alpha(Theme.text, 0.3)
         Behavior on color { ColorAnimation { duration: 120 } }
 
         Text {
             id: chipText
             anchors.centerIn: parent
             text: chip.label
-            font.pixelSize: Math.round(11 * chip.ui * chip.tx)
-            color: Theme.text
+            font.family: chip.fontFamily !== "" ? chip.fontFamily : Qt.application.font.family
+            font.pixelSize: Math.round(11 * chip.ui * chip.tx * chip.glyphScale)
+            color: chip.danger ? Theme.danger : Theme.text
         }
 
         MouseArea {
@@ -655,6 +723,7 @@ Scope {
 
                     // Height of the input box plus the gap below it.
                     readonly property real chromeH: inputBox.height + panelCol.spacing + timerBox.height + panelCol.spacing
+                                    + catBar.height + panelCol.spacing
                     // Where the panel's top / left edge will be once margin animations settle.
                     readonly property real targetTop: root.topGap + root.offsetY
                     readonly property real targetX: root.winW - (root.sideGap - root.offsetX) - root.cardWidth
@@ -807,6 +876,7 @@ Scope {
 
                             ChipBtn {
                                 id: modeBtn
+                                solid: true
                                 ui: root.ui
                                 tx: root.tx
                                 anchors.left: parent.left
@@ -897,7 +967,148 @@ Scope {
                                 onClicked: if (!tIn.readOnly) { tIn.forceActiveFocus(); tIn.selectAll() }
                             }
                         }
+                        // ---- category chips ----
+                        Flow {
+                            id: catBar
+                            width: parent.width
+                            spacing: root.px(6)
+                            property bool adding: false
+                            property bool confirmDel: false
 
+                            // cancel the confirmation after 3 s, or when another category is selected
+                            Timer {
+                                id: confirmTimer
+                                interval: 3000
+                                onTriggered: catBar.confirmDel = false
+                            }
+                            Connections {
+                                target: root
+                                function onActiveCatChanged() { catBar.confirmDel = false }
+                            }
+
+                            ChipBtn {
+                                solid: true
+                                ui: root.ui
+                                tx: root.tx
+                                label: "All"
+                                active: root.activeCat === ""
+                                onClicked: root.setActiveCat("")
+                            }
+
+                            Repeater {
+                                model: root.categories
+                                delegate: ChipBtn {
+                                    solid: true
+                                    required property var modelData
+                                    ui: root.ui
+                                    tx: root.tx
+                                    label: modelData
+                                    active: root.activeCat === modelData
+                                    onClicked: root.setActiveCat(root.activeCat === modelData ? "" : modelData)
+                                }
+                            }
+
+                            Rectangle {
+                                visible: catBar.adding
+                                width: root.px(120)
+                                height: root.px(24)
+                                radius: root.px(8)
+                                color: Theme.bg
+                                border.width: 1
+                                border.color: Theme.accent
+
+                                TextInput {
+                                    id: catIn
+                                    anchors.fill: parent
+                                    anchors.leftMargin: root.px(8)
+                                    anchors.rightMargin: root.px(8)
+                                    verticalAlignment: TextInput.AlignVCenter
+                                    font.pixelSize: root.fpx(11)
+                                    color: Theme.text
+                                    selectionColor: Theme.accent
+                                    selectedTextColor: Theme.bg
+                                    maximumLength: 24
+                                    clip: true
+
+                                    onActiveFocusChanged: if (!activeFocus && text === "") catBar.adding = false
+
+                                    Keys.onPressed: function (e) {
+                                        if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
+                                            e.accepted = true
+                                            root.addCategory(catIn.text)
+                                            catIn.text = ""
+                                            catBar.adding = false
+                                            input.forceActiveFocus()
+                                        } else if (e.key === Qt.Key_Escape) {
+                                            e.accepted = true
+                                            catIn.text = ""
+                                            catBar.adding = false
+                                            input.forceActiveFocus()
+                                        }
+                                    }
+
+                                    Text {
+                                        visible: catIn.text === ""
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: "Name…"
+                                        font.pixelSize: root.fpx(11)
+                                        color: Theme.textDim
+                                        opacity: 0.7
+                                    }
+                                }
+                            }
+
+                            ChipBtn {
+                                solid: true
+                                square: true
+                                ui: root.ui
+                                tx: root.tx
+                                label: "+"
+                                onClicked: {
+                                    catBar.adding = !catBar.adding
+                                    if (catBar.adding) Qt.callLater(function () { catIn.forceActiveFocus() })
+                                }
+                            }
+
+                            // delete (first click asks for confirmation)
+                            ChipBtn {
+                                visible: root.activeCat !== "" && !catBar.confirmDel
+                                solid: true
+                                square: true
+                                fontFamily: "JetBrainsMono Nerd Font"
+                                glyphScale: 0.9
+                                ui: root.ui
+                                tx: root.tx
+                                label: "\uea81"
+                                onClicked: { catBar.confirmDel = true; confirmTimer.restart() }
+                            }
+
+                            // confirm
+                            ChipBtn {
+                                visible: root.activeCat !== "" && catBar.confirmDel
+                                solid: true
+                                square: true
+                                danger: true
+                                ui: root.ui
+                                tx: root.tx
+                                label: "✓"
+                                onClicked: {
+                                    catBar.confirmDel = false
+                                    root.removeCategory(root.activeCat)
+                                }
+                            }
+
+                            // cancel
+                            ChipBtn {
+                                visible: root.activeCat !== "" && catBar.confirmDel
+                                solid: true
+                                square: true
+                                ui: root.ui
+                                tx: root.tx
+                                label: "✕"
+                                onClicked: catBar.confirmDel = false
+                            }
+                        }
                         Text {
                             visible: todos.count === 0
                             width: parent.width
@@ -957,8 +1168,11 @@ Scope {
                     // Topmost overlay for wheel shortcuts (see root.handleWheel).
                     // Plain scroll passes through. Starts below the drag strip so
                     // the strip keeps its cursor.
-                    WheelHandler {
-                        onWheel: event => root.handleWheel(event)
+                    MouseArea {
+                        anchors.fill: parent
+                        z: 40
+                        acceptedButtons: Qt.NoButton
+                        onWheel: wheel => root.handleWheel(wheel)
                     }
                 }
 
@@ -1027,7 +1241,7 @@ Scope {
                         panel.targetX, panel.targetTop, panel.chromeH,
                         root.winW, root.winH, root.cardWidth, root.rowHeight,
                         root.ui, root.tx, root.maxCols, root.overflowReversed,
-                        todos.count
+                        todos.count, root.activeCat
                     ].join("|")
                     onLayoutKeyChanged: scheduleLayout()
 
@@ -1094,7 +1308,7 @@ Scope {
 
                     function relayout() {
                         var n = todos.count
-                        if (n === 0 || root.winH <= 0 || root.winW <= 0) {
+                        if (n === 0 || root.visibleCount() === 0 || root.winH <= 0 || root.winW <= 0) {
                             slots = []
                             nCols = 0
                             blockH = 0
@@ -1110,9 +1324,12 @@ Scope {
                         var cw = root.cardWidth
                         var step = cw + colGap
 
-                        var hs = []
+                        var vis = []      // model indices of the notes shown in this category
+                        var hs = []       // their heights (same order as vis)
                         for (var i = 0; i < n; i++) {
+                            if (root.activeCat !== "" && todos.get(i).category !== root.activeCat) continue
                             var it = rep.itemAt(i)
+                            vis.push(i)
                             hs.push(it ? it.height : root.rowHeight)
                         }
 
@@ -1143,9 +1360,9 @@ Scope {
                         for (var c = 0; c < cols.length; c++) {
                             var yy = 0
                             for (var r = 0; r < cols[c].length; r++) {
-                                var idx = cols[c][r]
-                                sl[idx] = { x: dir * c * step, y: yy, col: c }
-                                yy += hs[idx] + gap
+                                var k = cols[c][r]
+                                sl[vis[k]] = { x: dir * c * step, y: yy, col: c }
+                                yy += hs[k] + gap
                             }
                             var h = Math.max(0, yy - gap)
                             if (c < 4) { cx[c] = dir * c * step; chs[c] = h }
@@ -1216,6 +1433,8 @@ Scope {
                                     required property real remindAt
                                     required property bool notified
                                     required property bool collapsed
+                                    required property string category
+                                    property bool tagging: false
 
                                     // reminder picker open?
                                     property bool picking: false
@@ -1225,7 +1444,8 @@ Scope {
                                     property bool placed: false
 
                                     // a collapsed note never shows the reminder picker
-                                    onCollapsedChanged: if (entry.collapsed) entry.picking = false
+                                    onCollapsedChanged: if (entry.collapsed) { entry.picking = false; entry.tagging = false }
+                                    onCategoryChanged: listBox.scheduleLayout()
 
                                     // position comes from the layout engine
                                     readonly property var slot: (entry.index >= 0 && entry.index < listBox.slots.length)
@@ -1418,9 +1638,39 @@ Scope {
                                             id: extras
                                             width: content.width
                                             // an empty Column would still add spacing to `content`
-                                            visible: entry.remindAt > 0 || entry.picking
+                                            visible: entry.remindAt > 0 || entry.picking || entry.tagging || entry.category !== ""
                                             spacing: root.px(6)
+                                            Text {
+                                                visible: entry.category !== ""
+                                                text: "#" + entry.category
+                                                font.pixelSize: root.fpx(10)
+                                                color: Theme.textDim
+                                            }
 
+                                            Flow {
+                                                visible: entry.tagging
+                                                width: parent.width
+                                                spacing: root.px(6)
+
+                                                ChipBtn {
+                                                    ui: root.ui
+                                                    tx: root.tx
+                                                    label: "None"
+                                                    active: entry.category === ""
+                                                    onClicked: { root.setCategory(entry.index, ""); entry.tagging = false }
+                                                }
+                                                Repeater {
+                                                    model: root.categories
+                                                    delegate: ChipBtn {
+                                                        required property var modelData
+                                                        ui: root.ui
+                                                        tx: root.tx
+                                                        label: modelData
+                                                        active: entry.category === modelData
+                                                        onClicked: { root.setCategory(entry.index, modelData); entry.tagging = false }
+                                                    }
+                                                }
+                                            }
                                             Text {
                                                 font.family: "JetBrainsMono Nerd Font"
                                                 visible: entry.remindAt > 0
@@ -1586,6 +1836,32 @@ Scope {
                                                     if (entry.picking)
                                                         Qt.callLater(function () { customInput.forceActiveFocus() })
                                                 }
+                                            }
+                                        }
+                                        Item {
+                                            id: tagBtn
+                                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                            width: root.px(22)
+                                            height: width
+                                            visible: !entry.collapsed
+
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: "#"
+                                                font.pixelSize: root.fpx(12)
+                                                color: Theme.textDim
+                                                opacity: (entry.tagging || entry.category !== "") ? 1
+                                                         : (hoverArea.containsMouse || tagArea.containsMouse) ? 0.9
+                                                         : 0.4
+                                                Behavior on opacity { NumberAnimation { duration: 120 } }
+                                            }
+
+                                            MouseArea {
+                                                id: tagArea
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: entry.tagging = !entry.tagging
                                             }
                                         }
                                         Item {

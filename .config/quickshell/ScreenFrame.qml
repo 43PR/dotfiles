@@ -261,7 +261,6 @@ QtObject {
             const realA = sA.tab > o + 0.5, realB = sB.tab > o + 0.5;
             const square = (realA && sA.extE && !realB) || (realB && sB.extS && !realA);
             Rc[i] = R * Math.min(rA, rB);
-            if (i === 2) console.log("CORNER bottom-left", "square", square, "Rc", Rc[i], "R", R, "rA", rA, "rB", rB, "bottomExtE", sA.extE, "leftExtS", sB.extS, "bottomTab", sA.tab, "leftTab", sB.tab);
         }
         for (let i = 0; i < 4; i++) {
             const e = order[i], s = p[e];

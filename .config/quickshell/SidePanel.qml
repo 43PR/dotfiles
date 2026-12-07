@@ -1896,16 +1896,16 @@ function openApp(n) {
                                             }
                                             IconBtn {
                                                 visible: history.count > 0
-                                                icon: "󰆴"
-                                                tip: "Clear all"
-                                                tint: root.cAccent
+                                                icon: "\uea81"
+                                                iconScale: 0.4  
+                                                tint: Theme.textDim
+                                                hoverTint: Theme.danger
                                                 rest: 0
                                                 hot: 0
                                                 onClicked: root.clearHistory()
                                             }
                                             IconBtn {
                                                 icon: "󰅖"
-                                                tip: "Close (Esc)"
                                                 tint: Theme.textDim
                                                 hoverTint: Theme.danger
                                                 restOpacity: 0.6
@@ -2043,17 +2043,6 @@ function openApp(n) {
                                                         color: Theme.textDim
                                                         text: rowItem.summary
                                                         k: root.ntx
-                                                    }
-                                                    IconBtn {
-                                                        id: hClear
-                                                        base: 20
-                                                        icon: "󰆴"
-                                                        tip: "Clear " + rowItem.groupName
-                                                        tint: root.cAccent
-                                                        rest: 0.0
-                                                        hot: 0.25
-                                                        anchors { right: parent.right; rightMargin: root.px(6); verticalCenter: parent.verticalCenter }
-                                                        onClicked: root.removeGroup(rowItem.groupName)
                                                     }
                                                 }
 
@@ -2207,7 +2196,6 @@ function openApp(n) {
                                                                     rest: 0.0
                                                                     icon: "󰅖"
                                                                     tip: "Remove"
-                                                                    tint: root.cAccent
                                                                     hot: 0.25
                                                                     onClicked: root.removeHistory(rowItem.hIndex)
                                                                 }
@@ -2323,6 +2311,7 @@ function openApp(n) {
         id: b
         property real base: 24
         property string icon: ""
+        property real iconScale: 0.54 
         property string tip: ""
         property color tint: Theme.text
         property real rest: 0.08
@@ -2341,7 +2330,7 @@ function openApp(n) {
             anchors.centerIn: parent
             text: b.icon
             font.family: Theme.iconFont
-            font.pixelSize: Math.round(b.width * 0.54)
+            font.pixelSize: Math.round(b.width * b.iconScale)
             color: area.containsMouse ? b.hoverTint : b.tint
             opacity: area.containsMouse ? 1 : b.restOpacity
             Behavior on color { ColorAnimation { duration: 120 } }

@@ -19,6 +19,19 @@ hl.window_rule({
     opacity = "1.0 override",
 })
 
+-- Quickshell media OSD in "window mode" (title set in FloatingWindow)
+hl.window_rule({
+    name = "mediaosd-window",
+    match = { title = "^mediaosd$" },
+    float = true,
+    center = true,
+    opacity = "1.0 override",   -- beats the class ".*" 0.9 rule above
+    -- Check these names on the wiki before enabling (I couldn't load it):
+    -- no_initial_focus = true,  -- don't steal focus when it appears
+    -- no_shadow = true,
+    -- border_size = 0,
+})
+
 hl.layer_rule({
     match = { namespace = "quickshell|sidepanel" },
     blur = true,

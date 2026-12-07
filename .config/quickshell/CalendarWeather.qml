@@ -411,13 +411,14 @@ Item {
                     const marks = {}
                     cw.reminders.forEach(r => {
                         const rd = new Date(r.ts)
-                        marks[new Date(rd.getFullYear(), rd.getMonth(), rd.getDate()).getTime()] = true
+                        const k = new Date(rd.getFullYear(), rd.getMonth(), rd.getDate()).getTime()
+                        marks[k] = (marks[k] || 0) + 1
                     })
                     return Array.from({ length: 42 }, (_, i) => {
                         const d = new Date(y, m, i - first + 1)
                         return {
                             ts: d.getTime(),
-                            hasRem: marks[d.getTime()] === true,
+                            remCount: marks[d.getTime()] || 0,
                             n: d.getDate(),
                             inMonth: d.getMonth() === m,
                             today: d.getFullYear() === ty && d.getMonth() === tm && d.getDate() === td
@@ -560,15 +561,20 @@ Item {
                                 color: dayCell.modelData.inMonth ? Theme.text : Theme.textFaint
                                 text: dayCell.modelData.n
                             }
-                            Rectangle {
-                                visible: dayCell.modelData.hasRem
-                                width: cw.px(4)
-                                height: width
-                                radius: width / 2
-                                color: cw.accent
+                            Row {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 anchors.bottom: parent.bottom
                                 anchors.bottomMargin: cw.px(3)
+                                spacing: cw.px(2)
+                                Repeater {
+                                    model: Math.min(dayCell.modelData.remCount, 4)
+                                    delegate: Rectangle {
+                                        width: cw.px(2)
+                                        height: width
+                                        radius: width / 2
+                                        color: Theme.text
+                                    }
+                                }
                             }
                             MouseArea {
                                 anchors.fill: parent
