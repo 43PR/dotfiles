@@ -17,6 +17,24 @@ Scope {
     property string kbLayout: ""         // xkb description, e.g. "English (US)"
     property string kbDevice: ""         // keyboard device name
     property double kbLastShown: 0
+    property string kbCurrent: ""        // last layout seen, shown or not
+
+    // read the current layout at startup
+    Process {
+        command: ["hyprctl", "devices", "-j"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const kbs = JSON.parse(text).keyboards
+                    const kb = kbs.find(d => d.main) || kbs[0]
+                    if (kb && !root.kbCurrent) root.kbCurrent = kb.active_keymap
+                } catch (e) {
+                    console.warn("osd: could not read keyboard layout:", e)
+                }
+            }
+        }
+    }
     property string ocrState: ""         // "working" | "done" | "empty" | "cancelled"
     property bool micMuted: false        // used when kind === "mic"
     property string ocrText: ""
@@ -375,7 +393,10 @@ Scope {
             const data = String(event.data)
             const comma = data.indexOf(",")
             if (comma < 0) return
-            root.showKeyboard(data.substring(0, comma), data.substring(comma + 1))
+            const layout = data.substring(comma + 1)
+            if (layout === root.kbCurrent) return
+            root.kbCurrent = layout
+            root.showKeyboard(data.substring(0, comma), layout)
         }
     }
 

@@ -166,14 +166,18 @@ QtObject {
             // bars meet in one full-size rounded corner with room for the flares.
             if (aBar && bBar && oa.length > 0 && A.len - oa[oa.length - 1].b < B.tab + k) {
                 A.alignE = true;
-                if (order[(i + 1) % 4] === "left" || order[(i + 1) % 4] === "right") B.spans.push({ a: 0, b: stubLen(B, A), sec: "corner" });
+                if ((order[(i + 1) % 4] === "left" || order[(i + 1) % 4] === "right")
+                    && B.spans.some(v => v.a - stubLen(B, A) <= reach))
+                    B.spans.push({ a: 0, b: stubLen(B, A), sec: "corner" });
                 const last = A.spans[A.spans.length - 1];
                 last.a = Math.max(0, Math.min(last.a, A.len - stubLen(A, B)));
             }
             // B's corner section inside A's strip -> A gets a stub at its end
             if (aBar && bBar && ob.length > 0 && ob[0].a < A.tab + k) {
                 B.alignS = true;
-                if (order[i] === "left" || order[i] === "right") A.spans.push({ a: A.len - stubLen(A, B), b: A.len, sec: "corner" });
+                if ((order[i] === "left" || order[i] === "right")
+                    && A.spans.some(v => A.len - stubLen(A, B) - v.b <= reach))
+                    A.spans.push({ a: A.len - stubLen(A, B), b: A.len, sec: "corner" });
                 const first = B.spans[0];
                 first.b = Math.min(B.len, Math.max(first.b, stubLen(B, A)));
             }

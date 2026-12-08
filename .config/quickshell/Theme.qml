@@ -8,7 +8,7 @@ QtObject {
     id: root
 
     property int radius: 10
-    property real tiltStrength: 7
+    property real tiltStrength: 4
     property real settingsScale: 1.0
     property bool settingsBorder: true
     property string fontFamily: "JetBrains Mono"

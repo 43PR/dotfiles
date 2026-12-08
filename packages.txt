@@ -108,7 +108,6 @@ papirus-icon-theme
 gnome-themes-extra
 papirus-folders
 nwg-look
-vimix-cursors 
 
 # --------------------------------------------------
 # Media / Video Tools

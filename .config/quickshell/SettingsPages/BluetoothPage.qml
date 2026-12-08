@@ -32,14 +32,14 @@ Item {
     }
 
     function setDiscovering(on) {
-        if (!page.adapter || !page.powered)
+        if (!page.adapter || !page.powered || (on && BluetoothState.linkBusy))
             return
         page.adapter.discovering = on
     }
 
     // Restart discovery: stop, then start again after a short pause.
     function rescan() {
-        if (!page.adapter || !page.powered || rescanTimer.running)
+        if (!page.adapter || !page.powered || rescanTimer.running || BluetoothState.linkBusy)
             return
         page.adapter.discovering = false
         setStatus("Refreshing devices...")
@@ -72,9 +72,20 @@ Item {
             return
         }
 
+        if (dev.pairing) return
+
         setDiscovering(false)
-        setStatus("Connecting to " + name + "...")
         delete BluetoothState.reconnectBackoff[dev.address]   // manual attempt resets auto-retry
+
+        if (!BluetoothState.isPaired(dev)) {
+            if (BluetoothState.pairDevice(dev))
+                setStatus("Pairing with " + name + "...")
+            else
+                setStatus("Another device is still pairing")
+            return
+        }
+
+        setStatus("Connecting to " + name + "...")
         dev.trusted = true
         dev.connect()
     }
@@ -83,7 +94,7 @@ Item {
         if (!dev) return
 
         BluetoothState.markRemoved(dev)
-
+        if (dev.pairing) dev.cancelPair()
         if (dev.state === BluetoothDeviceState.Connected ||
             dev.state === BluetoothDeviceState.Connecting ||
             dev.state === BluetoothDeviceState.Disconnecting) {
@@ -105,14 +116,14 @@ Item {
         case BluetoothDeviceState.Disconnecting:
             return "DISCONNECTING..."
         default:
-            return "CONNECT"
+            return BluetoothState.isPaired(dev) ? "CONNECT" : "PAIR"
         }
     }
 
     function deviceSubtitle(dev) {
         var parts = [dev.address]
         if (dev.state === BluetoothDeviceState.Connected) parts.push("connected")
-        else if (dev.paired) parts.push("paired")
+        else if (BluetoothState.isPaired(dev)) parts.push("paired")
         return parts.join("  •  ")
     }
 
@@ -294,13 +305,18 @@ Item {
         id: discoveryRetryTimer
         interval: 1500
         repeat: true
-        running: page.visible && page.powered && BluetoothState.wantPower !== "off"
+        running: page.visible && page.powered && BluetoothState.wantPower !== "off" && !BluetoothState.linkBusy
         onTriggered: {
             if (page.adapter && page.powered && !page.adapter.discovering && !rescanTimer.running)
                 page.adapter.discovering = true
         }
     }
-
+    Connections {
+        target: BluetoothState
+        function onPairingFinished(name, ok) {
+            page.setStatus(ok ? "Paired with " + name : "Pairing failed: " + name)
+        }
+    }
     // ── Discovery lifecycle ───────────────────────────────────
     onVisibleChanged: setDiscovering(page.visible && page.powered)
     onPoweredChanged: setDiscovering(page.visible && page.powered)

@@ -260,7 +260,15 @@ Scope {
             h[it.payload.id] = Date.now();
             history = h;
             histFile.setText(JSON.stringify(h));
-            it.payload.execute();
+            if (it.payload.runInTerminal) {
+                // Terminal=true apps (btop, htop, ncdu...) need a terminal to run in
+                Quickshell.execDetached(["sh", "-c",
+                    'for t in "$TERMINAL" kitty foot alacritty ghostty konsole xterm; do '
+                    + 'command -v "$t" >/dev/null 2>&1 && exec "$t" -e "$@"; done',
+                    "sh"].concat(it.payload.command));
+            } else {
+                it.payload.execute();
+            }
             break;
         }
         case "window": it.payload.activate(); break;

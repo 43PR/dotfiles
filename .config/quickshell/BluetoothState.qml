@@ -27,6 +27,74 @@ Singleton {
     property int settleMs: 6000
     property int reconnectMaxTries: 4
 
+    // ---- pairing -----------------------------------------------------------
+    property string pairingAddress: ""
+    property real pairingStartedAt: 0
+    signal pairingFinished(string name, bool ok)
+
+    // true while any device is pairing or connecting
+    readonly property bool linkBusy: {
+        if (root.pairingAddress !== "")
+            return true
+        var devs = root.deviceList()
+        for (var i = 0; i < devs.length; i++) {
+            if (devs[i].pairing || devs[i].state === BluetoothDeviceState.Connecting)
+                return true
+        }
+        return false
+    }
+
+    function isPaired(dev) {
+        return !!dev && (dev.paired || dev.bonded)
+    }
+
+    function pairDevice(dev) {
+        if (!dev || !root.adapter || root.pairingAddress !== "")
+            return false
+        root.pairingAddress = dev.address
+        root.pairingStartedAt = Date.now()
+        root.adapter.discovering = false
+        dev.pair()
+        return true
+    }
+
+    // Lives here so pairing still completes if the settings page is closed.
+    Timer {
+        interval: 500
+        repeat: true
+        running: root.pairingAddress !== ""
+        onTriggered: {
+            var devs = root.deviceList()
+            var d = null
+            for (var i = 0; i < devs.length; i++) {
+                if (devs[i].address === root.pairingAddress)
+                    d = devs[i]
+            }
+            if (!d) {
+                root.pairingAddress = ""
+                return
+            }
+
+            var elapsed = Date.now() - root.pairingStartedAt
+            if (d.pairing) {
+                if (elapsed > 60000 || !root.powered)
+                    d.cancelPair()
+                return
+            }
+
+            var ok = root.isPaired(d)
+            if (!ok && elapsed < 3000)
+                return
+
+            root.pairingAddress = ""
+            if (ok) {
+                d.trusted = true
+                if (d.state === BluetoothDeviceState.Disconnected && !root.reconnectPaused)
+                    d.connect()
+            }
+            root.pairingFinished(d.name || d.address, ok)
+        }
+    }
     // ---- persisted power state (single source of truth) -------------------
     property string wantPower: ""         // "on" | "off" | "" (unknown / never set)
     property bool powerRestored: false
@@ -221,7 +289,7 @@ Singleton {
     }
 
     function reconnectRemembered() {
-        if (!root.stateLoaded || !root.adapter || !root.powered || root.reconnectPaused)
+        if (!root.stateLoaded || !root.adapter || !root.powered || root.reconnectPaused || root.pairingAddress !== "")
             return
         var now = Date.now()
         var devs = root.deviceList()
@@ -250,7 +318,8 @@ Singleton {
                 delay: delay,
                 tries: (b ? b.tries : 0) + 1
             }
-            d.trusted = true
+            if (root.isPaired(d))
+                d.trusted = true
             d.connect()
         }
     }

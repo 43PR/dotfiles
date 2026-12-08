@@ -82,6 +82,20 @@ Item {
     property real fetchedAt: 0
     property bool ready: false
 
+    property var daily: []                    // [{ date, code, max, min, feels, rain, wind, hum }]
+    property int selDay: 0                    // 0 = today (live conditions)
+    property int dayPage: 0
+    readonly property int pageCount: Math.max(1, Math.ceil(daily.length / 5))
+    readonly property var sel: selDay > 0 && selDay < daily.length ? daily[selDay] : null
+    readonly property int shownCode: sel ? sel.code : code
+    readonly property bool shownDay: sel ? true : isDay
+
+    function dayDate(s) {
+        const p = String(s).split("-")
+        return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]))
+    }
+    function turnPage(step) { dayPage = Math.max(0, Math.min(pageCount - 1, dayPage + step)) }
+
     // from bar-state.json (same settings as the bar's weather module)
     property bool useF: false
     property string city: ""
@@ -95,11 +109,11 @@ Item {
         85: "Snow showers", 86: "Snow showers", 95: "Thunderstorm", 96: "Thunderstorm", 99: "Thunderstorm"
     })
     readonly property string condText: {
-    if (code === 0) return isDay ? "Sunny" : "Clear"
-    if (code === 1) return isDay ? "Mostly sunny" : "Mostly clear"
-    if (code === 3) return "Cloudy"
-    return wxNames[code] ?? ""
-}
+        if (shownCode === 0) return shownDay ? "Sunny" : "Clear"
+        if (shownCode === 1) return shownDay ? "Mostly sunny" : "Mostly clear"
+        if (shownCode === 3) return "Cloudy"
+        return wxNames[shownCode] ?? ""
+    }
     readonly property string windText: Math.round(useF ? windKmh * 0.621371 : windKmh) + (useF ? " mph" : " km/h")
 
     function glyphFor(c, day) {
@@ -130,7 +144,8 @@ Item {
             const o = JSON.parse(cacheFile.text())
             if (!o || typeof o.at !== "number" || !Array.isArray(o.hourly) || o.hourly.length === 0) return
             if (Date.now() - o.at > 6 * 3600 * 1000) return
-            fetchedAt = o.at
+            daily = Array.isArray(o.daily) ? o.daily : []
+            fetchedAt = daily.length ? o.at : 0
             geoCity = String(o.city ?? "")
             haveGeo = typeof o.lat === "number" && typeof o.lon === "number"
             lat = o.lat ?? 0
@@ -152,7 +167,7 @@ Item {
             cacheFile.setText(JSON.stringify({
                 at: fetchedAt, city: geoCity, lat: lat, lon: lon, loc: loc,
                 tempC: tempC, feelsC: feelsC, humidity: humidity, windKmh: windKmh,
-                rainPct: rainPct, code: code, isDay: isDay, hourly: hourly
+                rainPct: rainPct, code: code, isDay: isDay, hourly: hourly, daily: daily
             }))
         } catch (e) {}
     }
@@ -179,6 +194,21 @@ Item {
         isDay = c.is_day === 1
         rainPct = Math.round(h.precipitation_probability[i0] ?? 0)
         hourly = out
+        const d = j.daily
+        daily = d.time.map((date, i) => {
+            const hum = h.relative_humidity_2m.slice(i * 24, i * 24 + 24).filter(v => v !== null)
+            return {
+                date: date,
+                temps: h.temperature_2m.slice(i * 24, i * 24 + 24).filter((v, n) => n % 3 === 0 && v !== null),
+                code: d.weather_code[i],
+                max: d.temperature_2m_max[i],
+                min: d.temperature_2m_min[i],
+                feels: d.apparent_temperature_max[i],
+                rain: d.precipitation_probability_max[i] ?? 0,
+                wind: d.wind_speed_10m_max[i],
+                hum: hum.length ? Math.round(hum.reduce((a, b) => a + b, 0) / hum.length) : 0
+            }
+        }).filter(e => e.max !== null && e.min !== null)
         fetchedAt = Date.now()
         wxState = "ok"
     }
@@ -196,7 +226,7 @@ Item {
         if (!fresh) refresh()
     }
 
-    onActiveChanged: if (active) maybeRefresh()
+    onActiveChanged: if (active) { selDay = 0; dayPage = 0; maybeRefresh() }
     Component.onCompleted: { readBar(); readCache(); ready = true; maybeRefresh() }
 
     FileView {
@@ -243,8 +273,9 @@ Item {
         command: ["curl", "-sf", "-m", "15",
                   "https://api.open-meteo.com/v1/forecast?latitude=" + cw.lat + "&longitude=" + cw.lon
                   + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day"
-                  + "&hourly=temperature_2m,weather_code,precipitation_probability,is_day"
-                  + "&forecast_days=2&timezone=auto"]
+                  + "&hourly=temperature_2m,weather_code,precipitation_probability,is_day,relative_humidity_2m"
+                  + "&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,precipitation_probability_max,wind_speed_10m_max"
+                  + "&forecast_days=15&timezone=auto"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -279,7 +310,11 @@ Item {
     WheelHandler {
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         acceptedModifiers: Qt.ControlModifier
-        onWheel: e => cw.monthOffsetRequested(cw.monthOffset + (e.angleDelta.y > 0 ? -1 : 1))
+        onWheel: e => {
+            const step = e.angleDelta.y > 0 ? -1 : 1
+            if (cw.showWx) cw.turnPage(step)
+            else cw.monthOffsetRequested(cw.monthOffset + step)
+        }
     }
 
     // ───────────────────────── reusable bits ─────────────────────────
@@ -360,7 +395,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             spacing: cw.px(1)
             Lbl { sz: 16; font.bold: true; text: st.value }
-            Lbl { sz: 10; color: Theme.textDim; font.letterSpacing: 1; text: st.label }
+            Lbl { sz: 11; color: Theme.textDim; text: st.label }
         }
     }
 
@@ -402,8 +437,53 @@ Item {
 
                 readonly property int firstDay: cw.weekMonday ? 1 : 0
                 readonly property int cellW: Math.floor(width / 7)
-                readonly property int cellH: cw.px(28)
-                readonly property date view: new Date(cw.now.getFullYear(), cw.now.getMonth() + cw.monthOffset, 1)
+                readonly property int cellH: cw.px(32)
+                // the month on screen; lags behind cw.monthOffset until the old grid has slid out
+                property int shownOffset: 0
+                property int slideDir: 1
+                property bool slidingOut: false
+                Component.onCompleted: shownOffset = cw.monthOffset
+
+                readonly property date view: new Date(cw.now.getFullYear(), cw.now.getMonth() + shownOffset, 1)
+
+                Connections {
+                    target: cw
+                    function onMonthOffsetChanged() {
+                        // panel closed or weather showing: switch without animating
+                        if (!cw.active || cw.showWx) {
+                            monthAnim.stop()
+                            calView.slidingOut = false
+                            calView.shownOffset = cw.monthOffset
+                            monthGrid.x = 0
+                            monthGrid.opacity = 1
+                            return
+                        }
+                        // already sliding out: it will pick up the newest month
+                        if (calView.slidingOut || cw.monthOffset === calView.shownOffset) return
+                        calView.slideDir = cw.monthOffset > calView.shownOffset ? 1 : -1
+                        calView.slidingOut = true
+                        monthAnim.restart()
+                    }
+                }
+
+                SequentialAnimation {
+                    id: monthAnim
+                    ParallelAnimation {
+                        NumberAnimation { target: monthGrid; property: "x"; to: -calView.slideDir * calView.width; duration: cw.animMs * 0.6; easing.type: Easing.InCubic }
+                        NumberAnimation { target: monthGrid; property: "opacity"; to: 0; duration: cw.animMs * 0.6 }
+                    }
+                    ScriptAction {
+                        script: {
+                            calView.shownOffset = cw.monthOffset
+                            calView.slidingOut = false
+                            monthGrid.x = calView.slideDir * calView.width
+                        }
+                    }
+                    ParallelAnimation {
+                        NumberAnimation { target: monthGrid; property: "x"; to: 0; duration: cw.animMs; easing.type: Easing.OutCubic }
+                        NumberAnimation { target: monthGrid; property: "opacity"; to: 1; duration: cw.animMs }
+                    }
+                }
                 readonly property var cells: {
                     const first = (view.getDay() - firstDay + 7) % 7
                     const y = view.getFullYear(), m = view.getMonth()
@@ -414,7 +494,9 @@ Item {
                         const k = new Date(rd.getFullYear(), rd.getMonth(), rd.getDate()).getTime()
                         marks[k] = (marks[k] || 0) + 1
                     })
-                    return Array.from({ length: 42 }, (_, i) => {
+                    const days = new Date(y, m + 1, 0).getDate()
+                    const count = Math.max(35, Math.ceil((first + days) / 7) * 7)
+                    return Array.from({ length: count }, (_, i) => {
                         const d = new Date(y, m, i - first + 1)
                         return {
                             ts: d.getTime(),
@@ -521,7 +603,13 @@ Item {
                 }
 
                 // day grid
+                Item {
+                width: parent.width
+                height: monthGrid.implicitHeight - cw.px(2)
+                clip: true
+
                 Grid {
+                    id: monthGrid
                     columns: 7
                     Repeater {
                         model: calView.cells
@@ -533,10 +621,11 @@ Item {
 
                             Rectangle {
                                 visible: dayCell.modelData.today
-                                anchors.fill: parent
-                                anchors.margins: 2
+                                anchors.centerIn: parent
+                                width: Math.min(parent.width, parent.height) - 4
+                                height: width
                                 radius: Theme.radius
-                                color: Theme.alpha(cw.accent, 0.2)
+                                color: "transparent"
                                 border.width: 1
                                 border.color: cw.accent
                             }
@@ -547,8 +636,9 @@ Item {
                                 scale: picked ? 1 : 0.7
                                 Behavior on opacity { NumberAnimation { duration: cw.animMs * 0.7 } }
                                 Behavior on scale { NumberAnimation { duration: cw.animMs; easing.type: Easing.OutBack } }
-                                anchors.fill: parent
-                                anchors.margins: 2
+                                anchors.centerIn: parent
+                                width: Math.min(parent.width, parent.height) - 4
+                                height: width
                                 radius: Theme.radius
                                 color: "transparent"
                                 border.width: 1
@@ -587,6 +677,8 @@ Item {
                             }
                         }
                     }
+                }
+
                 }
 
                 // reminders for the selected day
@@ -723,7 +815,7 @@ Item {
                     visible: cw.wxOk
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width
-                    spacing: cw.px(16)
+                    spacing: cw.px(6)
 
                     // ---- current conditions + stats ----
                     Item {
@@ -741,21 +833,21 @@ Item {
                                 spacing: cw.px(14)            // space between the icon and the temperature
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: cw.glyphFor(cw.code, cw.isDay)
+                                    text: cw.glyphFor(cw.shownCode, cw.shownDay)
                                     font.family: Theme.iconFont
                                     font.pixelSize: cw.px(34)
                                     color: Theme.text
                                 }
                                 Column {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    Lbl { sz: 30; font.bold: true; text: cw.fmtT(cw.tempC) }
-                                    Lbl { sz: 10; color: Theme.textDim; text: cw.condText }
+                                    Lbl { sz: 30; font.bold: true; text: cw.fmtT(cw.sel ? cw.sel.max : cw.tempC) }
+                                    Lbl { sz: 12; color: Theme.textDim; text: cw.condText }
                                 }
                             }
                             Lbl {
                                 visible: cw.showCity
                                 width: parent.width
-                                sz: 11
+                                sz: 12
                                 color: Theme.textDim
                                 text: cw.loc !== "" ? cw.loc : cw.city
                             }
@@ -768,45 +860,63 @@ Item {
                             columns: 2
                             columnSpacing: cw.px(14)
                             rowSpacing: cw.px(8)
-
-                            Stat { glyph: "\uDB81\uDD9D"; value: cw.windText; label: "WIND" }
-                            Stat { glyph: "\uDB81\uDD8E"; value: cw.humidity + "%"; label: "HUMIDITY" }
-                            Stat { glyph: "\uDB81\uDD97"; value: cw.rainPct + "%"; label: "RAIN" }
-                            Stat { glyph: "\uDB81\uDD0F"; value: cw.fmtT(cw.feelsC); label: "FEELS" }
+                            Stat { glyph: "\uDB81\uDD9D"; value: Math.round((cw.sel ? cw.sel.wind : cw.windKmh) * (cw.useF ? 0.621371 : 1)) + (cw.useF ? " mph" : " km/h"); label: "WIND" }
+                            Stat { glyph: "\uDB81\uDD8E"; value: (cw.sel ? cw.sel.hum : cw.humidity) + "%"; label: "HUMIDITY" }
+                            Stat { glyph: "\uDB81\uDD97"; value: (cw.sel ? cw.sel.rain : cw.rainPct) + "%"; label: "RAIN" }
+                            Stat { glyph: "\uDB81\uDD0F"; value: cw.fmtT(cw.sel ? cw.sel.feels : cw.feelsC); label: "FEELS" }
                         }
                     }
-
-                    // ---- next 16 hours (every 2 hours) ----
+                    // ---- temperature graph (next 16 hours) ----
                     Item {
                         id: chart
                         width: parent.width
-                        height: cw.px(128)
+                        height: Math.max(cw.fs(12) + cw.px(48), wxView.height - topRow.height - dayStrip.height - wxCol.spacing * 2)
 
-                        readonly property real labelH: cw.px(26)
-                        readonly property real topPad: cw.px(16)
-                        readonly property real plotH: Math.max(cw.px(10), height - topPad - labelH - cw.px(8))
-                        readonly property int n: cw.hourly.length
+                        readonly property real topPad: cw.fs(12) + cw.px(8)
+                        readonly property real plotH: Math.max(cw.px(10), height - topPad - cw.px(6))
+                        readonly property var goal: cw.sel && cw.sel.temps ? cw.sel.temps : cw.hourly.map(e => e.t)
+                        property var fromVals: []
+                        property var toVals: []
+                        property real k: 1
+                        readonly property var vals: toVals.map((v, i) => {
+                            const a = fromVals[i] ?? v
+                            return a + (v - a) * k
+                        })
+                        readonly property int n: vals.length
+
+                        Component.onCompleted: { fromVals = goal; toVals = goal }
+                        onGoalChanged: {
+                            const start = vals.length ? vals.slice() : goal
+                            morph.stop()
+                            fromVals = start
+                            k = 0
+                            toVals = goal
+                            morph.start()
+                        }
+                        NumberAnimation {
+                            id: morph
+                            target: chart
+                            property: "k"
+                            from: 0
+                            to: 1
+                            duration: cw.animMs * 1.5
+                            easing.type: Easing.InOutCubic
+                        }
                         readonly property real colW: n > 0 ? width / n : width
 
-                        // point positions; the curve is centred vertically when the range is small
                         readonly property var pts: {
-                            const a = cw.hourly
+                            const a = vals
                             if (a.length === 0) return []
-                            let lo = a[0].t, hi = a[0].t
-                            for (let i = 1; i < a.length; i++) {
-                                lo = Math.min(lo, a[i].t)
-                                hi = Math.max(hi, a[i].t)
-                            }
+                            const lo = Math.min(...a), hi = Math.max(...a)
                             const span = hi - lo
                             const den = Math.max(span, 4)
                             const offset = (plotH - span / den * plotH) / 2
                             return a.map((e, i) => ({
                                 x: (i + 0.5) * colW,
-                                y: topPad + offset + (hi - e.t) / den * plotH
+                                y: topPad + offset + (hi - e) / den * plotH
                             }))
                         }
 
-                        // smooth line: horizontal tangents at every point
                         readonly property string pathStr: {
                             const p = pts
                             if (p.length < 2) return ""
@@ -834,7 +944,7 @@ Item {
 
                         // marker on the current hour
                         Rectangle {
-                            visible: chart.pts.length > 0
+                            visible: !cw.sel && chart.pts.length > 0
                             width: cw.px(6)
                             height: width
                             radius: width / 2
@@ -843,41 +953,82 @@ Item {
                             y: chart.pts.length > 0 ? chart.pts[0].y - height / 2 : 0
                         }
 
+                        // temperature above each point
                         Repeater {
-                            model: cw.hourly
-                            delegate: Item {
-                                id: hc
-                                required property var modelData
+                            model: chart.n
+                            delegate: Lbl {
                                 required property int index
                                 readonly property var pt: chart.pts[index] ?? ({ x: 0, y: 0 })
                                 x: index * chart.colW
+                                y: pt.y - height - cw.px(4)
                                 width: chart.colW
-                                height: chart.height
+                                horizontalAlignment: Text.AlignHCenter
+                                sz: 12
+                                font.bold: !cw.sel && index === 0
+                                color: !cw.sel && index === 0 ? Theme.text : Theme.textDim
+                                text: cw.fmtT(chart.vals[index] ?? 0)
+                            }
+                        }
+                    }
 
-                                Lbl {
-                                    width: parent.width
-                                    horizontalAlignment: Text.AlignHCenter
-                                    y: hc.pt.y - height - cw.px(4)
-                                    sz: 9
-                                    font.bold: hc.index === 0
-                                    color: hc.index === 0 ? Theme.text : Theme.textDim
-                                    text: cw.fmtT(hc.modelData.t)
-                                }
-                                Text {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    y: chart.height - chart.labelH + cw.px(1)
-                                    text: cw.glyphFor(hc.modelData.code, hc.modelData.day)
-                                    font.family: Theme.iconFont
-                                    font.pixelSize: cw.px(12)
-                                    color: Theme.textDim
-                                }
-                                Lbl {
-                                    width: parent.width
-                                    horizontalAlignment: Text.AlignHCenter
-                                    y: chart.height - height
-                                    sz: 8
-                                    color: Theme.textDim
-                                    text: cw.hourLabel(hc.modelData.h)
+                    Item {
+                        id: dayStrip
+                        readonly property int cell: Math.floor(parent.width / 5)
+                        width: cell * 5
+                        height: cell
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        clip: true
+
+                        Row {
+                            x: -cw.dayPage * dayStrip.width
+                            Behavior on x { NumberAnimation { duration: cw.animMs; easing.type: Easing.OutCubic } }
+
+                            Repeater {
+                                model: cw.daily
+                                delegate: Item {
+                                    id: dc
+                                    required property var modelData
+                                    required property int index
+                                    width: dayStrip.cell
+                                    height: dayStrip.cell
+
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        anchors.margins: 2
+                                        radius: Theme.radius
+                                        color: "transparent"
+                                        border.width: (cw.selDay === dc.index || dc.index === 0) ? 1 : 0
+                                        border.color: dc.index === 0 ? cw.accent : Theme.alpha(Theme.text, 0.5)
+                                    }
+                                    Column {
+                                        anchors.centerIn: parent
+                                        spacing: 0
+
+                                        Lbl {
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            sz: 11
+                                            color: Theme.textDim
+                                            text: cw.cs(Qt.formatDate(cw.dayDate(dc.modelData.date), "ddd"))
+                                        }
+                                        Text {
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            text: cw.glyphFor(dc.modelData.code, true)
+                                            font.family: Theme.iconFont
+                                            font.pixelSize: cw.px(17)
+                                            color: Theme.text
+                                        }
+                                        Lbl {
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            sz: 11
+                                            font.bold: true
+                                            text: cw.fmtT(dc.modelData.max)
+                                        }
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: cw.selDay = dc.index
+                                    }
                                 }
                             }
                         }
@@ -887,4 +1038,3 @@ Item {
         }
     }
 }
-

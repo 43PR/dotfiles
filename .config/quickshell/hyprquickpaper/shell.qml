@@ -22,15 +22,17 @@ PanelWindow {
     // mult/dec/unit only affect how the value is *displayed*.
     readonly property var numSpec: ({
         tileCount:          { min: 3,    max: 20,   def: 10,   step: 1,    dec: 0, mult: 1,   unit: "" },
+        tileWidth:          { min: 0.3,  max: 2,    def: 1.0,  step: 0.05, dec: 0, mult: 100, unit: "%" },
+        tileHeight:         { min: 0.3,  max: 2,    def: 1.0,  step: 0.05, dec: 0, mult: 100, unit: "%" },
         globalScale:        { min: 0.5,  max: 1.5,  def: 1.0,  step: 0.05, dec: 0, mult: 100, unit: "%" },
         zoomScale:          { min: 0.3,  max: 1.2,  def: 0.4,  step: 0.05, dec: 0, mult: 100, unit: "%" },
         edgeScale:          { min: 0.1,  max: 1.0,  def: 0.7,  step: 0.05, dec: 0, mult: 100, unit: "%" },
         edgeSpacing:        { min: -200, max: 600,  def: 130,  step: 5,   dec: 0, mult: 1,   unit: " px" },
         edgeCurve:          { min: 1,    max: 4,    def: 1,    step: 0.25, dec: 2, mult: 1,   unit: "" },
-        baseSpacing:        { min: 0,    max: 100,  def: 0,    step: 2,    dec: 0, mult: 1,   unit: " px" },
+        baseSpacing:        { min: -100,    max: 100,  def: 0,    step: 2,    dec: 0, mult: 1,   unit: " px" },
         skewFactor:         { min: -0.5, max: 0.5,  def: 0,    step: 0.05, dec: 2, mult: 1,   unit: "" },
-        shadowOpacity:      { min: 0,    max: 1,    def: 0.4,  step: 0.05, dec: 0, mult: 100, unit: "%" },
-        sizeCurve:          { min: 0.5,  max: 3,    def: 1.75, step: 0.25, dec: 2, mult: 1,   unit: "" },
+        shadowOpacity:      { min: 0,    max: 1,    def: 0.2,  step: 0.05, dec: 0, mult: 100, unit: "%" },
+        sizeCurve:          { min: 0.5,  max: 3,    def: 2.75, step: 0.25, dec: 2, mult: 1,   unit: "" },
         tiltAngle:          { min: -80,  max: 80,   def: -25,  step: 5,    dec: 0, mult: 1,   unit: "°" },
         tiltDepth:          { min: 1,    max: 8,    def: 3,    step: 0.5,  dec: 1, mult: 1,   unit: "×" },
         tiltCurve:          { min: 1,    max: 3,    def: 1.25, step: 0.25, dec: 2, mult: 1,   unit: "" },
@@ -51,12 +53,24 @@ PanelWindow {
 
     readonly property var resizeModes: ["fill", "fit", "stretch", "center"]
     readonly property string resizeDefault: "fill"
+    readonly property var layoutModes: ["horizontal", "vertical"]
+
+    readonly property string layoutDefault: "horizontal"
+    property string layoutMode: layoutDefault
+    readonly property int lanesDefault: 1
+    property int lanes: lanesDefault        // 1 or 2 rows (horizontal) / columns (vertical)
     property string resize: resizeDefault
+    readonly property bool vertical: layoutMode === "vertical"
+    // Length and scale along the scrolling direction
+    readonly property real axisLen: vertical ? Screen.height : Screen.width
+    readonly property real axisU: axisLen / 1920
 
     // tileCount follows config.json (number_of_pictures) until you change it in the menu.
     property real tileCount: configs.number_of_pictures
     // Scales the whole carousel (tiles, gaps, edge pull-in, tilt) around the screen center.
     property real globalScale: numSpec.globalScale.def
+    property real tileWidth: numSpec.tileWidth.def     // screen-horizontal tile size multiplier
+    property real tileHeight: numSpec.tileHeight.def   // screen-vertical tile size multiplier
     property real zoomScale: numSpec.zoomScale.def
     property real edgeScale: numSpec.edgeScale.def
     property real edgeSpacing: numSpec.edgeSpacing.def   // px @1920 wide, how far outer tiles are pulled inward
@@ -210,6 +224,8 @@ PanelWindow {
         || boolKeys.some(k => main[k] !== boolDefaults[k])
         || transition !== transitionDefault
         || resize !== resizeDefault
+        || layoutMode !== layoutDefault
+        || lanes !== lanesDefault
 
     function snap(key, v) {
         var s = numSpec[key]
@@ -236,6 +252,8 @@ PanelWindow {
         boolKeys.forEach(k => main[k] = boolDefaults[k])
         transition = transitionDefault
         resize = resizeDefault
+        layoutMode = layoutDefault
+        lanes = lanesDefault
         applyResizeLive()
         saveState()
     }
@@ -248,6 +266,8 @@ PanelWindow {
         boolKeys.forEach(k => { if (main[k] !== boolDefaults[k]) s[k] = main[k] })
         if (transition !== transitionDefault) s.transition = transition
         if (resize !== resizeDefault) s.resize = resize
+        if (layoutMode !== layoutDefault) s.layoutMode = layoutMode
+        if (lanes !== lanesDefault) s.lanes = lanes
         if (Math.abs(menuZoom - 1) > 1e-6) s.menuZoom = menuZoom
         if (panelX >= 0 && panelY >= 0) { s.panelX = panelX; s.panelY = panelY }
         stateFile.setText(JSON.stringify(s))
@@ -267,6 +287,10 @@ PanelWindow {
                     main.transition = s.transition
                 if (typeof s.resize === "string" && main.resizeModes.indexOf(s.resize) >= 0)
                     main.resize = s.resize
+                if (main.layoutModes.indexOf(s.layoutMode) >= 0)
+                    main.layoutMode = s.layoutMode
+                if (s.lanes === 1 || s.lanes === 2)
+                    main.lanes = s.lanes
                 if (typeof s.menuZoom === "number")
                     main.menuZoom = Math.max(main.menuZoomMin, Math.min(main.menuZoomMax, s.menuZoom))
                 if (typeof s.panelX === "number" && typeof s.panelY === "number") {
@@ -417,17 +441,17 @@ PanelWindow {
         // The list is wider than the screen ("overscan") so edge tiles that are pulled
         // toward the center are not hidden while their slot is still off-screen.
         // The window clips whatever is really off-screen. Symmetric => same center.
-        readonly property real overscan: Math.abs(main.edgeSpacing) * main.uiW + tileWidth
-        width: main.screenW + 2 * overscan
-        height: tileHeight
+        readonly property real overscan: Math.abs(main.edgeSpacing) * main.axisU + tileLen
+        width: main.vertical ? tileCross : main.axisLen + 2 * overscan
+        height: main.vertical ? main.axisLen + 2 * overscan : tileCross
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.verticalCenter: parent.verticalCenter
         z: 1
         focus: true
-        orientation: ListView.Horizontal
-        spacing: main.baseSpacing * main.uiW
+        orientation: main.vertical ? ListView.Vertical : ListView.Horizontal
+        spacing: main.baseSpacing * main.axisU
         clip: false
-        cacheBuffer: tileWidth
+        cacheBuffer: tileLen
         boundsBehavior: Flickable.StopAtBounds
 
         // ---- Infinite loop ---------------------------------------------------
@@ -436,12 +460,15 @@ PanelWindow {
         // index % n. Before every move the view is silently shifted by whole copies so it
         // always sits near the middle copy. Copies look identical, so the shift is invisible
         // and the strip never reaches an end.
-        readonly property int n: folderModel.count
-        readonly property int halfVisible: Math.ceil((width / 2) / Math.max(1, step)) + 2
-        readonly property int sideCopies: n > 0 ? Math.ceil(halfVisible / n) + 1 : 0
+        readonly property int n: folderModel.count          // real wallpapers
+        function gcd(a, b) { return b === 0 ? a : gcd(b, a % b) }
+        // cells per copy: shifting by nc cells shifts the wallpaper index by a multiple of n
+        readonly property int nc: n > 0 ? Math.round(n / gcd(n, main.lanes)) : 0
+        readonly property int halfVisible: Math.ceil(viewportCenter / Math.max(1, step)) + 2
+        readonly property int sideCopies: nc > 0 ? Math.ceil(halfVisible / nc) + 1 : 0
         readonly property int reps: 2 * sideCopies + 1
-        readonly property int midStart: sideCopies * n
-        model: n > 0 ? n * reps : 0
+        readonly property int midStart: sideCopies * nc
+        model: nc > 0 ? nc * reps : 0
         // ---------------------------------------------------------------------
 
         // Launch animation (fade + subtle scale-up + small rise) combined with the global scale.
@@ -451,18 +478,25 @@ PanelWindow {
         transform: Translate { y: (1 - main.intro) * main.introRise * main.ui }
 
         property int selectedIndex: 0   // highlighted tile (hover or keyboard), virtual index
+        property int selectedLane: 0    // which row / column of the selected cell
         property int scrollIndex: 0     // tile the strip is centered on, virtual index
 
-        readonly property real tileHeight: main.refHeight * main.ui
-        // tileCount tiles fill the *screen width*, whatever the resolution/aspect ratio.
-        readonly property real tileWidth: Math.max(1, main.screenW / Math.max(1, main.tileCount)
-                                                   - (10 + main.baseSpacing) * main.uiW)
+        readonly property real tileCross: main.refHeight * main.ui
+                                          * (main.vertical ? main.tileWidth : main.tileHeight)   // across the strip
+        readonly property real laneGap: main.baseSpacing * main.axisU
+        // size of one row / column across the strip (== tileCross when lanes is 1)
+        readonly property real laneCross: Math.max(1, (tileCross - laneGap * (main.lanes - 1)) / main.lanes)
+        // tileCount tiles fill the screen along the scrolling direction
+        readonly property real tileLen: Math.max(1, (main.axisLen / Math.max(1, main.tileCount)
+                                                     - (10 + main.baseSpacing) * main.axisU)
+                                                    * (main.vertical ? main.tileHeight : main.tileWidth))   // along the strip
 
-        readonly property real viewportCenterX: width / 2
-        readonly property real falloffRadius: main.screenW / 2
+        readonly property real viewportCenter: (main.vertical ? height : width) / 2
+        readonly property real falloffRadius: main.axisLen / 2
 
-        readonly property real step: tileWidth + main.baseSpacing * main.uiW
-        readonly property real sideMargin: Math.max(0, viewportCenterX - tileWidth / 2)
+        readonly property real step: tileLen + main.baseSpacing * main.axisU
+        readonly property real sideMargin: Math.max(0, viewportCenter - tileLen / 2)
+        readonly property real pos: main.vertical ? contentY : contentX
         property bool ready: false
         property bool userMoved: false
         property bool jumping: false
@@ -470,18 +504,45 @@ PanelWindow {
         property real lastMouseY: -1
         property real wheelAcc: 0
 
-        leftMargin: sideMargin
-        rightMargin: sideMargin
+        leftMargin: main.vertical ? 0 : sideMargin
+        rightMargin: main.vertical ? 0 : sideMargin
+        topMargin: main.vertical ? sideMargin : 0
+        bottomMargin: main.vertical ? sideMargin : 0
+
+        function setPos(v) {
+            if (main.vertical) contentY = v
+            else contentX = v
+        }
+
+        // Reset the unused axis when the direction changes
+        function relayout() {
+            jumping = true
+            if (main.vertical) contentX = 0
+            else contentY = 0
+            forceLayout()
+            jumping = false
+            recenter()
+        }
+
+        Connections {
+            target: main
+            function onVerticalChanged() { Qt.callLater(list.relayout) }
+            function onLanesChanged() {
+                list.selectedLane = Math.min(list.selectedLane, main.lanes - 1)
+                Qt.callLater(list.reanchor)
+            }
+        }
 
         function mod(a, m) { return ((a % m) + m) % m }
         function centerX(i) { return i * step - sideMargin }
 
         function centerOnStart() {
             if (userMoved || n <= 0 || main.tileCount <= 0) return
-            selectedIndex = midStart + Math.floor((n - 1) / 2)
+            selectedIndex = midStart + Math.floor((nc - 1) / 2)
+            selectedLane = 0
             scrollIndex = selectedIndex
             jumping = true                      // never animate this initial placement
-            contentX = centerX(scrollIndex)
+            setPos(centerX(scrollIndex))
             jumping = false
             ready = true
         }
@@ -490,10 +551,10 @@ PanelWindow {
         // wallpapers selected/centered, but move them into the new middle copy.
         function reanchor() {
             if (n <= 0) return
-            selectedIndex = midStart + mod(selectedIndex, n)
-            scrollIndex = midStart + mod(scrollIndex, n)
+            selectedIndex = midStart + mod(selectedIndex, nc)
+            scrollIndex = midStart + mod(scrollIndex, nc)
             jumping = true
-            contentX = centerX(scrollIndex)
+            setPos(centerX(scrollIndex))
             jumping = false
         }
 
@@ -503,7 +564,7 @@ PanelWindow {
             if (count <= 0 || main.tileCount <= 0) return
             if (!userMoved) { centerOnStart(); return }
             jumping = true
-            contentX = centerX(scrollIndex)
+            setPos(centerX(scrollIndex))
             jumping = false
         }
 
@@ -511,12 +572,12 @@ PanelWindow {
         // copy. Invisible, because every copy shows the same wallpapers in the same order.
         function normalize() {
             if (n <= 0 || step <= 0) return
-            const c = Math.round((contentX + sideMargin) / step)
-            const k = Math.floor((c - midStart) / n)
+            const c = Math.round((pos + sideMargin) / step)
+            const k = Math.floor((c - midStart) / nc)
             if (k === 0) return
-            const shift = k * n
+            const shift = k * nc
             jumping = true
-            contentX = contentX - shift * step
+            setPos(pos - shift * step) 
             selectedIndex = selectedIndex - shift
             scrollIndex = scrollIndex - shift
             jumping = false
@@ -525,7 +586,7 @@ PanelWindow {
         function activateCurrent() {
             if (n <= 0) return
             Quickshell.execDetached(["bash", Quickshell.shellPath("commands.sh"),
-                folderModel.get(mod(selectedIndex, n), "filePath"),
+                folderModel.get(mod(selectedIndex * main.lanes + selectedLane, n), "filePath"),
                 main.transition, String(main.transitionDuration), "", main.resize])
             Qt.quit()
         }
@@ -537,7 +598,7 @@ PanelWindow {
             const next = selectedIndex + delta
             selectedIndex = next
             scrollIndex = next
-            contentX = centerX(next)            // animated by the Behavior below
+            setPos(centerX(next))
         }
 
         // Shared by the background, the strip and every tile, so the wheel works
@@ -561,67 +622,61 @@ PanelWindow {
             else reanchor()
         }
         onWidthChanged: Qt.callLater(recenter)
-        onTileWidthChanged: Qt.callLater(recenter)
+        onHeightChanged: Qt.callLater(recenter)
+        onTileLenChanged: Qt.callLater(recenter)
         onStepChanged: Qt.callLater(recenter)
 
         Behavior on contentX {
             enabled: list.ready && !list.jumping
             SmoothedAnimation { id: anim; property real velocity: main.speed; duration: main.animDuration }
         }
-
+        Behavior on contentY {
+            enabled: list.ready && !list.jumping
+            SmoothedAnimation { duration: main.animDuration }
+        }
         delegate: Item {
             id: delegateItem
-            width: list.tileWidth
-            height: list.tileHeight
+            width: main.vertical ? list.tileCross : list.tileLen
+            height: main.vertical ? list.tileLen : list.tileCross
 
-            // `index` is virtual; the real wallpaper is index % n.
-            readonly property int realIndex: list.n > 0 ? index % list.n : 0
-            readonly property string fileName: folderModel.get(realIndex, "fileName") || ""
-            readonly property string filePath: folderModel.get(realIndex, "filePath") || ""
+            // `index` is the virtual *cell* index; a cell holds `main.lanes` tiles across the strip.
+            readonly property int cell: index
+            readonly property bool cellActive: cell === list.selectedIndex
 
-            property bool active: index === list.selectedIndex
-            readonly property bool isGif: fileName.toLowerCase().endsWith(".gif")
-            readonly property bool isVideo: /\.(mp4|mkv|webm|mov)$/i.test(fileName)
-            // Debounced so sweeping the mouse across tiles doesn't spin up a decoder per tile.
-            property bool videoArmed: false
-            onActiveChanged: {
-                if (active && isVideo) videoDelay.restart()
-                else { videoDelay.stop(); videoArmed = false }
-            }
-            Timer { id: videoDelay; interval: 250; onTriggered: delegateItem.videoArmed = true }
-            readonly property real baseWidth: list.tileWidth
-            readonly property real baseCenterX: x - list.contentX + baseWidth / 2
-            readonly property real distance: Math.abs(baseCenterX - list.viewportCenterX)
+            readonly property real baseCenter: (main.vertical ? y - list.contentY : x - list.contentX) + list.tileLen / 2
+            readonly property real distance: Math.abs(baseCenter - list.viewportCenter)
             readonly property real fraction: Math.min(1, distance / list.falloffRadius)
             readonly property real compression: Math.pow(fraction, main.edgeCurve)
             readonly property real edgeOffset: {
-                const amount = main.edgeSpacing * main.uiW * compression
-                return baseCenterX < list.viewportCenterX ? amount : -amount
+                const amount = main.edgeSpacing * main.axisU * compression
+                return baseCenter < list.viewportCenter ? amount : -amount
             }
-            // Size and tilt both follow where the tile is actually *drawn* (slot + edge pull-in).
-            // Slot-based values stop changing once a slot is past the screen edge, which made the
-            // last tiles identical; the drawn position keeps changing all the way to the corners.
-            readonly property real drawnCenterX: baseCenterX + edgeOffset
-            readonly property real drawnFraction: Math.min(1, Math.abs(drawnCenterX - list.viewportCenterX) / list.falloffRadius)
-            // No smoothstep here on purpose: it is flat at both ends, so tiles stopped changing
-            // size before they reached the corners. A power curve keeps shrinking to the very edge.
+            readonly property real drawnCenter: baseCenter + edgeOffset
+            readonly property real drawnFraction: Math.min(1, Math.abs(drawnCenter - list.viewportCenter) / list.falloffRadius)
             readonly property real scaleFactor:
                 main.zoomScale + (main.edgeScale - main.zoomScale) * Math.pow(drawnFraction, main.sizeCurve)
 
+            // Size of every tile in this cell (all lanes share it)
+            readonly property real contentW: main.vertical ? list.laneCross * Math.min(1, scaleFactor)
+                                                           : list.tileLen * scaleFactor
+            readonly property real contentH: main.vertical ? list.tileLen * scaleFactor
+                                                           : list.laneCross * Math.min(1, scaleFactor)
+
             // ---- 3D tilt ---------------------------------------------------
-            // Signed rotation around the tile's vertical center line. Tiles left of center
-            // turn one way, tiles right of center the other, so the inner edge is nearer.
-            readonly property real tiltRad: (drawnCenterX < list.viewportCenterX ? -1 : 1)
+            readonly property real tiltRad: (drawnCenter < list.viewportCenter ? -1 : 1)
                                             * main.tiltAngle * Math.pow(drawnFraction, main.tiltCurve) * Math.PI / 180
-            // Projective matrix: rotate about the tile center, then divide by w for real
-            // perspective (plain Rotation has none). The camera distance d is measured in
-            // *current* tile widths, so big and small tiles get the same trapezoid shape.
             readonly property matrix4x4 tiltMatrix: {
                 const a = tiltRad
                 if (Math.abs(a) < 1e-4) return Qt.matrix4x4()
                 const c = Math.cos(a), sn = Math.sin(a)
-                const cx = content.width / 2, cy = content.height / 2
-                const d = Math.max(1, content.width * main.tiltDepth)
+                const cx = contentW / 2, cy = contentH / 2
+                const d = Math.max(1, (main.vertical ? contentH : contentW) * main.tiltDepth)
+                if (main.vertical)
+                    return Qt.matrix4x4(
+                        1, cx * sn / d,     -cx * c / d,     -cx * sn * cy / d,
+                        0, c + cy * sn / d, sn - cy * c / d, cy * (1 - c) - cy * cy * sn / d,
+                        0, 0,               1,               0,
+                        0, sn / d,          -c / d,          1 - sn * cy / d)
                 return Qt.matrix4x4(
                     c + cx * sn / d, 0, sn - cx * c / d, cx * (1 - c) - cx * cx * sn / d,
                     cy * sn / d,     1, -cy * c / d,     -cy * sn * cx / d,
@@ -629,181 +684,204 @@ PanelWindow {
                     sn / d,          0, -c / d,          1 - sn * cx / d)
             }
 
-            // Bigger / more central tiles draw (and receive the mouse) on top.
-            z: active ? 1000 : Math.round(scaleFactor * 100)
+            z: cellActive ? 1000 : Math.round(scaleFactor * 100)
 
-            Item {
-                id: content
-                anchors.verticalCenter: parent.verticalCenter
-                width: delegateItem.baseWidth * delegateItem.scaleFactor
-                height: delegateItem.height * Math.min(1, delegateItem.scaleFactor)
-                x: (delegateItem.baseWidth - width) / 2 + delegateItem.edgeOffset
-                transform: Matrix4x4 { matrix: delegateItem.tiltMatrix }
+            Repeater {
+                model: main.lanes
 
-                Image {
-                    id: shadowImage
-                    x: main.shadowX * main.uiW
-                    y: main.shadowY * main.ui
-                    width: parent.width
-                    height: parent.height
-                    source: img.source
-                    sourceSize.width: img.sourceSize.width
-                    sourceSize.height: img.sourceSize.height
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    cache: true
-                    smooth: true
-                    visible: main.shadowEnabled
-                    opacity: main.shadowOpacity
-                    layer.enabled: true
-                    layer.effect: MultiEffect { brightness: -1 }
-                    transform: Shear { xFactor: main.skewFactor }
-                }
+                delegate: Item {
+                    id: content
+                    required property int index
+                    readonly property int lane: index
+                    readonly property real laneStart: lane * (list.laneCross + list.laneGap)
 
-                Text {
-                    id: alt
-                    text: ""
-                    color: configs.border_color
-                    anchors.centerIn: parent
-                    font.pixelSize: 16 * main.ui
-                    transform: Shear { xFactor: main.skewFactor }
-                }
+                    // `cell * lanes + lane` is the virtual wallpaper index; the real one is that % n.
+                    readonly property int realIndex: list.n > 0 ? (delegateItem.cell * main.lanes + lane) % list.n : 0
+                    readonly property string fileName: folderModel.get(realIndex, "fileName") || ""
+                    readonly property string filePath: folderModel.get(realIndex, "filePath") || ""
 
-                Image {
-                    id: img
-                    anchors.fill: parent
-                    opacity: delegateItem.active ? main.activeOpacity : main.inactiveOpacity
-                    Behavior on opacity { NumberAnimation { duration: 150 } }
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    // cache: true so tiles that get re-created when the loop shifts
-                    // by one copy appear instantly instead of flickering.
-                    cache: true
-                    smooth: true
-                    source: delegateItem.fileName !== "" ? "file://" + main.cachePath + delegateItem.fileName : ""
-                    // Decode at a higher resolution when the global scale is above 100% so it stays sharp.
-                    sourceSize.width: delegateItem.baseWidth * main.zoomScale * Math.max(1, main.globalScale)
-                    sourceSize.height: delegateItem.height * Math.max(1, main.globalScale)
-                    transform: Shear { xFactor: main.skewFactor }
+                    readonly property bool active: delegateItem.cellActive && lane === list.selectedLane
+                    readonly property bool isGif: fileName.toLowerCase().endsWith(".gif")
+                    readonly property bool isVideo: /\.(mp4|mkv|webm|mov)$/i.test(fileName)
+                    property bool videoArmed: false
+                    onActiveChanged: {
+                        if (active && isVideo) videoDelay.restart()
+                        else { videoDelay.stop(); videoArmed = false }
+                    }
+                    Timer { id: videoDelay; interval: 250; onTriggered: content.videoArmed = true }
 
-                    Timer {
-                        id: retryTimer
-                        interval: 1000
-                        repeat: false
-                        onTriggered: { const s = img.source; img.source = ""; img.source = s }
+                    z: active ? 1 : 0
+                    width: delegateItem.contentW
+                    height: delegateItem.contentH
+                    x: main.vertical ? laneStart + (list.laneCross - width) / 2
+                                     : (delegateItem.width - width) / 2 + delegateItem.edgeOffset
+                    y: main.vertical ? (delegateItem.height - height) / 2 + delegateItem.edgeOffset
+                                     : laneStart + (list.laneCross - height) / 2
+                    transform: Matrix4x4 { matrix: delegateItem.tiltMatrix }
+
+                    Image {
+                        id: shadowImage
+                        x: main.shadowX * main.uiW
+                        y: main.shadowY * main.ui
+                        width: parent.width
+                        height: parent.height
+                        source: img.source
+                        sourceSize.width: img.sourceSize.width
+                        sourceSize.height: img.sourceSize.height
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: true
+                        smooth: true
+                        visible: main.shadowEnabled
+                        opacity: main.shadowOpacity
+                        layer.enabled: true
+                        layer.effect: MultiEffect { brightness: -1 }
+                        transform: Shear { xFactor: main.vertical ? 0 : main.skewFactor; yFactor: main.vertical ? main.skewFactor : 0 }
                     }
 
-                    onStatusChanged: {
-                        if (status === Image.Error) { alt.text = "Caching"; retryTimer.start() }
-                        else if (status === Image.Ready) alt.text = ""
+                    Text {
+                        id: alt
+                        text: ""
+                        color: configs.border_color
+                        anchors.centerIn: parent
+                        font.pixelSize: 16 * main.ui
+                        transform: Shear { xFactor: main.vertical ? 0 : main.skewFactor; yFactor: main.vertical ? main.skewFactor : 0 }
                     }
-                }
-                AnimatedImage {
-                    id: gifImage
-                    anchors.fill: parent
-                    z: 5
-                    source: (delegateItem.isGif && delegateItem.active)
-                    ? "file://" + delegateItem.filePath : ""
-                    visible: status === AnimatedImage.Ready
-                    playing: visible
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    cache: false
-                    smooth: true
-                    opacity: 1.0
-                    transform: Shear { xFactor: main.skewFactor }
-                }
-                AnimatedImage {
-                    id: videoPreview
-                    anchors.fill: parent
-                    z: 5
-                    source: delegateItem.videoArmed
-                    ? "file://" + main.cachePath + delegateItem.fileName + ".preview.gif" : ""
-                    visible: status === AnimatedImage.Ready
-                    playing: visible
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    cache: false
-                    smooth: true
-                    transform: Shear { xFactor: main.skewFactor }
-                }
 
-                Rectangle {
-                    z: 10
-                    anchors.fill: parent
-                    visible: delegateItem.active
-                    color: "transparent"
-                    border.width: Math.max(1, Math.round(2 * main.ui))
-                    border.color: configs.border_color
-                    transform: Shear { xFactor: main.skewFactor }
-                }
+                    Image {
+                        id: img
+                        anchors.fill: parent
+                        opacity: content.active ? main.activeOpacity : main.inactiveOpacity
+                        Behavior on opacity { NumberAnimation { duration: 150 } }
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: true
+                        smooth: true
+                        source: content.fileName !== "" ? "file://" + main.cachePath + content.fileName : ""
+                        sourceSize.width: (main.vertical ? list.laneCross : list.tileLen)
+                                          * (main.vertical ? 1 : main.zoomScale) * Math.max(1, main.globalScale)
+                        sourceSize.height: (main.vertical ? list.tileLen : list.laneCross)
+                                           * (main.vertical ? main.zoomScale : 1) * Math.max(1, main.globalScale)
+                        transform: Shear { xFactor: main.vertical ? 0 : main.skewFactor; yFactor: main.vertical ? main.skewFactor : 0 }
 
-                // Lives inside `content` so it follows the tile's real (scaled + shifted) position.
-                MouseArea {
-                    anchors.fill: parent
-                    z: 20
-                    hoverEnabled: list.ready
-                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    onPositionChanged: function(mouse) {
-                        const p = mapToItem(null, mouse.x, mouse.y)
-                        if (p.x === list.lastMouseX && p.y === list.lastMouseY) return
-                        list.lastMouseX = p.x
-                        list.lastMouseY = p.y
-                        list.userMoved = true
-                        list.selectedIndex = index
+                        Timer {
+                            id: retryTimer
+                            interval: 1000
+                            repeat: false
+                            onTriggered: { const s = img.source; img.source = ""; img.source = s }
+                        }
+
+                        onStatusChanged: {
+                            if (status === Image.Error) { alt.text = "Caching"; retryTimer.start() }
+                            else if (status === Image.Ready) alt.text = ""
+                        }
                     }
-                    onClicked: function(mouse) {
-                        if (mouse.button === Qt.RightButton) main.toggleSettings()
-                        else list.activateCurrent()
+                    AnimatedImage {
+                        id: gifImage
+                        anchors.fill: parent
+                        z: 5
+                        source: (content.isGif && content.active) ? "file://" + content.filePath : ""
+                        visible: status === AnimatedImage.Ready
+                        playing: visible
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: false
+                        smooth: true
+                        opacity: 1.0
+                        transform: Shear { xFactor: main.vertical ? 0 : main.skewFactor; yFactor: main.vertical ? main.skewFactor : 0 }
                     }
-                    onWheel: function(wheel) { list.wheelScroll(wheel) }
+                    AnimatedImage {
+                        id: videoPreview
+                        anchors.fill: parent
+                        z: 5
+                        source: content.videoArmed
+                                ? "file://" + main.cachePath + content.fileName + ".preview.gif" : ""
+                        visible: status === AnimatedImage.Ready
+                        playing: visible
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: false
+                        smooth: true
+                        transform: Shear { xFactor: main.vertical ? 0 : main.skewFactor; yFactor: main.vertical ? main.skewFactor : 0 }
+                    }
+
+                    Rectangle {
+                        z: 10
+                        anchors.fill: parent
+                        visible: content.active
+                        color: "transparent"
+                        border.width: Math.max(1, Math.round(2 * main.ui))
+                        border.color: configs.border_color
+                        transform: Shear { xFactor: main.vertical ? 0 : main.skewFactor; yFactor: main.vertical ? main.skewFactor : 0 }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        z: 20
+                        hoverEnabled: list.ready
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        function select() {
+                            list.selectedIndex = delegateItem.cell
+                            list.selectedLane = content.lane
+                        }
+                        onPositionChanged: function(mouse) {
+                            const p = mapToItem(null, mouse.x, mouse.y)
+                            if (p.x === list.lastMouseX && p.y === list.lastMouseY) return
+                            list.lastMouseX = p.x
+                            list.lastMouseY = p.y
+                            list.userMoved = true
+                            select()
+                        }
+                        onClicked: function(mouse) {
+                            if (mouse.button === Qt.RightButton) main.toggleSettings()
+                            else { select(); list.activateCurrent() }
+                        }
+                        onWheel: function(wheel) { list.wheelScroll(wheel) }
+                    }
                 }
             }
         }
 
         Keys.onPressed: function(event) {
             const fast = event.isAutoRepeat ? 2 : 1
+            let dir = 0
             switch (event.key) {
+            case Qt.Key_Up:
             case Qt.Key_Left:
             case Qt.Key_A:
-                userMoved = true
-                moveSelection(-1, fast)
+                dir = -1
                 break
+            case Qt.Key_Down:
             case Qt.Key_Right:
             case Qt.Key_D:
-                userMoved = true
-                moveSelection(1, fast)
+                dir = 1
                 break
             case Qt.Key_Return:
             case Qt.Key_Enter:
             case Qt.Key_Space:
                 if (count > 0) activateCurrent()
-                break
+                event.accepted = true
+                return
             case Qt.Key_W:
             case Qt.Key_Escape:
-                // Escape closes the menu first; a second press quits.
                 if (main.settingsOpen) main.closeSettings()
                 else Qt.quit()
-                break
+                event.accepted = true
+                return
             default:
                 return
             }
+
+            const sideKey = event.key === Qt.Key_Left || event.key === Qt.Key_Right
+                            || event.key === Qt.Key_A || event.key === Qt.Key_D
+            // With several lanes, the keys that point across the strip switch lane
+            const acrossKey = main.lanes > 1 && (main.vertical ? sideKey : !sideKey)
+            userMoved = true
+            if (acrossKey) selectedLane = Math.max(0, Math.min(main.lanes - 1, selectedLane + dir))
+            else moveSelection(dir, fast)
             event.accepted = true
         }
     }
-
-    // ---- Settings panel (right-click to open) -----------------------------
-    // Draggable by its header. Everything under the panel is shielded from the mouse.
-    // Shift + wheel over the panel zooms the whole menu (text, controls, size).
-    // The position and zoom are remembered in settings.json.
-    //
-    // Keyboard: while the panel is open its focus scope (panelScope) owns the keys.
-    // Every slider, toggle, transition row and footer button is Tab-focusable (Qt's
-    // normal focus chain, in visual order). Tab / Shift+Tab or Up / Down move between
-    // controls; Left / Right (PgUp / PgDn for bigger steps, Home / End for min / max,
-    // Backspace / Delete to reset) adjust a focused slider; Left / Right pick a
-    // transition; Space / Enter flips a toggle or presses a button. The panel scrolls
-    // to keep the focused control in view. Esc closes the panel.
     Rectangle {
         id: panel
         readonly property real u: main.menuUi
@@ -955,12 +1033,27 @@ PanelWindow {
                     width: flick.width - 40 * panel.u
 
                     SectionHeader { text: "Layout" }
+                    ChoiceRow {
+                        label: "Layout direction"
+                        options: main.layoutModes
+                        current: main.layoutMode
+                        onPicked: v => { main.layoutMode = v; main.saveState() }
+                    }
+                    ChoiceRow {
+                        label: main.vertical ? "Columns" : "Rows"
+                        options: ["1", "2"]
+                        current: String(main.lanes)
+                        onPicked: v => { main.lanes = parseInt(v); main.saveState() }
+                    }
                     SliderRow { key: "globalScale"; label: "Scale" }
                     SliderRow { key: "tileCount"; label: "Tiles on screen" }
+                    SliderRow { key: "tileWidth"; label: "Tile width" }
+                    SliderRow { key: "tileHeight"; label: "Tile height" }
+                    SliderRow { key: "baseSpacing"; label: "Gap between tiles" }
                     SliderRow { key: "zoomScale"; label: "Center tile size" }
                     SliderRow { key: "edgeScale"; label: "Edge tile size" }
                     SliderRow { key: "sizeCurve"; label: "Size falloff curve" }
-                    SliderRow { key: "baseSpacing"; label: "Gap between tiles" }
+
 
                     SectionHeader { text: "Edges" }
                     SliderRow { key: "edgeSpacing"; label: "Edge pull-in" }

@@ -16,7 +16,7 @@ Item {
     readonly property string stateDir: Quickshell.env("HOME") + "/.config/quickshell/state"
     // Bar config (shared with the bar through state/bar-state.json)
     readonly property var defaults: ({
-        position: "left", style: "strip", thickness: 21, margin: 4, insetH: 13, insetV: 160,
+        position: "left", style: "strip", thickness: 21, margin: 4, insetH: 5, insetV: 5,
         reserveSpace: true, noReserve: "top,bottom", frameClear: false, allScreens: true, dragModules: true, autoFit: true,
         scale: 1, barScale: 0.8, bgOpacity: 0.45, syncOpacity: true, border: true, borderOpacity: 0.3, radius: 15, calRadius: 15, calScale: 0.9,
         tooltips: true, tooltipHints: true, tooltipBorder: false, tipDelay: 450, tooltipScale: 0.85,
@@ -28,19 +28,19 @@ Item {
         volStep: 5, volMax: 100, volScale: 1, volNumber: false, volPercent: false, volRing: true, volLabel: false,
         trayArrow: true, lightIcons: "star", brightStep: 5, nightStep: 100, brightRing: true, nightRing: true,
         clock24: true, clockScale: 1, clockBold: true, dateBold: false, clockSeconds: false, clockPadHour: true, clockAmPm: true, clockDate: true, clockDay: true, clockDot: true, clockDayOnly: false, clockCase: "normal", dateOrder: "md", weekMonday: true,
-        weatherIcon: false, weatherF: false, weatherCity: "", weatherCase: "upper", weatherSymbol: false, weatherNumber: true,
+        weatherIcon: true, weatherF: false, weatherCity: "", weatherCase: "normal", weatherSymbol: true, weatherNumber: false,
         mediaMaxW: 110, mediaScroll: true, mediaMusicOnly: true, hoverFx: "dot",
         stripCorner: "tab", stripAngle: 18, stripRadius: 11, stripFlare: 14, stripDivide: "wings", stripPad: 3, stripFrame: true, frameRadius: 13, frameMargin: 4, borderWidth: 1,
         posTop: 0, posBottom: 0, posLeft: 0, posRight: 0,
         clockPrimary: "calendar", clockSecondary: "settings", clockTertiary: "barsettings",
         settingsPrimary: "settings", settingsSecondary: "barsettings", settingsTertiary: "none",
-        hidden: "gputemp,settings,bright,night,weather,netspeed,net",
+        hidden: "settings,netspeed,net,gputemp,night,bright,tasks",
         startMods: "cputemp,cpu,gpu,ram,tasks,tray,ws,gputemp",
         midLeftMods: "",
         centerMods: "clock,weather",
         midRightMods: "",
         endMods: "media,volume,net,bt,notif,power,bright,night,battery,settings,netspeed",
-        layout: "{\"top\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"clock\",\"midRight\":\"\",\"end\":\"\"},\"right\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"\",\"midRight\":\"\",\"end\":\"\"},\"bottom\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"tasks\",\"midRight\":\"\",\"end\":\"\"},\"left\":{\"start\":\"cpu,gpu,ram,cputemp,tray,ws,gputemp\",\"midLeft\":\"\",\"center\":\"weather\",\"midRight\":\"\",\"end\":\"volume,media,bt,notif,power,battery,net,bright,night,settings,netspeed\"}}"
+        layout: "{\"top\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"clock,weather,tasks\",\"midRight\":\"\",\"end\":\"\"},\"right\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"\",\"midRight\":\"\",\"end\":\"\"},\"bottom\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"\",\"midRight\":\"\",\"end\":\"\"},\"left\":{\"start\":\"cpu,gpu,ram,cputemp,tray,ws,gputemp\",\"midLeft\":\"\",\"center\":\"\",\"midRight\":\"\",\"end\":\"volume,media,net,bt,notif,power,battery,bright,night,settings,netspeed\"}}"
     })
     readonly property var positions: ["top", "right", "bottom", "left"]
     readonly property var styles: ["floating", "joined", "strip", "islands"]

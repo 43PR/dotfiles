@@ -14,7 +14,7 @@ import Quickshell.Services.Mpris
 Scope {
     id: root
     readonly property var defaults: ({
-        position: "left", style: "strip", thickness: 21, margin: 4, insetH: 13, insetV: 160,
+        position: "left", style: "strip", thickness: 21, margin: 4, insetH: 5, insetV: 5,
         reserveSpace: true, noReserve: "top,bottom", frameClear: false, allScreens: true, dragModules: true, autoFit: true,
         scale: 1, barScale: 0.8, bgOpacity: 0.45, syncOpacity: true, border: true, borderOpacity: 0.3, radius: 15, calRadius: 15, calScale: 0.9,
         tooltips: true, tooltipHints: true, tooltipBorder: false, tipDelay: 450, tooltipScale: 0.85,
@@ -26,19 +26,19 @@ Scope {
         volStep: 5, volMax: 100, volScale: 1, volNumber: false, volPercent: false, volRing: true, volLabel: false,
         trayArrow: true, lightIcons: "star", brightStep: 5, nightStep: 100, brightRing: true, nightRing: true,
         clock24: true, clockScale: 1, clockBold: true, dateBold: false, clockSeconds: false, clockPadHour: true, clockAmPm: true, clockDate: true, clockDay: true, clockDot: true, clockDayOnly: false, clockCase: "normal", dateOrder: "md", weekMonday: true,
-        weatherIcon: false, weatherF: false, weatherCity: "", weatherCase: "upper", weatherSymbol: false, weatherNumber: true,
+        weatherIcon: true, weatherF: false, weatherCity: "", weatherCase: "normal", weatherSymbol: true, weatherNumber: false,
         mediaMaxW: 110, mediaScroll: true, mediaMusicOnly: true, hoverFx: "dot",
         stripCorner: "tab", stripAngle: 18, stripRadius: 11, stripFlare: 14, stripDivide: "wings", stripPad: 3, stripFrame: true, frameRadius: 13, frameMargin: 4, borderWidth: 1,
         posTop: 0, posBottom: 0, posLeft: 0, posRight: 0,
         clockPrimary: "calendar", clockSecondary: "settings", clockTertiary: "barsettings",
         settingsPrimary: "settings", settingsSecondary: "barsettings", settingsTertiary: "none",
-        hidden: "gputemp,settings,bright,night,weather,netspeed,net",
+        hidden: "settings,netspeed,net,gputemp,night,bright,tasks",
         startMods: "cputemp,cpu,gpu,ram,tasks,tray,ws,gputemp",
         midLeftMods: "",
         centerMods: "clock,weather",
         midRightMods: "",
         endMods: "media,volume,net,bt,notif,power,bright,night,battery,settings,netspeed",
-        layout: "{\"top\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"clock\",\"midRight\":\"\",\"end\":\"\"},\"right\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"\",\"midRight\":\"\",\"end\":\"\"},\"bottom\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"tasks\",\"midRight\":\"\",\"end\":\"\"},\"left\":{\"start\":\"cpu,gpu,ram,cputemp,tray,ws,gputemp\",\"midLeft\":\"\",\"center\":\"weather\",\"midRight\":\"\",\"end\":\"volume,media,bt,notif,power,battery,net,bright,night,settings,netspeed\"}}"
+        layout: "{\"top\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"clock,weather,tasks\",\"midRight\":\"\",\"end\":\"\"},\"right\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"\",\"midRight\":\"\",\"end\":\"\"},\"bottom\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"\",\"midRight\":\"\",\"end\":\"\"},\"left\":{\"start\":\"cpu,gpu,ram,cputemp,tray,ws,gputemp\",\"midLeft\":\"\",\"center\":\"\",\"midRight\":\"\",\"end\":\"volume,media,net,bt,notif,power,battery,bright,night,settings,netspeed\"}}"
     })
     readonly property var positions: ["top", "right", "bottom", "left"]
     readonly property var styles: ["floating", "joined", "strip", "islands"]
@@ -859,7 +859,7 @@ Scope {
     property string netState: "disconnected"; property string netName: ""; property bool wifiOn: true
     readonly property bool netOff: !wifiOn && netState === "disconnected"
     readonly property string netGlyph: netState === "wifi" ? "\uDB81\uDDA9"
-                                     : netState === "ethernet" ? "\uDB80\uDE00" : "\uDB81\uDDAA"
+                                     : netState === "ethernet" ? "" : "\uDB81\uDDAA"
     readonly property string netTip: {
         const w = wifiOn ? "" : " · Wi-Fi off";
         if (netState === "ethernet") return "Ethernet" + (netName !== "" ? ": " + netName : "") + w;
@@ -1246,6 +1246,8 @@ Scope {
             Loader {
                 id: iconLoader; active: mod.shownIcon !== null; visible: active; Layout.alignment: Qt.AlignCenter
                 sourceComponent: mod.shownIcon
+                layer.enabled: mod.tn.brightness !== 0
+                layer.effect: MultiEffect { brightness: mod.tn.brightness }
                 transform: [
                     Translate { x: mod.iconX + mod.tn.iconX; y: mod.iconY + mod.iconYEff },
                     Scale {
@@ -1261,6 +1263,8 @@ Scope {
                 id: glyphText; visible: mod.shownGlyph !== ""; Layout.alignment: Qt.AlignCenter
                 horizontalAlignment: Text.AlignHCenter; text: mod.shownGlyph; color: mod.fg
                 font.family: mod.glyphFont; font.pixelSize: mod.glyphSize + mod.tn.glyphSize
+                layer.enabled: mod.tn.brightness !== 0
+                layer.effect: MultiEffect { brightness: mod.tn.brightness }
                 renderType: Text.NativeRendering
                 transform: [
                     Translate { x: mod.iconX + mod.tn.iconX; y: mod.iconY + mod.iconYEff },
@@ -1279,6 +1283,8 @@ Scope {
                 font.family: (root.defMap[mod.mid] && root.defMap[mod.mid].g) ? Theme.iconFont : Theme.fontFamily
                 font.bold: mod.bold
                 font.pixelSize: mod.baseSize + mod.tn.textSize; renderType: Text.NativeRendering
+                layer.enabled: mod.tn.brightness !== 0
+                layer.effect: MultiEffect { brightness: mod.tn.brightness }
                 transform: Translate { x: mod.textX + mod.tn.textX; y: mod.textY + mod.tn.textY }
             }
         }
@@ -1473,7 +1479,7 @@ Scope {
             readonly property bool isSettings: mid === "settings"
             readonly property bool isPower: mid === "power"                                   // NEW
             baseSize: root.sz.icon - 2
-            text: isNotif && root.notifDnd ? "\uec08" : (def.g ?? ""); tip: isNotif ? root.notifTip : (def.tip ?? "")
+            text: def.g ?? ""; tip: isNotif ? root.notifTip : (def.tip ?? "")
             primaryHint: isSettings ? root.actionHint(cfg.settingsPrimary) : (def.hint ?? "")
             secondaryHint: isSettings ? root.actionHint(cfg.settingsSecondary)
                          : isNotif ? (root.notifDnd ? "Turn off Do Not Disturb" : "Turn on Do Not Disturb")
@@ -1498,9 +1504,9 @@ Scope {
             Rectangle {
                 visible: ic.isNotif && root.notifCount > 0; anchors.horizontalCenter: parent.horizontalCenter
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.horizontalCenterOffset: Math.round(root.sz.icon / 2)
-                anchors.verticalCenterOffset: -Math.round(root.sz.icon / 2) + 1
-                width: Math.max(height, badgeText.implicitWidth + 6)
+                anchors.horizontalCenterOffset: Math.round(root.sz.icon / 2) - 3
+                anchors.verticalCenterOffset: -Math.round(root.sz.icon / 2) + (root.vertical ? 4 : 2)
+                width: Math.max(height, badgeText.implicitWidth + 4)
                 height: Math.max(11, badgeText.implicitHeight + 1); radius: height / 2
                 color: root.bgColor
                 Text {
@@ -1546,9 +1552,30 @@ Scope {
         }
     }
     Component {
+        id: ethIconC
+        Item {
+            implicitWidth: root.sz.icon - 3; implicitHeight: root.sz.icon - 3
+            transform: Translate { x: root.vertical ? 2 : 1; y: root.vertical ? 1 : 0 }
+            Image {
+                id: ethImg; anchors.fill: parent; visible: false
+                sourceSize: Qt.size(width, height); smooth: true; asynchronous: true
+                fillMode: Image.PreserveAspectFit
+                source: Quickshell.iconPath("network-wired-symbolic", true)
+                        || Quickshell.iconPath("network-wired", true)
+            }
+            MultiEffect {
+                anchors.fill: ethImg; source: ethImg; colorization: 1.0
+                brightness: 0.4
+                colorizationColor: Theme.accent
+            }
+        }
+    }
+    Component {
         id: netC
         Mod {
-            glyphSize: root.sz.icon - 2; glyph: root.netGlyph; tone: root.netOff ? "off" : "ok"
+            glyphSize: root.sz.icon - 2; glyph: root.netGlyph
+            iconComp: root.netState === "ethernet" ? ethIconC : null
+            tone: root.netOff ? "off" : "ok"
             warning: root.netState === "disconnected" && root.wifiOn; tip: root.netTip
             primaryHint: "Open network settings"; secondaryHint: root.wifiOn ? "Turn Wi-Fi off" : "Turn Wi-Fi on"
             onPrimary: root.run("qs ipc call settings network"); onSecondary: root.toggleWifi()
@@ -1710,12 +1737,12 @@ Component {
             anchors.horizontalCenterOffset: wm.tn.x
             anchors.verticalCenterOffset: wm.tn.y
             flow: root.vertical ? GridLayout.TopToBottom : GridLayout.LeftToRight
-            rowSpacing: root.vertical ? 0 : 2; columnSpacing: 3
+            rowSpacing: root.vertical ? 0 : 2; columnSpacing: root.vertical ? 3 : 3
 
             Rectangle {
                 visible: cfg.wsText
                 Layout.alignment: Qt.AlignCenter
-                implicitWidth: wm.circle
+                implicitWidth: root.vertical ? wm.circle : Math.ceil(wsNum.implicitWidth)
                 implicitHeight: root.vertical ? Math.ceil(wsNum.implicitHeight) : wm.circle
                 radius: width / 2
                 color: "transparent"; border.width: 0
@@ -1728,7 +1755,9 @@ Component {
                     color: wmMa.containsMouse ? Theme.accent2 : Theme.text
                     font.family: Theme.fontFamily; font.bold: true
                     // same size formula as StatBadge's `wantedPx`
-                    font.pixelSize: Math.max(4, Math.round(10 * cfg.statsScale * cfg.scale * cfg.barScale * cfg.wsTextScale)) + wm.tn.textSize
+                    font.pixelSize: root.vertical
+                        ? Math.max(4, Math.round(10 * cfg.statsScale * cfg.scale * cfg.barScale * cfg.wsTextScale)) + wm.tn.textSize
+                        : Math.max(4, Math.round(root.sz.clock * cfg.clockScale)) + wm.tn.textSize
                     renderType: Text.NativeRendering
                 }
             }
@@ -2218,13 +2247,13 @@ Component {
                 readonly property real midLeftC: (startEnd + centerBeg) / 2
                 readonly property real midRightC: (centerFin + endBeg) / 2
                 Rectangle {
-                    visible: root.joined && !root.shaped
+                    visible: root.joined && !root.shaped && root.hasMods
                     anchors.fill: parent; radius: root.barRadius; color: root.bgColor
                     border.width: root.borderPx; border.color: root.borderColor
                 }
                 Loader {
                     anchors.fill: parent
-                    active: root.strip && !root.stripSplit && cfg.stripCorner !== "square"
+                    active: root.hasMods && root.strip && !root.stripSplit && cfg.stripCorner !== "square"
                     visible: active
                     sourceComponent: ScreenFrame.Tab { geo: root.fg }
                 }
