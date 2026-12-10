@@ -19,7 +19,7 @@ ShellRoot {
     Notifications {}
     ColorPicker {}
     DisplayGuard {}
-    Lock {}
+    LockHost {}
     CursorTrail {}
     AppLauncher {}
 }

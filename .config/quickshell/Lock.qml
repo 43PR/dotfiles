@@ -39,6 +39,24 @@ Scope {
     property var previewScreen: null
     property bool wantSettings: false
     property string shotMode: "lock"
+    property string startAction: ""
+    signal idle()
+
+    // true while anything exists that must NOT be destroyed
+    readonly property bool busy: sessionLock.locked || previewing || shot.running || unlocking
+    onBusyChanged: if (busy) idleCheck.stop(); else idleCheck.restart()
+    // grace period so the unlock request reaches the compositor before we get destroyed
+    Timer { id: idleCheck; interval: 1500; onTriggered: if (!root.busy) root.idle() }
+
+    function dispatch(a) {
+        switch (a) {
+        case "lock":     lockNow(); break
+        case "unlock":   unlock(); break
+        case "toggle":   sessionLock.locked ? unlock() : lockNow(); break
+        case "preview":  previewing ? closePreview() : previewNow(false); break
+        case "settings": previewing ? closePreview() : previewNow(true); break
+        }
+    }
 
     // PAM service from /etc/pam.d ("hyprlock" exists while hyprlock is installed)
     readonly property string pamConfig: "hyprlock"
@@ -535,7 +553,11 @@ Scope {
             if (event.name === "activelayout") root.refreshKb()
         }
     }
-    Component.onCompleted: refreshKb()
+    Component.onCompleted: {
+        refreshKb()
+        if (startAction !== "") dispatch(startAction)
+        if (!busy) idleCheck.restart()   // a no-op action must not keep us loaded forever
+    }
 
     // ======================================================================
     // weather (Open-Meteo). City + unit come from bar-state.json like the side
@@ -784,15 +806,6 @@ Scope {
                     root.openSettings(root.previewScreen.name, root.previewScreen.width, root.previewScreen.height)
             }
         }
-    }
-
-    IpcHandler {
-        target: "lock"
-        function lock(): void { root.lockNow() }
-        function unlock(): void { root.unlock() }   // dev helper, remove for daily use
-        function toggle(): void { sessionLock.locked ? root.unlock() : root.lockNow() }
-        function preview(): void { root.previewing ? root.closePreview() : root.previewNow(false) }
-        function settings(): void { root.previewing ? root.closePreview() : root.previewNow(true) }
     }
 
     // ======================================================================
