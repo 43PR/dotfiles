@@ -1310,6 +1310,8 @@ Scope {
             ? Math.max(mLabel.width, mValue.width)
             : Math.max(mLabel.height, mValue.height)
         readonly property int fontPx: wantedPx
+        // same size as the clock and horizontal workspace number
+        readonly property int textPx: Math.max(4, Math.round(root.sz.clock * cfg.clockScale * cfg.statsScale)) + tn.textSize
         readonly property int ringPx: Math.max(10, Math.min(Math.round(wantedPx * 2.3), root.panelThick - 4))
         secondaryHint: "Open system settings"
         onSecondary: root.run("qs ipc call settings system")
@@ -1344,14 +1346,14 @@ Scope {
                 Text {
                     visible: !stat.ring; Layout.alignment: Qt.AlignCenter; text: stat.shownLabel
                     color: Qt.alpha(stat.fg, 0.75); font.family: stat.useIcon ? stat.iconFont : Theme.fontFamily
-                    font.pixelSize: stat.useIcon ? stat.fontPx + 2 : Math.max(4, stat.fontPx - 1)
+                    font.pixelSize: stat.useIcon ? stat.fontPx + 2 : stat.textPx
                     transform: Translate { x: stat.useIcon ? stat.tn.iconX : stat.tn.textX
                                            y: stat.useIcon ? stat.tn.iconY : stat.tn.y + stat.tn.textY }
                     renderType: Text.NativeRendering
                 }
                 Text {
                     visible: cfg.statsNumbers; Layout.alignment: Qt.AlignCenter; text: stat.shownValue; color: stat.fg
-                    font.family: Theme.fontFamily; font.bold: true; font.pixelSize: stat.fontPx
+                    font.family: Theme.fontFamily; font.bold: true; font.pixelSize: stat.textPx
                     renderType: Text.NativeRendering
                     transform: Translate { x: stat.tn.textX; y: stat.tn.y + stat.tn.textY }
                 }

@@ -25,6 +25,7 @@ Scope {
         showWindows: true, showIcons: true, showTabs: false, centerInput: false,
         hoverSelect: true, clickToExit: true, wrapNav: true, animate: true, placeholder: "",
         clipMax: 200, opacityMin: 20, opacityStep: 10,
+        appsCols: 1, clipCols: 1, opacityCols: 1,
         opacityScript: "~/.config/hypr/scripts/opacity.sh"
     })
     readonly property var modes: ["apps", "clipboard", "opacity"]
@@ -58,6 +59,9 @@ Scope {
             property bool animate: root.defaults.animate; property string placeholder: root.defaults.placeholder
             property int clipMax: root.defaults.clipMax; property int opacityMin: root.defaults.opacityMin
             property int opacityStep: root.defaults.opacityStep
+            property int appsCols: root.defaults.appsCols
+            property int clipCols: root.defaults.clipCols
+            property int opacityCols: root.defaults.opacityCols
             property string opacityScript: root.defaults.opacityScript
         }
     }
@@ -70,9 +74,12 @@ Scope {
     property string query: ""
     property string screenName: ""
     property int sel: 0
+    readonly property int cols: Math.max(1, Math.min(3,
+        mode === "clipboard" ? cfg.clipCols : mode === "opacity" ? cfg.opacityCols : cfg.appsCols))
     readonly property int visibleRows: {
         const base = query.trim() === "" ? cfg.lines : cfg.typingLines;
-        return base <= 0 ? 0 : Math.max(1, Math.min(base, results.length));
+        const needed = Math.ceil(results.length / cols);
+        return base <= 0 ? 0 : Math.max(1, Math.min(base, needed));
     }
 
     function s(n) { return Math.round(n * cfg.scale); }
@@ -430,10 +437,14 @@ Scope {
                                         const shift = (e.modifiers & Qt.ShiftModifier) !== 0;
                                         e.accepted = true;
                                         if (e.key === Qt.Key_Escape) root.hide();
-                                        else if (e.key === Qt.Key_Down || (ctrl && (e.key === Qt.Key_J || e.key === Qt.Key_N))) root.move(1);
-                                        else if (e.key === Qt.Key_Up || (ctrl && (e.key === Qt.Key_K || e.key === Qt.Key_P))) root.move(-1);
-                                        else if (e.key === Qt.Key_PageDown) root.move(Math.max(1, root.visibleRows));
-                                        else if (e.key === Qt.Key_PageUp) root.move(-Math.max(1, root.visibleRows));
+                                        else if (e.key === Qt.Key_Down || (ctrl && (e.key === Qt.Key_J || e.key === Qt.Key_N))) root.move(root.cols);
+                                        else if (e.key === Qt.Key_Up || (ctrl && (e.key === Qt.Key_K || e.key === Qt.Key_P))) root.move(-root.cols);
+                                        else if (e.key === Qt.Key_Right && root.cols > 1) root.move(1);
+                                        else if (e.key === Qt.Key_Left && root.cols > 1) root.move(-1);
+                                        else if (ctrl && e.key === Qt.Key_L) root.move(1);
+                                        else if (ctrl && e.key === Qt.Key_H) root.move(-1);
+                                        else if (e.key === Qt.Key_PageDown) root.move(Math.max(1, root.visibleRows) * root.cols);
+                                        else if (e.key === Qt.Key_PageUp) root.move(-Math.max(1, root.visibleRows) * root.cols);
                                         else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) root.activate(root.results[root.sel]);
                                         else if (e.key === Qt.Key_Tab) root.cycleMode(1);
                                         else if (e.key === Qt.Key_Backtab) root.cycleMode(-1);
@@ -485,20 +496,23 @@ Scope {
                     }
 
                     // ---- results ----
-                    ListView {
+                    GridView {
                         id: list
                         Layout.fillWidth: true
                         visible: root.visibleRows > 0
-                        Layout.preferredHeight: root.visibleRows * root.s(cfg.itemH) + (root.visibleRows - 1) * card.gap
+                        Layout.rightMargin: -card.gap
+                        cellWidth: Math.floor(width / root.cols)
+                        cellHeight: root.s(cfg.itemH) + card.gap
+                        Layout.preferredHeight: root.visibleRows * cellHeight - card.gap
                         Behavior on Layout.preferredHeight {
                             enabled: cfg.animate
                             NumberAnimation { duration: Theme.animMed; easing.type: Easing.OutQuad }
                         }
-                        model: root.results; spacing: card.gap; clip: true
+                        model: root.results; clip: true
                         boundsBehavior: Flickable.StopAtBounds; highlightMoveDuration: 0; reuseItems: true
                         Connections {
                             target: root
-                            function onSelChanged() { list.positionViewAtIndex(root.sel, ListView.Contain); }
+                            function onSelChanged() { list.positionViewAtIndex(root.sel, GridView.Contain); }
                         }
                         delegate: Rectangle {
                             id: row
@@ -506,7 +520,7 @@ Scope {
                             required property int index
                             readonly property bool selected: index === root.sel
                             readonly property bool iconKind: modelData.kind === "app" || modelData.kind === "window"
-                            width: list.width; height: root.s(cfg.itemH)
+                            width: list.cellWidth - card.gap; height: root.s(cfg.itemH)
                             radius: root.s(cfg.radius)
                             color: selected ? Theme.alpha(Theme.accent, 0.10) : "transparent"
                             border.width: selected ? 1 : 0; border.color: Theme.alpha(Theme.accent, 0.5)

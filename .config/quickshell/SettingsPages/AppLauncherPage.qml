@@ -25,6 +25,7 @@ Item {
         showWindows: true, showIcons: true, showTabs: false, centerInput: false,
         hoverSelect: true, clickToExit: true, wrapNav: true, animate: true, placeholder: "",
         clipMax: 200, opacityMin: 20, opacityStep: 10,
+        appsCols: 1, clipCols: 1, opacityCols: 1,
         opacityScript: "~/.config/hypr/scripts/opacity.sh"
     })
     readonly property var startModes: ["apps", "clipboard", "opacity"]
@@ -605,6 +606,12 @@ Item {
                             current: page.val("sortMode")
                             onPicked: v => page.set("sortMode", v)
                         }
+                        LSlider {
+                            label: "COLUMNS"
+                            from: 1; to: 3; step: 1; unit: ""
+                            value: page.val("appsCols")
+                            onMoved: v => page.set("appsCols", v)
+                        }
                     }
                     Note { text: "Start a query with > to run it as a shell command." }
                 }
@@ -625,6 +632,12 @@ Item {
                             from: 20; to: 1000; step: 20; unit: ""
                             value: page.val("clipMax")
                             onMoved: v => page.set("clipMax", v)
+                        }
+                        LSlider {
+                            label: "COLUMNS"
+                            from: 1; to: 3; step: 1; unit: ""
+                            value: page.val("clipCols")
+                            onMoved: v => page.set("clipCols", v)
                         }
                     }
                     Note { text: "Needs cliphist + wl-clipboard (run `wl-paste --watch cliphist store` at startup). Del removes the selected entry, Ctrl+Shift+Del wipes the history, right click also removes." }
@@ -652,6 +665,12 @@ Item {
                             from: 5; to: 25; step: 5; unit: "%"
                             value: page.val("opacityStep")
                             onMoved: v => page.set("opacityStep", v)
+                        }
+                        LSlider {
+                            label: "COLUMNS"
+                            from: 1; to: 3; step: 1; unit: ""
+                            value: page.val("opacityCols")
+                            onMoved: v => page.set("opacityCols", v)
                         }
                     }
                     Note { text: "Runs the opacity script with the chosen percentage. Script path: opacityScript in state/launcher-state.json." }

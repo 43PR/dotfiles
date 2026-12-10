@@ -8,11 +8,16 @@ hl.layer_rule({
     ignore_alpha = 0.15,
 })
 
--- Opacity rules for all windows except fullscreen
-hl.window_rule({
-    match = { class = ".*" },
-    opacity = "0.9 override",
-})
+-- Opacity for all windows except fullscreen.
+-- The user's value is in state/opacity.lua (written by opacity.sh);
+-- 0.9 is only the fallback when that file doesn't exist yet.
+local opacity_file = os.getenv("HOME") .. "/.config/quickshell/state/opacity.lua"
+if not pcall(dofile, opacity_file) then
+    hl.window_rule({
+        match = { class = ".*" },
+        opacity = "0.9 override",
+    })
+end
 
 hl.window_rule({
     match = { class = ".*", fullscreen = true },

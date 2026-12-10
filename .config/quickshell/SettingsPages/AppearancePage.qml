@@ -685,7 +685,19 @@ Item {
         saveTimer.restart()
         applyTimer.restart()
     }
-
+    // Only the values that differ from lookDefaults are written to performance.json.
+    function lookOverrides() {
+        const out = {}
+        const keys = Object.keys(lookDefaults)
+        for (let i = 0; i < keys.length; i++) {
+            const k = keys[i]
+            if (k === "blurOpts") continue
+            if (look[k] !== lookDefaults[k]) out[k] = look[k]
+        }
+        if (look.blurOpts && Object.keys(look.blurOpts).length > 0)
+            out.blurOpts = look.blurOpts
+        return out
+    }
     function resetLook() {
         look = Object.assign({}, lookDefaults)
         saveTimer.restart()
@@ -701,7 +713,7 @@ Item {
             animations: animationMode,
             effects: effectsLevel,
             qsOpacityFollow: qsOpacityFollow,
-            look: look
+            look: lookOverrides()
         }, null, 2)
         if (json !== lastSavedJson) {
             lastSavedJson = json

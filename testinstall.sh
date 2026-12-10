@@ -8,6 +8,8 @@
 #   ./install.sh --no-aur        # never touch the AUR (AUR-only packages are skipped)
 #   ./install.sh --help
 #
+#   ./install.sh --no-reboot     # skip the automatic reboot
+#
 # What it does (no further prompts after the single sudo password):
 #   1. Verifies an Arch-based system, network, and bootstraps an AUR helper
 #   2. Detects your GPU(s) and kernel(s) and picks the right driver stack
@@ -18,6 +20,7 @@
 #   6. Enables user + system services, sets zsh, Papirus folders, Flathub
 #   7. Sets the default wallpaper and generates the initial theme
 #   8. Invalidates sudo credentials and exits cleanly (even on Ctrl-C / errors)
+#   9. Reboots after a 15s countdown, only if there were no issues
 #
 # Re-running is safe: every step is idempotent.
 
@@ -145,6 +148,7 @@ step() {
 # --------------------------------------------------
 
 NO_AUR=0
+NO_REBOOT=0
 GPU_ARG=""
 
 usage() {
@@ -154,6 +158,7 @@ Usage: ./install.sh [options]
   --gpu LIST    Override GPU detection: nvidia, amd, intel, vm, none
                 (comma-separated for hybrid setups, e.g. intel,nvidia)
   --no-aur      Never use the AUR; AUR-only packages are skipped
+  --no-reboot   Don't reboot automatically after a clean install
   -y, --yes     Accepted for compatibility (the installer never prompts)
   -h, --help    Show this help
 
@@ -165,6 +170,7 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         -y|--yes)  ;;
         --no-aur)  NO_AUR=1 ;;
+        --no-reboot) NO_REBOOT=1 ;;
         --gpu)
             [[ $# -ge 2 ]] || { error "--gpu needs a value (nvidia,amd,intel,vm,none)"; exit 1; }
             GPU_ARG="$2"; shift ;;
@@ -318,6 +324,22 @@ print_summary() {
 
 START_SECONDS=$SECONDS
 
+# Reboot only after a completely clean run, with time to cancel.
+maybe_reboot() {
+    [[ "$1" -eq 0 && "$STARTED" -eq 1 && "$NO_REBOOT" -eq 0 && -t 0 && -z "$STATUS_OVERRIDE" ]] || return 0
+    if (( ${#PKG_FAILED[@]} + ${#WARNINGS[@]} + ${#SERVICES_FAIL[@]} + DOT_FAILED > 0 )); then
+        printf 'Not rebooting automatically: check the issues above first.\n'
+        return 0
+    fi
+    local i
+    for ((i = 15; i > 0; i--)); do
+        printf '\rRebooting in %2ds (Ctrl-C to cancel)... ' "$i"
+        sleep 1
+    done
+    printf '\n'
+    systemctl reboot || printf 'Reboot failed; please reboot manually.\n'
+}
+
 cleanup() {
     local rc=$?
     trap - EXIT INT TERM HUP
@@ -345,6 +367,7 @@ cleanup() {
         sudo -K 2>/dev/null
     fi
     printf '%s' "$C_RST"
+    maybe_reboot "$rc"
     exit "$rc"
 }
 
@@ -566,7 +589,7 @@ detect_gpus() {
     fi
 
     if [[ "${#CARD_VENDOR[@]}" -gt 0 ]]; then
-        printf '%s\n' "${CARD_VENDOR[@]}" | awk 'NF && !s[$0]++' | paste -sd, -
+        DETECTED_GPUS="$(printf '%s\n' "${CARD_VENDOR[@]}" | awk 'NF && !s[$0]++' | paste -sd, -)"
     fi
 }
 
@@ -587,7 +610,7 @@ normalize_gpus() {
 
 step "GPU and kernel detection"
 
-DETECTED_GPUS="$(detect_gpus)"
+detect_gpus   # no $(...): CARD_VENDOR must survive for hybrid setup
 if [[ -n "$DETECTED_GPUS" ]]; then
     info "Detected GPU vendor(s): ${DETECTED_GPUS//,/, }"
 else
@@ -653,7 +676,7 @@ build_gpu_packages
 step "Packages"
 
 REQUESTED=()
-mapfile -t REQUESTED < <({ read_packages; printf '%s\n' "${GPU_PACKAGES[@]:-}"; } | awk 'NF && !s[$0]++')
+mapfile -t REQUESTED < <({ read_packages; [[ -n "$AUR_HELPER" ]] && echo papirus-folders; printf '%s\n' "${GPU_PACKAGES[@]:-}"; } | awk 'NF && !s[$0]++')
 PKG_REQUESTED="${#REQUESTED[@]}"
 
 TODO=()
@@ -1041,6 +1064,14 @@ if [[ -f "$DEFAULT_WALLPAPER_SRC" && ! -e "$DEFAULT_WALLPAPER_DEST" ]]; then
 fi
 
 success "Directories ready."
+
+DOT_GEN="$CONFIG_DIR/43pr/bin/gen-dot-cursor.py"
+DOT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/icons/Dot-cursors"
+if [[ -f "$DOT_GEN" ]] && command -v python3 >/dev/null 2>&1; then
+    info "Generating Dot-cursors theme..."
+    timeout 180 python3 "$DOT_GEN" "$DOT_DIR" </dev/null \
+        || note_warning "Dot-cursors generation failed."
+fi
 
 # --------------------------------------------------
 # Theme

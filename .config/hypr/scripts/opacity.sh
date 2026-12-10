@@ -7,7 +7,11 @@ pct="${1//%/}"
 if (( pct == 100 )); then opacity=1.0; else opacity=$(awk -v p="$pct" 'BEGIN{printf "%g", p/100}'); fi
 alpha=$(printf '%02X' "$(awk -v p="$pct" 'BEGIN{printf "%d", p*255/100 + 0.5}')")
 
-sed -i --follow-symlinks "0,/opacity = \".* override\"/s//opacity = \"$opacity override\"/" ~/.config/hypr/rules.lua
+# Saved in state/, not in rules.lua (rules.lua loads this file)
+state_dir="$HOME/.config/quickshell/state"
+mkdir -p "$state_dir"
+printf 'hl.window_rule({ match = { class = ".*" }, opacity = "%s override" })
+' "$opacity" > "$state_dir/opacity.lua"
 
 # Only needed while you still have rofi installed; safe to delete after the migration
 [ -f ~/.config/rofi/colors.rasi ] && \

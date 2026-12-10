@@ -104,7 +104,18 @@ QtObject {
         "bgImageZoom", "bgImagePosX", "bgImagePosY",
         "trailEnabled", "trailColorMode", "trailColorHex", "trailLength", "trailWidth", "trailOpacity"
     ]
-
+    // Snapshot of the code defaults, taken before hub.json is read.
+    property var _defaults: ({})
+    Component.onCompleted: {
+        const d = {}
+        for (const k of hubKeys) d[k] = root[k]
+        _defaults = d
+    }
+    // Not touched by RESET (same behaviour as before)
+    readonly property var _resetSkip: [
+        "bgImagePath", "trailEnabled", "trailColorMode", "trailColorHex",
+        "trailLength", "trailWidth", "trailOpacity"
+    ]
     function setHub(key, value) {
         if (hubKeys.indexOf(key) < 0) return
         root[key] = value
@@ -112,56 +123,18 @@ QtObject {
     }
 
     function resetHub() {
-        tiltStrength = 7
-        settingsScale = 1.0
-        settingsBorder = true
-        bgAlpha = 0.7
-        radius = 10
-        borderOpacity = 1.0
-        borderWidth = 1
-        hyprBorderStyle = "full"
-        fontFamily = "JetBrains Mono"
-        hideSettingsIcons = false
-        // The picture path is kept on purpose; only the look is reset.
-        bgImageEnabled = false
-        bgImageOpacity = 1.0
-        bgImageBlur = 0.0
-        bgImageFadeTop = 1.0
-        bgImageFadeBottom = 0.0
-        bgImageZoom = 1.0
-        bgImagePosX = 0.0
-        bgImagePosY = 0.0
+        for (const k of hubKeys)
+            if (_resetSkip.indexOf(k) < 0) root[k] = _defaults[k]
         hubSaveTimer.restart()
     }
 
     function saveHub() {
-        hubFile.setText(JSON.stringify({
-            tiltStrength: tiltStrength,
-            settingsScale: settingsScale,
-            settingsBorder: settingsBorder,
-            bgAlpha: bgAlpha,
-            radius: radius,
-            borderOpacity: borderOpacity,
-            borderWidth: borderWidth,
-            hyprBorderStyle: hyprBorderStyle,
-            fontFamily: fontFamily,
-            hideSettingsIcons: hideSettingsIcons,
-            bgImageEnabled: bgImageEnabled,
-            bgImagePath: bgImagePath,
-            bgImageOpacity: bgImageOpacity,
-            bgImageBlur: bgImageBlur,
-            bgImageFadeTop: bgImageFadeTop,
-            bgImageFadeBottom: bgImageFadeBottom,
-            bgImageZoom: bgImageZoom,
-            bgImagePosX: bgImagePosX,
-            bgImagePosY: bgImagePosY,
-            trailEnabled: trailEnabled,
-            trailColorMode: trailColorMode,
-            trailColorHex: trailColorHex,
-            trailLength: trailLength,
-            trailWidth: trailWidth,
-            trailOpacity: trailOpacity
-        }, null, 2))
+        // don't overwrite the file before it has been read
+        if (!hubReady) { hubSaveTimer.restart(); return }
+        const out = {}
+        for (const k of hubKeys)
+            if (root[k] !== _defaults[k]) out[k] = root[k]
+        hubFile.setText(JSON.stringify(out, null, 2))
     }
 
     // Keeps the background picture decoded in memory so panels show it instantly.
@@ -188,6 +161,8 @@ QtObject {
             try {
                 const s = JSON.parse(text())
                 const clamp01 = v => Math.max(0, Math.min(1, v))
+                // keys missing from the file fall back to the code defaults
+                for (const k of root.hubKeys) root[k] = root._defaults[k]
                 if (typeof s.tiltStrength === "number") root.tiltStrength = Math.max(0, Math.min(15, s.tiltStrength))
                 if (typeof s.settingsScale === "number") root.settingsScale = Math.max(0.6, Math.min(1.2, s.settingsScale))
                 if (typeof s.settingsBorder === "boolean") root.settingsBorder = s.settingsBorder
