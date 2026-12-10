@@ -1,13 +1,14 @@
 //@ pragma UseQApplication
+import QtQuick
 import Quickshell
 import "colorpicker"
-import "SettingsPages"
+import "services"
 
 ShellRoot {
+    Component.onCompleted: LookService.start()
     VolumeOsd {}
     ScreenshotOsd {}
     SettingsWindow {}
-    AppearancePage { visible: false }
     RecorderOSD {}
     PowerMenu {}
     Bar { edge: "top" }

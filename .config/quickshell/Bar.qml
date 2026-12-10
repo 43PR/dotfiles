@@ -1,3 +1,4 @@
+import "services"
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
@@ -15,7 +16,7 @@ Scope {
     id: root
     readonly property var defaults: ({
         position: "left", style: "strip", thickness: 21, margin: 4, insetH: 5, insetV: 5,
-        reserveSpace: true, noReserve: "top,bottom", frameClear: false, allScreens: true, dragModules: true, autoFit: true,
+        reserveSpace: true, noReserve: "top,bottom", allScreens: true, dragModules: true, autoFit: true,
         scale: 1, barScale: 0.8, bgOpacity: 0.45, syncOpacity: true, border: true, borderOpacity: 0.3, radius: 15, calRadius: 15, calScale: 0.9,
         tooltips: true, tooltipHints: true, tooltipBorder: false, tipDelay: 450, tooltipScale: 0.85,
         modPad: 0, islandGap: 4, wsDot: 15, wsGap: 10, wsScroll: true, wsStyle: "minimal",
@@ -55,7 +56,7 @@ Scope {
             id: cfg; property string position: root.defaults.position; property string style: root.defaults.style
             property int thickness: root.defaults.thickness; property int margin: root.defaults.margin
             property int insetH: root.defaults.insetH; property int insetV: root.defaults.insetV
-            property bool reserveSpace: root.defaults.reserveSpace; property bool frameClear: root.defaults.frameClear; property string noReserve: root.defaults.noReserve; property bool allScreens: root.defaults.allScreens
+            property bool reserveSpace: root.defaults.reserveSpace; property string noReserve: root.defaults.noReserve; property bool allScreens: root.defaults.allScreens
             property bool dragModules: root.defaults.dragModules; property bool autoFit: root.defaults.autoFit
             property real scale: root.defaults.scale
             property real barScale: root.defaults.barScale; property real bgOpacity: root.defaults.bgOpacity
@@ -907,7 +908,7 @@ Scope {
     readonly property string notifTip: (notifCount > 0 ? "Notifications: " + notifCount : "No notifications")
                                        + (notifDnd ? " · Do Not Disturb" : "")
     FileView {
-        path: Quickshell.env("HOME") + "/.cache/43pr/notifications.json"; printErrors: false; watchChanges: true
+        path: root.hosts("notif") ? Quickshell.env("HOME") + "/.cache/43pr/notifications.json" : ""; printErrors: false; watchChanges: true
         onFileChanged: reload()
         onLoaded: {
             try { root.notifCount = JSON.parse(text()).length; }
@@ -916,7 +917,7 @@ Scope {
         onLoadFailed: root.notifCount = 0
     }
     FileView {
-        path: Quickshell.env("HOME") + "/.config/quickshell/state/sidepanel-state.json"; printErrors: false
+        path: (root.hosts("notif") || root.hosts("night")) ? Quickshell.env("HOME") + "/.config/quickshell/state/sidepanel-state.json" : ""; printErrors: false
         watchChanges: true; onFileChanged: reload()
         onLoaded: {
             try {
@@ -1177,7 +1178,7 @@ Scope {
         Behavior on shownLevel { NumberAnimation { duration: 250; easing.type: Easing.OutQuad } }
         implicitWidth: diameter; implicitHeight: diameter
         Shape {
-            anchors.fill: parent; preferredRendererType: Shape.CurveRenderer; layer.enabled: true; layer.samples: 4
+            anchors.fill: parent; preferredRendererType: Shape.CurveRenderer
             ShapePath {
                 strokeColor: IconTune.color(rg.mid, "ringTrack"); strokeWidth: rg.stroke; fillColor: "transparent"
                 PathAngleArc {
@@ -1713,10 +1714,6 @@ Scope {
         }
     }
 Component {
-    id: wsC
-    Loader { sourceComponent: root.wsMinimal ? wsMinC : wsDotsC }
-}
-Component {
     id: wsMinC
     Item {
         id: wm
@@ -2099,7 +2096,7 @@ Component {
     }
 
     Variants {
-        model: root.edgeLive ? root.screenList : []
+        model: root.edgeLive && (root.hasMods || BarBus.dragging) ? root.screenList : []
         PanelWindow {
             id: bar
             required property var modelData

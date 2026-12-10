@@ -1,4 +1,5 @@
 pragma ComponentBehavior: Bound
+import "services"
 import QtQuick
 import Qt5Compat.GraphicalEffects
 import QtQuick.Effects

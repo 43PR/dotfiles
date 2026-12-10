@@ -1,3 +1,4 @@
+import "../"
 import QtQuick
 
 // Declares which SystemStats readings a piece of UI needs.

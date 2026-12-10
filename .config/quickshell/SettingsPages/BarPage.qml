@@ -17,7 +17,7 @@ Item {
     // Bar config (shared with the bar through state/bar-state.json)
     readonly property var defaults: ({
         position: "left", style: "strip", thickness: 21, margin: 4, insetH: 5, insetV: 5,
-        reserveSpace: true, noReserve: "top,bottom", frameClear: false, allScreens: true, dragModules: true, autoFit: true,
+        reserveSpace: true, noReserve: "top,bottom", allScreens: true, dragModules: true, autoFit: true,
         scale: 1, barScale: 0.8, bgOpacity: 0.45, syncOpacity: true, border: true, borderOpacity: 0.3, radius: 15, calRadius: 15, calScale: 0.9,
         tooltips: true, tooltipHints: true, tooltipBorder: false, tipDelay: 450, tooltipScale: 0.85,
         modPad: 0, islandGap: 4, wsDot: 15, wsGap: 10, wsScroll: true, wsStyle: "minimal",
@@ -784,13 +784,6 @@ Item {
                     }
                     Divider {}
                     GroupLabel { text: "RESERVE SPACE" }
-                    Cols {
-                        cols: 1
-                        ToggleRow {
-                            label: "KEEP WINDOWS CLEAR OF FRAME"; checked: page.val("frameClear")
-                            onToggled: v => page.set("frameClear", v)
-                        }
-                    }
                     Cols {
                         cols: 4
                         Repeater {

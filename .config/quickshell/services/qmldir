@@ -1,0 +1,5 @@
+singleton BarBus BarBus.qml
+singleton BluetoothState BluetoothState.qml
+singleton LookService LookService.qml
+StatsSubscription StatsSubscription.qml
+singleton SystemStats SystemStats.qml

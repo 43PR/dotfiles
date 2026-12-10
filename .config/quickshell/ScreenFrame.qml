@@ -1,3 +1,4 @@
+import "services"
 import QtQuick
 import QtQuick.Shapes
 

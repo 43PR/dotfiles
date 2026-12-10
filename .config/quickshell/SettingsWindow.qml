@@ -31,7 +31,7 @@ Scope {
 
     PopupLifecycle {
         id: life
-        keepAliveMs: 20000
+        keepAliveMs: 5000
         sized: root.winW > 0 && root.winH > 0
         onUnmounted: {
             root.winW = 0
@@ -359,7 +359,7 @@ Scope {
         function appearance(): void { root.selectedIndex = 6, root.show() }
         function launcher(): void { root.selectedIndex = 8, root.show() }    
         function network(): void { root.selectedIndex = 10, root.show() }
-        function bluetooth(): void { root.selectedIndex = 11, root.show() }   // <- set the right index
+        function bluetooth(): void { root.selectedIndex = 11, root.show() }   
         function snapTop(): void { root.snapTop() }
         function snapCenter(): void { root.snapCenter() }
         function snapBottom(): void { root.snapBottom() }

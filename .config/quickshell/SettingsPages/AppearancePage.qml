@@ -2,8 +2,8 @@ import QtQuick
 import QtQuick.Controls
 import Quickshell
 import Quickshell.Io
-import Quickshell.Services.UPower
 import "../"
+import "../services"
 
 Item {
     id: page
@@ -27,141 +27,35 @@ Item {
     // Border opacity stops at 10% so borders can't vanish completely by accident
     readonly property real borderOpacityMin: 0.1
     readonly property real borderOpacityMax: 1.0
-    readonly property real blurAlphaCap: Math.max(0, round2(Theme.bgAlpha - 0.05))
-    readonly property real effectiveBlurAlpha: Math.min(look.blurLayerAlpha, blurAlphaCap)
 
     function clamp01(v) { return Math.max(0, Math.min(1, v)) }
-    function round2(v) { return Math.round(v * 100) / 100 }
 
-    // ---- Performance state ----
-    property string animationMode: "auto"     // "auto" | "on" | "off"
-    property int lowBatteryPercent: 20
-    property string effectsLevel: "moderate"   // "off" | "moderate" | "high"
-    // When false, opacity.sh leaves the Quickshell components alone (read by the script)
-    property bool qsOpacityFollow: true
-    property string lastLua: ""
+    // ---- state lives in LookService; the page only forwards ----
+    readonly property var look: LookService.look
+    readonly property string animationMode: LookService.animationMode
+    readonly property string effectsLevel: LookService.effectsLevel
+    readonly property bool qsOpacityFollow: LookService.qsOpacityFollow
+    readonly property bool gameMode: LookService.gameMode
+    readonly property string currentProfile: LookService.currentProfile
+    readonly property var availableProfiles: LookService.availableProfiles
+    readonly property real blurAlphaCap: LookService.blurAlphaCap
+    readonly property real effectiveBlurAlpha: LookService.effectiveBlurAlpha
+    readonly property var variantSpecs: LookService.variantSpecs
 
-    // Battery + power profile come from UPower / power-profiles-daemon over D-Bus (event-driven).
-    readonly property bool hasBattery: UPower.displayDevice.ready && UPower.displayDevice.isLaptopBattery
-    // UPowerDevice.percentage is documented as energy / energyCapacity, i.e. 0..1.
-    readonly property int batteryPercent: hasBattery ? Math.round(UPower.displayDevice.percentage * 100) : 0
-    readonly property string batteryStatus: hasBattery ? UPowerDeviceState.toString(UPower.displayDevice.state) : ""
-
-    function profileId(p) {
-        if (p === PowerProfile.PowerSaver) return "power-saver"
-        if (p === PowerProfile.Performance) return "performance"
-        return "balanced"
-    }
-
-    readonly property string currentProfile: profileId(PowerProfiles.profile)
-    readonly property var availableProfiles: PowerProfiles.hasPerformanceProfile
-        ? ["power-saver", "balanced", "performance"]
-        : ["power-saver", "balanced"]
-
-    // ---- Persistence guards ----
-    // Nothing is applied or written until the saved settings have been read,
-    // so defaults can never overwrite what is on disk.
-    property bool settingsReady: false
-    property bool gameMode: false
-    property string lastSavedJson: ""
-    property string lastSavedLua: ""
-
-    // ---- Look & feel state (mirrors look.lua) ----
-    readonly property var lookDefaults: ({
-        expandUndersized: false,
-        gapsIn: 4,
-        gapsTop: 5,
-        gapsRight: 8,
-        gapsBottom: 8,
-        gapsLeft: 8,
-        borderSize: 0,
-        resizeOnBorder: true,
-        allowTearing: false,
-        layout: "dwindle",
-        rounding: 8,
-        blurSize: 4,
-        blurPasses: 1,
-        blurVibrancy: 0.2,
-        // Extra base blur options (defaults match Hyprland's own defaults,
-        // so nothing changes until you touch them).
-        blurNoise: 0.0117,
-        blurContrast: 0.8916,
-        blurBrightness: 1.0,
-        blurVibrancyDarkness: 0.0,
-        blurIgnoreOpacity: true,
-        blurNewOptimizations: true,
-        blurSpecial: false,
-        blurPopups: false,
-        blurVariant: "kawase",
-        blurProportional: false,
-        // Per-variant options, keyed "variant.option" (e.g. "drops.speed").
-        // Missing keys fall back to the defaults in variantSpecs.
-        blurOpts: {},
-        blurLayers: true,
-        blurLayerAlpha: 0.1,
-        shadowRange: 4,
-        shadowPower: 3,
-        speedWindows: 5,
-        speedBorder: 5,
-        speedFade: 4,
-        speedWorkspaces: 6,
-        workspaceStyle: "slidefadevert",
-    })
-    property var look: Object.assign({}, lookDefaults)
-
-    // ---- screen frame: read from the bar's state, gives the minimum outer gap per side ----
-    property var barCfg: ({})
-    FileView {
-        path: page.stateDir + "/bar-state.json"
-        printErrors: false
-        watchChanges: true
-        onFileChanged: reload()
-        onLoaded: { try { page.barCfg = JSON.parse(text()) } catch (e) { console.warn("BARCFG parse error", e) } }
-    }
-    readonly property var frameMin: {
-        const none = { top: 0, right: 0, bottom: 0, left: 0 }
-        const c = barCfg
-        if (c.frameClear === false || c.style !== "strip" || c.stripFrame === false
-            || (c.stripDivide !== "sections" && c.stripDivide !== "wings")) return none
-        const edges = ["top", "right", "bottom", "left"]
-        const bw = c.borderWidth > 0 ? c.borderWidth : 1
-        const margin = Math.max(0, c.frameMargin ?? 0)
-        const bs = c.barScale ?? 0.75
-        const thick = c.thickness ?? 21
-        const R = Math.max(0, c.frameRadius ?? 16)
-        // frame line distance from the screen edge, plus room for the rounded frame corner
-        const bare = Math.round(bw) / 2 + 1 + margin
-        const corner = Math.max(0, R - look.rounding) * (1 - Math.SQRT1_2)
-        const home = edges.indexOf(c.position) >= 0 ? c.position : "left"
-        const hid = String(c.hidden ?? "").split(",")
-        const noRes = String(c.noReserve ?? "").split(",")
-        let raw = null
-        try { if (c.layout) raw = JSON.parse(c.layout) } catch (e) { raw = null }
-        const hasMods = e => {
-            if (raw === null) return e === home
-            const l = raw[e]
-            if (!l) return false
-            for (const k in l)
-                for (const id of String(l[k] || "").split(","))
-                    if (id !== "" && hid.indexOf(id) < 0) return true
-            return false
-        }
-        const out = {}
-        for (const e of edges) {
-            if (!hasMods(e)) { out[e] = Math.ceil(bare + corner); continue }
-            if (noRes.indexOf(e) < 0) { out[e] = 0; continue }      // bar reserves its own space
-            const v = e === "left" || e === "right"
-            const b = Math.round((v ? thick + 12 : thick) * bs)
-            out[e] = b + (c.autoFit === false ? 0 : Math.round(b * 0.4)) + margin
-        }
-        return out
-    }
-    onFrameMinChanged: { applyTimer.restart(); saveTimer.restart() }
+    function round2(v) { return LookService.round2(v) }
+    function optValue(variant, spec) { return LookService.optValue(variant, spec) }
+    function normalizeHex(raw) { return LookService.normalizeHex(raw) }
+    function hexToQt(h) { return LookService.hexToQt(h) }
+    function setLook(k, v) { LookService.setLook(k, v) }
+    function setBlurOpt(variant, spec, v) { LookService.setBlurOpt(variant, spec, v) }
+    function setAnimationMode(m) { LookService.setAnimationMode(m) }
+    function setEffectsLevel(l) { LookService.setEffectsLevel(l) }
+    function setQsOpacityFollow(v) { LookService.setQsOpacityFollow(v) }
+    function setGameMode(on) { LookService.setGameMode(on) }
+    function setProfile(id) { LookService.setProfile(id) }
+    function resetLook() { LookService.resetLook() }
 
     readonly property string stateDir: Quickshell.env("HOME") + "/.config/quickshell/state"
-    readonly property bool lowPower: currentProfile === "power-saver"
-        || (hasBattery && batteryStatus === "Discharging" && batteryPercent <= lowBatteryPercent)
-    readonly property bool animationsEnabled: animationMode === "on" || (animationMode === "auto" && !lowPower)
 
     // Option lists (ids) + display labels, used by BarChoice
     readonly property var animationOptions: ["off", "auto", "on"]
@@ -186,15 +80,7 @@ Item {
     // Profiles the system can't provide are shown dimmed instead of hidden
     readonly property var unavailableProfiles: profileOptions.filter(p => availableProfiles.indexOf(p) < 0)
 
-    // ------------------------------------------------------------------
-    // Blur variants (Hyprland 0.57+)
-    //
-    // Ranges and defaults come from the Hyprland wiki (config-options, decoration.blur.*).
-    // Colors are stored as "#rrggbbaa" (alpha last, like the wiki defaults).
-    // A color spec with fmt: "argb" is written to Lua as a 0xAARRGGBB integer literal
-    // instead of a string (used by acrylic.tint).
-    // ------------------------------------------------------------------
-
+    // Blur variants (Hyprland 0.57+): option specs live in LookService.variantSpecs
     readonly property var blurVariantOptions: [
         "kawase", "acrylic", "aurora", "drops", "frost",
         "haze", "heat_shimmer", "ripple", "water"
@@ -216,309 +102,13 @@ Item {
         water: "Ripple on a heightmap. Reacts to clicks and drags; each click keeps blurred surfaces redrawing for about 12 s."
     })
 
-    // type "float" -> BarSlider, type "color" -> HexInput.
-    // dec = decimals shown on the slider, unit = suffix.
-    readonly property var variantSpecs: ({
-        kawase: [],
-        frost: [],
-        acrylic: [
-            { key: "aberration", label: "ABERRATION", type: "float", from: 0, to: 0.5, step: 0.01, dec: 2, unit: "", def: 0.04 },
-            { key: "bulb",       label: "BULB",       type: "float", from: 0, to: 200, step: 1,    dec: 0, unit: "", def: 48 },
-            { key: "clarity",    label: "CLARITY",    type: "float", from: 0, to: 1,   step: 0.01, dec: 2, unit: "", def: 0.82 },
-            { key: "refraction", label: "REFRACTION", type: "float", from: 0, to: 100, step: 1,    dec: 0, unit: "", def: 24 },
-            // Stored as #rrggbbaa; written to Lua as 0xAARRGGBB (0x20FFFFFF = #ffffff20)
-            { key: "tint", label: "TINT (RRGGBBAA)", type: "color", fmt: "argb", def: "#ffffff20" }
-        ],
-        aurora: [
-            { key: "speed",     label: "SPEED",     type: "float", from: 0, to: 10, step: 0.1,  dec: 1, unit: "", def: 1.0 },
-            { key: "intensity", label: "INTENSITY", type: "float", from: 0, to: 1,  step: 0.01, dec: 2, unit: "", def: 0.35 },
-            { key: "color1",    label: "COLOR 1 (RRGGBBAA)", type: "color", def: "#29f0a0ff" },
-            { key: "color2",    label: "COLOR 2 (RRGGBBAA)", type: "color", def: "#7a4dffff" }
-        ],
-        drops: [
-            { key: "speed", label: "SPEED", type: "float", from: 0, to: 10, step: 0.1, dec: 1, unit: "", def: 3.0 }
-        ],
-        haze: [
-            { key: "intensity",   label: "INTENSITY",   type: "float", from: 0, to: 1, step: 0.01, dec: 2, unit: "", def: 0.35 },
-            { key: "iridescence", label: "IRIDESCENCE", type: "float", from: 0, to: 1, step: 0.01, dec: 2, unit: "", def: 0.7 }
-        ],
-        heat_shimmer: [
-            { key: "speed", label: "SPEED", type: "float", from: 0, to: 10, step: 0.1, dec: 1, unit: "", def: 1.0 }
-        ],
-        ripple: [
-            { key: "strength", label: "STRENGTH", type: "float", from: 0,    to: 32,   step: 1,    dec: 0, unit: " px", def: 30 },
-            { key: "radius",   label: "RADIUS",   type: "float", from: 1,    to: 1000, step: 1,    dec: 0, unit: " px", def: 400 },
-            { key: "width",    label: "WAVE WIDTH", type: "float", from: 1,  to: 200,  step: 1,    dec: 0, unit: " px", def: 32 },
-            { key: "duration", label: "DURATION", type: "float", from: 0.05, to: 5,    step: 0.05, dec: 2, unit: " s",  def: 0.45 }
-        ],
-        water: [
-            { key: "strength", label: "STRENGTH", type: "float", from: 0,   to: 32,   step: 1,    dec: 0, unit: " px", def: 32 },
-            { key: "radius",   label: "RADIUS",   type: "float", from: 1,   to: 1000, step: 1,    dec: 0, unit: " px", def: 20 },
-            { key: "speed",    label: "SPEED",    type: "float", from: 0,   to: 10,   step: 0.01, dec: 2, unit: "",    def: 0.76 },
-            { key: "damping",  label: "DAMPING",  type: "float", from: 0,   to: 1,    step: 0.01, dec: 2, unit: "",    def: 0.95 },
-            { key: "duration", label: "DURATION", type: "float", from: 0.5, to: 60,   step: 0.5,  dec: 1, unit: " s",  def: 12 }
-        ]
-    })
-
     readonly property var sliderSpecs: (variantSpecs[look.blurVariant] || []).filter(s => s.type !== "color")
     readonly property var colorSpecs: (variantSpecs[look.blurVariant] || []).filter(s => s.type === "color")
 
-    function optKey(variant, key) { return variant + "." + key }
-
-    function optValue(variant, spec) {
-        const o = look.blurOpts
-        const k = optKey(variant, spec.key)
-        return (o && o[k] !== undefined) ? o[k] : spec.def
-    }
-
-    // "#rrggbbaa" -> Lua integer literal "0xAARRGGBB"
-    function argbLiteral(h) {
-        const s = (typeof h === "string" && h.length === 9) ? h : "#ffffffff"
-        return "0x" + (s.substring(7, 9) + s.substring(1, 7)).toUpperCase()
-    }
-
-    // Lua sub-table for the active variant, or null when it has no options.
-    function variantTable(variant) {
-        const specs = variantSpecs[variant]
-        if (!specs || specs.length === 0) return null
-        const t = {}
-        for (let i = 0; i < specs.length; i++) {
-            const v = optValue(variant, specs[i])
-            // { __lua: "..." } is emitted verbatim by luaValue (no quotes)
-            t[specs[i].key] = specs[i].fmt === "argb" ? { __lua: argbLiteral(v) } : v
-        }
-        return t
-    }
-
-    // "14EEF5FF", "#14eef5", "0x14eef5ff" -> "#14eef5ff" (6 digits get full alpha). "" if invalid.
-    function normalizeHex(raw) {
-        let s = String(raw).trim().replace(/^#/, "").replace(/^0x/i, "")
-        if (/^[0-9a-fA-F]{6}$/.test(s)) s += "ff"
-        return /^[0-9a-fA-F]{8}$/.test(s) ? "#" + s.toLowerCase() : ""
-    }
-
-    // "#rrggbbaa" -> Qt's "#aarrggbb" for the swatch
-    function hexToQt(h) {
-        return (typeof h === "string" && h.length === 9) ? "#" + h.substring(7, 9) + h.substring(1, 7) : "#00000000"
-    }
-
     // ------------------------------------------------------------------
-    // Lua generation
+    // Hub helpers (Theme.setHub persists to state/hub.json)
     // ------------------------------------------------------------------
 
-    function luaString(value) { return String(value).replace(/\\/g, "\\\\").replace(/"/g, "\\\"") }
-
-    function luaKey(key) {
-        return /^[A-Za-z_][A-Za-z0-9_]*$/.test(key) ? key : "[\"" + luaString(key) + "\"]"
-    }
-
-    function luaValue(value, depth) {
-        if (typeof value === "boolean") return value ? "true" : "false"
-        if (typeof value === "number") return String(Number(value.toFixed(4)))
-        if (Array.isArray(value)) {
-            const items = []
-            for (let i = 0; i < value.length; i++) items.push(luaValue(value[i], depth + 1))
-            return "{ " + items.join(", ") + " }"
-        }
-        // Raw Lua literal, e.g. 0x20FFFFFF
-        if (typeof value === "object" && value !== null && value.__lua !== undefined) return String(value.__lua)
-        if (typeof value === "object" && value !== null) return luaTable(value, depth)
-        return "\"" + luaString(value) + "\""
-    }
-
-    function luaTable(obj, depth) {
-        const pad = "    ".repeat(depth + 1)
-        const end = "    ".repeat(depth)
-        const keys = Object.keys(obj)
-        const parts = []
-        for (let i = 0; i < keys.length; i++)
-            parts.push(pad + luaKey(keys[i]) + " = " + luaValue(obj[keys[i]], depth + 1) + ",")
-        return "{\n" + parts.join("\n") + "\n" + end + "}"
-    }
-
-    function animLine(leaf, speed, bezier, style) {
-        let s = "hl.animation({ leaf = \"" + leaf + "\", enabled = true, speed = " + speed
-            + ", bezier = \"" + bezier + "\""
-        if (style) s += ", style = \"" + style + "\""
-        return s + " })"
-    }
-
-    function lookStatements() {
-        const l = look
-        const fxOn = effectsLevel !== "off"
-        const high = effectsLevel === "high"
-
-        // Blur table: base options + variant (+ the active variant's own options).
-        const blur = {
-            enabled: true,
-            size: high ? l.blurSize + 4 : l.blurSize,
-            passes: high ? l.blurPasses + 1 : l.blurPasses,
-            noise: l.blurNoise,
-            contrast: l.blurContrast,
-            brightness: l.blurBrightness,
-            vibrancy: l.blurVibrancy,
-            vibrancy_darkness: l.blurVibrancyDarkness,
-            ignore_opacity: l.blurIgnoreOpacity,
-            new_optimizations: l.blurNewOptimizations,
-            special: l.blurSpecial,
-            popups: l.blurPopups,
-            variant: l.blurVariant,
-            proportional: l.blurProportional
-        }
-        const vt = variantTable(l.blurVariant)
-        if (vt) blur[l.blurVariant] = vt
-
-        const cfg = {
-            general: {
-                gaps_in: l.gapsIn,
-                gaps_out: { top: (l.gapsTop + frameMin.top), right: (l.gapsRight + frameMin.right),
-                            bottom: (l.gapsBottom + frameMin.bottom), left: (l.gapsLeft + frameMin.left) },
-                border_size: l.borderSize,
-                resize_on_border: l.resizeOnBorder,
-                allow_tearing: l.allowTearing,
-                layout: l.layout
-            },
-            decoration: {
-                rounding: l.rounding,
-                blur: fxOn ? blur : { enabled: false },
-                shadow: fxOn
-                    ? { enabled: true, range: high ? l.shadowRange + 12 : l.shadowRange, render_power: l.shadowPower }
-                    : { enabled: false }
-            },
-            animations: { enabled: animationsEnabled }
-        }
-
-        // Proportional blur needs the shader blur blend path.
-        const blendOn = fxOn && l.blurProportional
-
-        const stmts = []
-        stmts.push("hl.config({ render = { expand_undersized_textures = " + (l.expandUndersized ? "true" : "false")
-            + (blendOn ? ", use_shader_blur_blend = true" : "") + " } })")
-        stmts.push("hl.config(" + luaTable(cfg, 0) + ")")
-        stmts.push("hl.curve(\"easeOut\", { type = \"bezier\", points = { {0.05, 0.9}, {0.1, 1.0} } })")
-        stmts.push(animLine("windows",    l.speedWindows,    "easeOut"))
-        stmts.push(animLine("windowsOut", l.speedWindows,    "easeOut"))
-        stmts.push(animLine("border",     l.speedBorder,     "default"))
-        stmts.push(animLine("fade",       l.speedFade,       "default"))
-        stmts.push(animLine("workspaces", l.speedWorkspaces, "default", l.workspaceStyle))
-        const layerBlur = fxOn && l.blurLayers
-        stmts.push("hl.layer_rule({ name = \"qs\", match = { namespace = \"^(quickshell|settings|notifications|powermenu|powermenu-settings|mediaosd|mediaosd-settings|recorder-osd|todo|wheel|colorpicker|colorpicker-editor)$\" }, blur = "
-        + (layerBlur ? "true" : "false")
-        + ", blur_popups = " + (layerBlur ? "true" : "false")
-        + ", ignore_alpha = " + round2(effectiveBlurAlpha) + " })")
-        return stmts
-    }
-
-    // Full file text for state/look.lua (pretty-printed, with header).
-    // hyprland.lua loads this file at startup / reload so the look survives reboots.
-    function lookLua() {
-        const s = lookStatements()
-        return "-- ---- LOOK AND FEEL ----\n\n" + s[0] + "\n" + s[1] + "\n\n" + s[2] + "\n\n" + s.slice(3).join("\n")
-    }
-
-    // One single-line statement per hyprctl call, same pattern as DisplayPage.
-    // Never start an argument with "-" (hyprctl would read it as a flag), so no comments here.
-    function evalCommand() {
-        const stmts = lookStatements().slice()
-        if (gameMode) stmts.push(gameStatement())
-        const cmds = stmts.map(s =>
-            "hyprctl eval '" + s.replace(/\s*\n\s*/g, " ").replace(/'/g, "") + "'")
-        return cmds.join("; ")
-    }
-
-    // ------------------------------------------------------------------
-    // Power profile (D-Bus via PowerProfiles, no processes)
-    // ------------------------------------------------------------------
-
-    function setProfile(id) {
-        if (id === "power-saver") PowerProfiles.profile = PowerProfile.PowerSaver
-        else if (id === "balanced") PowerProfiles.profile = PowerProfile.Balanced
-        else if (id === "performance" && PowerProfiles.hasPerformanceProfile)
-            PowerProfiles.profile = PowerProfile.Performance
-    }
-
-    // Effective animation state depends on power state, so re-apply and re-persist
-    // when it flips (e.g. battery drops below the threshold).
-    onAnimationsEnabledChanged: {
-        applyTimer.restart()
-        saveTimer.restart()
-    }
-
-    // Background opacity affects the blur threshold cap.
-    Connections {
-        target: Theme
-        function onBgAlphaChanged() {
-            applyTimer.restart()
-            saveTimer.restart()
-        }
-    }
-
-    // ------------------------------------------------------------------
-    // Apply / persist
-    // ------------------------------------------------------------------
-
-    FileView {
-        id: settingsFile
-        path: page.stateDir + "/performance.json"
-        // live reload: a restored profile (or any external edit) updates this page at once
-        watchChanges: true
-        onFileChanged: reload()
-        // Non-blocking: settings are applied from onLoaded / onLoadFailed.
-        onLoaded: {
-            if (!page.settingsReady) {
-                page.loadSettings()
-                page.markReady()
-            } else if (settingsFile.text() !== page.lastSavedJson) {
-                // changed by something other than our own persist(): take it over
-                page.lastSavedJson = settingsFile.text()
-                page.loadSettings()
-                page.lastLua = ""
-                applyTimer.restart()
-            }
-        }
-        // Missing file on first run is normal: start from defaults.
-        onLoadFailed: error => page.markReady()
-        onSaveFailed: error => page.lastSavedJson = ""
-    }
-
-    // Game mode (shared with the side panel tile)
-    FileView {
-        id: gameFile
-        path: page.stateDir + "/gamemode.json"
-        printErrors: false
-        watchChanges: true
-        onFileChanged: reload()
-        onLoaded: {
-            try {
-                const on = JSON.parse(gameFile.text()).on === true
-                if (on !== page.gameMode) {
-                    page.gameMode = on
-                    page.lastLua = ""
-                    applyTimer.restart()
-                }
-            } catch (e) {}
-        }
-    }
-    function setGameMode(on) {
-        gameMode = on
-        gameFile.setText(JSON.stringify({ on: on }))
-        lastLua = ""
-        applyTimer.restart()
-    }
-    function gameStatement() {
-        return "hl.config({ animations = { enabled = false }, "
-            + "decoration = { rounding = 0, blur = { enabled = false }, shadow = { enabled = false } }, "
-            + "general = { gaps_in = 0, gaps_out = { top = 0, right = 0, bottom = 0, left = 0 }, border_size = 0 } })"
-    }
-
-    FileView {
-        id: lookFile
-        path: page.stateDir + "/look.lua"
-        preload: false   // write-only
-        onSaveFailed: error => page.lastSavedLua = ""
-    }
-
-    // Also needed by Theme.setHub(), which persists to state/hub.json.
     Process {
         id: stateDirProcess
         command: ["mkdir", "-p", page.stateDir]
@@ -530,20 +120,6 @@ Item {
     function syncRofiBorder(v) {
         rofiSync.environment = ({ BORDER_OPACITY: String(round2(v)) })
         if (!rofiSync.running) rofiSync.running = true
-    }
-
-    Process {
-        id: hyprApply
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const t = text.trim()
-                if (t.length > 0 && t.split("\n").some(l => l.trim() !== "" && l.trim() !== "ok"))
-                    console.log("[look] hyprctl:", t)
-            }
-        }
-        stderr: StdioCollector {
-            onStreamFinished: if (text.trim().length > 0) console.warn("[look] hyprctl error:", text.trim())
-        }
     }
 
     // ---- Background picture: file chooser (zenity or kdialog, whichever is installed) ----
@@ -583,152 +159,6 @@ Item {
         return p
     }
 
-    function markReady() {
-        if (settingsReady) return
-        settingsReady = true
-        applyTimer.restart()
-    }
-
-    function applyLook() {
-        if (!settingsReady) return
-        if (hyprApply.running) { applyTimer.restart(); return }
-        const cmd = evalCommand()
-        if (cmd === lastLua) return
-        lastLua = cmd
-        hyprApply.command = ["sh", "-c", cmd]
-        hyprApply.running = true
-    }
-
-    function loadSettings() {
-        try {
-            const saved = JSON.parse(settingsFile.text())
-            if (["auto", "on", "off"].indexOf(saved.animations) !== -1) animationMode = saved.animations
-            if (["off", "moderate", "high"].indexOf(saved.effects) !== -1) effectsLevel = saved.effects
-            if (typeof saved.qsOpacityFollow === "boolean") qsOpacityFollow = saved.qsOpacityFollow
-
-            if (saved.look && typeof saved.look === "object") {
-                const n = Object.assign({}, lookDefaults)
-                const keys = Object.keys(n)
-                for (let i = 0; i < keys.length; i++) {
-                    const k = keys[i]
-                    if (k === "blurOpts") continue   // validated separately below
-                    if (saved.look[k] !== undefined && typeof saved.look[k] === typeof n[k])
-                        n[k] = saved.look[k]
-                }
-                if (["dwindle", "scrolling", "master"].indexOf(n.layout) === -1) n.layout = lookDefaults.layout
-                if (["slide", "slidefade", "slidevert", "slidefadevert"].indexOf(n.workspaceStyle) === -1)
-                    n.workspaceStyle = lookDefaults.workspaceStyle
-                if (blurVariantOptions.indexOf(n.blurVariant) === -1) n.blurVariant = lookDefaults.blurVariant
-
-                // Per-variant options: keep only known keys, clamp numbers, normalize colors.
-                const opts = {}
-                const savedOpts = (saved.look.blurOpts && typeof saved.look.blurOpts === "object") ? saved.look.blurOpts : {}
-                const variants = Object.keys(variantSpecs)
-                for (let vi = 0; vi < variants.length; vi++) {
-                    const specs = variantSpecs[variants[vi]]
-                    for (let si = 0; si < specs.length; si++) {
-                        const s = specs[si]
-                        const ok = optKey(variants[vi], s.key)
-                        const raw = savedOpts[ok]
-                        if (raw === undefined) continue
-                        if (s.type === "color") {
-                            const hex = normalizeHex(raw)
-                            if (hex !== "") opts[ok] = hex
-                        } else if (typeof raw === "number" && isFinite(raw)) {
-                            opts[ok] = Math.max(s.from, Math.min(s.to, raw))
-                        }
-                    }
-                }
-                n.blurOpts = opts
-                look = n
-            }
-        } catch (error) {
-            console.warn("[look] could not parse performance.json, using defaults:", error)
-        }
-    }
-
-    function setAnimationMode(mode) {
-        animationMode = mode
-        saveTimer.restart()
-        applyTimer.restart()
-    }
-
-    function setEffectsLevel(level) {
-        effectsLevel = level
-        saveTimer.restart()
-        applyTimer.restart()
-    }
-
-    function setQsOpacityFollow(v) {
-        qsOpacityFollow = v
-        saveTimer.restart()
-    }
-
-    function setLook(key, value) {
-        if (look[key] === value) return
-        const n = Object.assign({}, look)
-        n[key] = value
-        look = n
-        saveTimer.restart()
-        applyTimer.restart()
-    }
-
-    // Sets one option of one blur variant (spec = entry from variantSpecs).
-    function setBlurOpt(variant, spec, value) {
-        const v = typeof value === "number" ? +value.toFixed(4) : value
-        if (optValue(variant, spec) === v) return
-        const opts = Object.assign({}, look.blurOpts)
-        opts[optKey(variant, spec.key)] = v
-        const n = Object.assign({}, look)
-        n.blurOpts = opts
-        look = n
-        saveTimer.restart()
-        applyTimer.restart()
-    }
-    // Only the values that differ from lookDefaults are written to performance.json.
-    function lookOverrides() {
-        const out = {}
-        const keys = Object.keys(lookDefaults)
-        for (let i = 0; i < keys.length; i++) {
-            const k = keys[i]
-            if (k === "blurOpts") continue
-            if (look[k] !== lookDefaults[k]) out[k] = look[k]
-        }
-        if (look.blurOpts && Object.keys(look.blurOpts).length > 0)
-            out.blurOpts = look.blurOpts
-        return out
-    }
-    function resetLook() {
-        look = Object.assign({}, lookDefaults)
-        saveTimer.restart()
-        applyTimer.restart()
-    }
-
-    // Writes performance.json (UI state) and look.lua (read by Hyprland at boot/reload).
-    // Skips writes whose content has not changed.
-    function persist() {
-        if (!settingsReady) return
-
-        const json = JSON.stringify({
-            animations: animationMode,
-            effects: effectsLevel,
-            qsOpacityFollow: qsOpacityFollow,
-            look: lookOverrides()
-        }, null, 2)
-        if (json !== lastSavedJson) {
-            lastSavedJson = json
-            settingsFile.setText(json)
-        }
-
-        const lua = lookLua() + "\n"
-        if (lua !== lastSavedLua) {
-            lastSavedLua = lua
-            lookFile.setText(lua)
-        }
-    }
-
-    Timer { id: applyTimer; interval: 250; onTriggered: page.applyLook() }
-    Timer { id: saveTimer; interval: 300; onTriggered: page.persist() }
     // ---- collapsed sections (remembered between sessions) ----
     property var collapsed: ({})
     function isCollapsed(k) { return collapsed[k] === true }
