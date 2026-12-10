@@ -51,15 +51,15 @@ Scope {
     function dispatch(a) {
         switch (a) {
         case "lock":     lockNow(); break
-        case "unlock":   unlock(); break
+        case "unlock":   if (checking) cancelAuth(); unlock(); break
         case "toggle":   sessionLock.locked ? unlock() : lockNow(); break
         case "preview":  previewing ? closePreview() : previewNow(false); break
         case "settings": previewing ? closePreview() : previewNow(true); break
         }
     }
 
-    // PAM service from /etc/pam.d ("hyprlock" exists while hyprlock is installed)
-    readonly property string pamConfig: "hyprlock"
+    // PAM service from /etc/pam.d ("login" doesn't depend on hyprlock being installed)
+    readonly property string pamConfig: "login"
 
     // users offered by the switch button (regular accounts, you first)
     property var users: []
@@ -68,7 +68,7 @@ Scope {
     readonly property bool ownUser: activeUser === sysUser
 
     function cycleUser() {
-        if (users.length < 2) return
+        if (users.length < 2 || checking) return
         userIdx = (userIdx + 1) % users.length
         buffer = ""
         failed = false
@@ -815,8 +815,32 @@ Scope {
         if (checking || buffer === "") return
         checking = true
         failed = false
-        if (isPreview) previewTimer.restart()      // fake attempt: lets you style the fail look
-        else pam.start()
+        if (isPreview) { previewTimer.restart(); return }   // fake attempt
+        authWatchdog.restart()
+        if (!pam.start()) failAuth("Could not start authentication")
+    }
+
+    function failAuth(msg) {
+        authWatchdog.stop()
+        failText = msg
+        buffer = ""
+        checking = false
+        failed = true
+    }
+
+    function cancelAuth() {
+        authWatchdog.stop()
+        pam.abort()
+        checking = false
+    }
+
+    Timer {
+        id: authWatchdog
+        interval: 15000
+        onTriggered: {
+            pam.abort()
+            root.failAuth("Authentication timed out")
+        }
     }
 
     Timer {
@@ -841,20 +865,13 @@ Scope {
         }
         onCompleted: result => {
             if (result === PamResult.Success) {
+                authWatchdog.stop()
                 root.unlock()
                 return
             }
-            root.failText = (pam.message && pam.message !== "") ? pam.message : "Authentication failed"
-            root.buffer = ""
-            root.checking = false
-            root.failed = true
+            root.failAuth((pam.message && pam.message !== "") ? pam.message : "Authentication failed")
         }
-        onError: {
-            root.failText = "Authentication error"
-            root.buffer = ""
-            root.checking = false
-            root.failed = true
-        }
+        onError: root.failAuth("Authentication error")
     }
 
     function handleKey(event, isPreview) {
@@ -865,7 +882,7 @@ Scope {
         if (event.key === Qt.Key_Escape) {
             if (settingsOpen) closeSettings()
             else if (isPreview) closePreview()
-            else { buffer = ""; failed = false }
+            else { if (checking) cancelAuth(); buffer = ""; failed = false }
             return
         }
         if (checking) return
