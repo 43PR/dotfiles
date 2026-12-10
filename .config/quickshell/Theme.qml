@@ -15,7 +15,6 @@ QtObject {
     property string iconFont: "JetBrainsMono Nerd Font"
     property FontLoader tablerLoader: FontLoader {
     source: "file://" + Quickshell.env("HOME") + "/.config/quickshell/fonts/TablerIconsBar.ttf"
-    onStatusChanged: console.log("[tabler] status:", status, "name:", name)
     }
     property string tablerFont: tablerLoader.name
     readonly property int animFast: 100

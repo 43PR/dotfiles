@@ -179,7 +179,6 @@ Singleton {
             return
         root.powerRestored = true
 
-        console.log("bluetooth: restore want=" + root.wantPower + " enabled=" + root.adapter.enabled)
         if (root.wantPower === "off") {
             root.reconnectPaused = true
             root.offGuardUntil = Date.now() + 8000

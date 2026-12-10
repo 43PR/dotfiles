@@ -514,10 +514,13 @@ fi
 if [[ "$RESTART_SHELL" -eq 1 ]]; then
     info "Restarting Quickshell (qs)..."
     pkill -x qs 2>/dev/null || true
+    # wait up to ~4s for the old instance to exit
+    for _ in $(seq 20); do pgrep -x qs >/dev/null || break; sleep 0.2; done
+    # setsid + -d: the new qs survives even if this script was started from the old qs
+    QS_ICON_THEME="${QS_ICON_THEME:-Papirus}" setsid -f qs -d >/dev/null 2>&1
     sleep 1
-    nohup qs >/dev/null 2>&1 &
-    disown
-    success "Quickshell restarted."
+    if pgrep -x qs >/dev/null; then success "Quickshell restarted."
+    else warning "qs did not come back; run: QS_ICON_THEME=Papirus qs -d"; fi
 else
     warning "Quickshell was NOT restarted. Edits usually live-reload; if not, re-run with --restart-shell."
 fi

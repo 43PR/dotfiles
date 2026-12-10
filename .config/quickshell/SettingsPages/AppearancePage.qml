@@ -116,7 +116,7 @@ Item {
         printErrors: false
         watchChanges: true
         onFileChanged: reload()
-        onLoaded: { try { page.barCfg = JSON.parse(text()); console.log("BARCFG loaded, frameClear =", page.barCfg.frameClear) } catch (e) { console.log("BARCFG parse error", e) } }
+        onLoaded: { try { page.barCfg = JSON.parse(text()) } catch (e) { console.warn("BARCFG parse error", e) } }
     }
     readonly property var frameMin: {
         const none = { top: 0, right: 0, bottom: 0, left: 0 }
@@ -595,7 +595,7 @@ Item {
         const cmd = evalCommand()
         if (cmd === lastLua) return
         lastLua = cmd
-        console.log("FRAMEMIN", JSON.stringify(frameMin), "barCfg style", barCfg.style, "frameClear", barCfg.frameClear); hyprApply.command = ["sh", "-c", cmd]
+        hyprApply.command = ["sh", "-c", cmd]
         hyprApply.running = true
     }
 
