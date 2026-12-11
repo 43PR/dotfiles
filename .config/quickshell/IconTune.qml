@@ -24,7 +24,7 @@ Singleton {
         net:           { h: { x: -1, y: 1, iconY: -1, pad: 4 }, v: { x: -1, iconY: 0 } },
         bt:            { all: { glyphSize: 1, brightness: -0.1 }, h: { x: 0, y: 1, iconY: -2.5, pad: 4 }, v: { x: 0, iconY: -0.5 } },
         volume:        { h: { y: 1.25, iconY: -1, textY: -1, pad: 6 }, v: { x: 0, iconY: 0, textY: -1, pad: 20 } },
-        battery:       { h: { y: 1.25, iconY: -1.25, ringIconY: -1, textY: -1, pad: 6 }, v: { x: 0, iconY: 0, textY: -1, pad: 20 } },
+        battery:       { all: { brightness: -0.1 }, h: { y: 1.25, iconY: -1.25, ringIconY: -1, textY: -1, pad: 6 }, v: { x: 0, iconY: 0, textY: -1, pad: 20 } },
         bright:        { h: { y: 0, pad: 6 }, v: { x: 0, pad: 20 } },
         night:         { h: { y: 0, pad: 6 }, v: { x: 0, pad: 20 } },
         "bright.star": { all: { glyphSize: -2 } },

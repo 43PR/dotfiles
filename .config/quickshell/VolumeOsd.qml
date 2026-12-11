@@ -1,6 +1,7 @@
 import Quickshell
 import Quickshell.Services.Pipewire
 import Quickshell.Wayland
+import Quickshell.Hyprland
 import Quickshell.Io
 import QtQuick
 import QtQuick.Effects
@@ -27,7 +28,7 @@ Scope {
     readonly property int toolsHeight: 28
 
     readonly property var numSpec: ({
-        mediaScale:    { min: 20,  max: 200,   def: 70,   step: 2,   unit: "%" },
+        mediaScale:    { min: 20,  max: 200,   def: 60,   step: 2,   unit: "%" },
         volScale:      { min: 20,  max: 200,   def: 80,   step: 5,   unit: "%" },
         mediaWidth:    { min: 200, max: 1000,  def: 420,  step: 10,  unit: "px" },
         portraitWidth: { min: 120, max: 700,   def: 260,  step: 10,  unit: "px" },
@@ -66,7 +67,7 @@ Scope {
         flyoutIcon: true, flyoutPercent: true, flyoutBorder: false,
         showTips: false, showTitle: true, showArtist: true, showBar: true, showVisualizer: true,
         trackChangeOsd: true, showArt: false, showControls: true, musicOnly: true, artistBelow: false,
-        portrait: false, showBorder: true, controlsBorder: true
+        portrait: false, showBorder: true, controlsBorder: true, pinToWorkspace: false
     })
     readonly property var boolKeys: Object.keys(boolDefaults)
     readonly property var posKeys: ["offsetX", "offsetY", "volOffsetX", "volOffsetY", "brightOffsetX", "brightOffsetY"]
@@ -113,10 +114,19 @@ Scope {
     property bool musicOnly: boolDefaults.musicOnly; property bool artistBelow: boolDefaults.artistBelow
     property bool portrait: boolDefaults.portrait; property bool showBorder: boolDefaults.showBorder
     property bool controlsBorder: boolDefaults.controlsBorder
+    property bool pinToWorkspace: boolDefaults.pinToWorkspace
+
+    property bool windowPinned: false      // media card lives in a real window
+    property Item windowHost: null
+    readonly property bool pinnedHere: pinned || windowPinned
+    readonly property bool mediaVisible: (showing && showMedia) || windowPinned
+    onPinToWorkspaceChanged: { pinned = false; windowPinned = false }
     property int mediaTextSize: numSpec.mediaTextSize.def
     property int borderOpacity: numSpec.borderOpacity.def
     property int controlsSize: numSpec.controlsSize.def
     property int controlsOpacity: numSpec.controlsOpacity.def
+
+
 
     // ---- colours (same system as the power menu) -----------------------------
     readonly property var colorChoices: [
@@ -508,7 +518,7 @@ Scope {
         id: hideTimer
         interval: root.showMedia ? root.mediaTimeout : root.volTimeout   // volume + brightness share one timeout
         onTriggered: {
-            if (root.hovered || root.settingsOpen || root.dragging || (root.showMedia && root.pinned))
+            if (root.hovered || root.settingsOpen || root.dragging || (root.showMedia && root.pinnedHere))
                 hideTimer.restart()
             else
                 root.showing = false
@@ -533,6 +543,7 @@ Scope {
     }
 
     function showMediaOsd() {
+        if (windowPinned && !settingsOpen) return
         pendingShow = false; showBright = false; showMedia = true; showing = true
         hideTimer.restart()
         updateMedia()
@@ -549,17 +560,21 @@ Scope {
 
     function closeSettings() {
         settingsOpen = false; dragging = false
-        if (!mediaOsd) showing = false      // the media card was only up for the preview
+        if (!mediaOsd || windowPinned) showing = false      // the media card was only up for the preview
         else hideTimer.restart()
     }
     function toggleSettings() { settingsOpen ? closeSettings() : openSettings() }
-    function togglePinned() { pinned = !pinned; hideTimer.restart() }
-    function closeAll() { settingsOpen = false; dragging = false; showing = false }
-
+    function togglePinned() {
+        if (windowPinned) windowPinned = false
+        else if (pinToWorkspace) { windowPinned = true; showing = false }
+        else pinned = !pinned
+        hideTimer.restart()
+    }
+    function closeAll() { pinned = false; windowPinned = false; settingsOpen = false; dragging = false; showing = false }
     function finishPendingShow() {
         if (!pendingShow) return
         pendingShow = false
-        var m = playing && mediaOsd
+        var m = playing && mediaOsd && !windowPinned
         if (!m && !volOsd) return
         showBright = false; showMedia = m; showing = true
         hideTimer.restart()
@@ -678,7 +693,7 @@ Scope {
     // ---- collapsed settings sections (saved in the state file) ----
     // Advanced groups start folded; anything the user toggles is remembered.
     // Not part of "Reset all".
-    property var collapsedSections: ({ pos: true, show: true, vol: true, viz: true })
+    property var collapsedSections: ({ pos: true, show: true, vol: true, viz: true, colors: true, opacity: true })
     function isCollapsed(k) { return collapsedSections[k] === true }
     function toggleSection(k) {
         var o = Object.assign({}, collapsedSections)
@@ -766,12 +781,12 @@ Scope {
         }
     }
 
-    Timer { interval: 1000; repeat: true; running: root.showing && root.showMedia; onTriggered: root.updateMedia() }
+    Timer { interval: 1000; repeat: true; running: root.mediaVisible; onTriggered: root.updateMedia() }
 
     Timer {
         interval: 250
         repeat: true
-        running: root.playing && root.showing && root.showMedia
+        running: root.playing && root.mediaVisible
         onTriggered: { if (root.length > 0) root.position = Math.min(root.position + 250000, root.length) }
     }
 
@@ -789,7 +804,7 @@ Scope {
 
     Process {
         id: cavaProcess
-        running: root.showing && root.showMedia && root.showBar && root.showVisualizer && !root.cavaPaused
+        running: root.mediaVisible && root.showBar && root.showVisualizer && !root.cavaPaused
 
         command: [
             "sh", "-c",
@@ -813,7 +828,7 @@ Scope {
 
     // ---- OSD window: only exists while mounted ----------------------------
     LazyLoader {
-        active: root.mounted
+        active: root.mounted || root.windowPinned
 
         PanelWindow {
             id: win
@@ -836,7 +851,7 @@ Scope {
             // outrun the card and fall onto click-through space.
             mask: Region {
                 Region { item: flyout.open ? hitVol : null }
-                Region { item: mediaPanel.open ? hitMedia : null }
+                Region { item: mediaPanel.open && !root.windowPinned ? hitMedia : null }
                 Region { item: brightPanel.open ? hitBright : null }
                 Region { item: root.dragging ? scene : null }
             }
@@ -853,7 +868,7 @@ Scope {
             Binding {
                 target: root
                 property: "hovered"
-                value: flyout.hovered || mediaPanel.hovered || brightPanel.hovered || toolsHover.hovered
+                value: flyout.hovered || (mediaPanel.hovered && !root.windowPinned) || brightPanel.hovered || toolsHover.hovered
             }
 
             Binding {
@@ -1019,10 +1034,11 @@ Scope {
                     id: mediaPanel
                     kind: "media"
                     cardScale: root.mediaScale / 100
-                    xOffset: root.offsetX
-                    yOffset: root.offsetY
-                    shiftY: root.previewShift.media
-                    open: win.reveal && root.showing && root.showMedia
+                    parent: root.windowPinned && root.windowHost ? root.windowHost : scene
+                    xOffset: root.windowPinned ? 0 : root.offsetX
+                    yOffset: root.windowPinned ? -root.topGap : root.offsetY
+                    shiftY: root.windowPinned ? 0 : root.previewShift.media
+                    open: root.windowPinned || (win.reveal && root.showing && root.showMedia)
                     dim: root.settingsOpen && !root.mediaOsd
                     width: root.portrait ? root.portraitWidth : root.mediaWidth
                     height: mediaCol.height + 28
@@ -1272,8 +1288,6 @@ Scope {
                             : "RMB for settings · Drag to move · double-click resets"
                     }
 
-                    // Larger pin button: bigger hit area + glyph, hover highlight,
-                    // always reasonably visible (was a tiny 18px, 30% opacity button).
                     FooterButton {
                         id: pinButton
                         visible: root.curKind === "media"
@@ -1282,22 +1296,77 @@ Scope {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 26; height: 26
                         radius: 8
-                        color: root.pinned ? Theme.alpha(Theme.accent, 0.18)
+                        color: root.pinnedHere ? Theme.alpha(Theme.accent, 0.18)
                              : hovered ? Theme.alpha(Theme.text, 0.12)
                              : "transparent"
                         label: "\uDB81\uDC03"
                         fontSize: 17
-                        active: root.pinned
-                        opacity: (hovered || root.pinned) ? 1 : 0.55
+                        active: root.pinnedHere
+                        opacity: (hovered || root.pinnedHere) ? 1 : 0.55
                         onClicked: root.togglePinned()
                         onHoveredChanged: root.hoverTip = hovered
-                            ? (root.pinned ? "Unpin (allow auto-hide)" : "Pin open (disable auto-hide)") : ""
+                            ? (root.pinnedHere ? "Unpin (allow auto-hide)"
+                               : root.pinToWorkspace ? "Pin to this workspace"
+                               : "Pin open (disable auto-hide)") : ""
                     }
                 }
             }
         }
     }
+    LazyLoader {
+        active: root.windowPinned
 
+        FloatingWindow {
+            title: "mediaosd"
+            color: "transparent"
+            implicitWidth: Math.ceil(root.cardW("media") * root.scaleOf("media"))
+            implicitHeight: Math.ceil(root.cardHt("media") * root.scaleOf("media"))
+            minimumSize: Qt.size(implicitWidth, implicitHeight)
+            maximumSize: Qt.size(implicitWidth, implicitHeight)
+            onClosed: root.windowPinned = false
+
+            // Open at the same spot as the OSD card (screen centre + offset, topGap from the top).
+            function pickScreen() {
+                var want = Hyprland.focusedMonitor?.name
+                for (var i = 0; i < Quickshell.screens.length; i++)
+                    if (Quickshell.screens[i].name === want) return Quickshell.screens[i]
+                return Quickshell.screens[0]
+            }
+            Timer {
+                interval: 200            // give Hyprland time to map the window
+                running: true
+                onTriggered: {
+                    var scr = pickScreen()
+                    var w = Math.ceil(root.cardW("media") * root.scaleOf("media"))
+                    var x = Math.round(scr.x + scr.width / 2 + root.offsetX - w / 2)
+                    var y = Math.round(scr.y + root.topGap + root.offsetY)
+                    placeProc.command = ["hyprctl", "dispatch", "movewindowpixel",
+                                         "exact " + x + " " + y + ",title:^mediaosd$"]
+                    placeProc.running = true
+                }
+            }
+            Process { id: placeProc }
+
+            Item {
+                id: pinHost
+                anchors.fill: parent
+                Component.onCompleted: root.windowHost = pinHost
+                Component.onDestruction: root.windowHost = null
+                HoverHandler { id: pinHover }
+
+                FooterButton {
+                    z: 10
+                    anchors { top: parent.top; right: parent.right; margins: 4 }
+                    width: 22; height: 22
+                    label: "\uDB81\uDC03"
+                    fontSize: 14
+                    active: true
+                    opacity: pinHover.hovered ? 1 : 0
+                    onClicked: root.togglePinned()
+                }
+            }
+        }
+    }
     // ---- settings window: only exists while settings are open -------------
     // The window itself covers the whole screen (transparent, input mask = the
     // panel only), exactly like the OSD window, so the panel can be dragged
@@ -1585,91 +1654,220 @@ Scope {
                                     CustomizationSettings.ToggleRow { host: root; key: "flyoutBorder"; label: "Border"; enabled: root.volOsd || root.brightOsd }
                                 }
 
-                                // ---------------- MEDIA ----------------
+                                // ---------------- MEDIA (parent) ----------------
                                 Item {
-                                    width: contentCol.width; height: hdrMedia.height
-                                    CustomizationSettings.SectionHeader { id: hdrMedia; host: root; text: "Media" }
-                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.toggleSection("media") }
+                                    width: contentCol.width; height: hdrMediaAll.height
+                                    CustomizationSettings.SectionHeader { id: hdrMediaAll; host: root; text: "Media" }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.toggleSection("mediaAll") }
                                     Text {
                                         anchors.right: parent.right; anchors.rightMargin: 4 * settingsWin.u
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: "\uf077"; font.family: Theme.iconFont
                                         font.pixelSize: root.th.textSizeBody * settingsWin.u
                                         color: Theme.textDim
-                                        rotation: root.isCollapsed("media") ? 180 : 0
+                                        rotation: root.isCollapsed("mediaAll") ? 180 : 0
                                         Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
                                     }
                                 }
-                                Grid {
-                                    visible: !root.isCollapsed("media")
-                                    width: parent.width; columns: 2; columnSpacing: 18 * settingsWin.u
-                                    CustomizationSettings.SliderRow { host: root; key: "mediaScale"; label: "Scale"; enabled: root.mediaOsd }
-                                    CustomizationSettings.SliderRow { host: root; key: "mediaTimeout"; label: "Hide after"; enabled: root.mediaOsd }
-                                    CustomizationSettings.ToggleRow { host: root; key: "musicOnly"; label: "Music only" }
-                                    CustomizationSettings.ToggleRow { host: root; key: "trackChangeOsd"; label: "On track change" }
+                                Item {
+                                    visible: !root.isCollapsed("mediaAll")
+                                    width: parent.width
+                                    height: mediaInner.height
+
+                                    // thin guide line showing the nesting
+                                    Rectangle {
+                                        x: 2 * settingsWin.u
+                                        width: Math.max(1, settingsWin.u)
+                                        height: parent.height
+                                        color: Theme.alpha(Theme.text, 0.10)
+                                    }
+
+                                    Column {
+                                        id: mediaInner
+                                        x: 14 * settingsWin.u
+                                        width: parent.width - 14 * settingsWin.u
+
+                                        // ---- General ----
+                                        Item {
+                                            width: mediaInner.width; height: 26 * settingsWin.u
+                                            Text {
+                                                anchors.left: parent.left
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: "General"
+                                                font.family: root.th.fontFamily
+                                                font.pixelSize: root.th.textSizeGroup * settingsWin.u
+                                                font.bold: true
+                                                color: Theme.accent2
+                                            }
+                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.toggleSection("media") }
+                                            Text {
+                                                anchors.right: parent.right; anchors.rightMargin: 4 * settingsWin.u
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: "\uf077"; font.family: Theme.iconFont
+                                                font.pixelSize: root.th.textSizeBody * settingsWin.u
+                                                color: Theme.textDim
+                                                rotation: root.isCollapsed("media") ? 180 : 0
+                                                Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+                                            }
+                                        }
+                                        Grid {
+                                            visible: !root.isCollapsed("media")
+                                            width: parent.width; columns: 2; columnSpacing: 18 * settingsWin.u
+                                            CustomizationSettings.SliderRow { host: root; key: "mediaScale"; label: "Scale"; enabled: root.mediaOsd }
+                                            CustomizationSettings.SliderRow { host: root; key: "mediaTimeout"; label: "Hide after"; enabled: root.mediaOsd }
+                                            CustomizationSettings.ToggleRow { host: root; key: "musicOnly"; label: "Music only" }
+                                            CustomizationSettings.ToggleRow { host: root; key: "trackChangeOsd"; label: "On track change" }
+                                            CustomizationSettings.ToggleRow { host: root; key: "pinToWorkspace"; label: "Pin to workspace"; enabled: root.mediaOsd }
+                                        }
+
+                                        // ---- Content ----
+                                        Item {
+                                            width: mediaInner.width; height: 26 * settingsWin.u
+                                            Text {
+                                                anchors.left: parent.left
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: "Content"
+                                                font.family: root.th.fontFamily
+                                                font.pixelSize: root.th.textSizeGroup * settingsWin.u
+                                                font.bold: true
+                                                color: Theme.accent2
+                                            }
+                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.toggleSection("content") }
+                                            Text {
+                                                anchors.right: parent.right; anchors.rightMargin: 4 * settingsWin.u
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: "\uf077"; font.family: Theme.iconFont
+                                                font.pixelSize: root.th.textSizeBody * settingsWin.u
+                                                color: Theme.textDim
+                                                rotation: root.isCollapsed("content") ? 180 : 0
+                                                Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+                                            }
+                                        }
+                                        Grid {
+                                            visible: !root.isCollapsed("content")
+                                            width: parent.width; columns: 2; columnSpacing: 18 * settingsWin.u
+                                            CustomizationSettings.ToggleRow { host: root; key: "showArt"; label: "Album art" }
+                                            CustomizationSettings.ToggleRow { host: root; key: "showTitle"; label: "Title" }
+                                            CustomizationSettings.ToggleRow { host: root; key: "showArtist"; label: "Artist" }
+                                            CustomizationSettings.ToggleRow { host: root; key: "showControls"; label: "Controls" }
+                                            CustomizationSettings.ToggleRow { host: root; key: "controlsBorder"; label: "Controls border"; enabled: root.showControls }
+                                            CustomizationSettings.SliderRow { host: root; key: "controlsSize"; label: "Controls size"; enabled: root.showControls }
+                                            CustomizationSettings.ToggleRow { host: root; key: "showBar"; label: "Visualizer & bar" }
+                                            CustomizationSettings.ToggleRow { host: root; key: "showVisualizer"; label: "Visualizer"; enabled: root.showBar }
+                                            CustomizationSettings.SliderRow { host: root; key: "mediaTextSize"; label: "Text size"; enabled: root.showTitle || root.showArtist }
+                                        }
+
+                                        // ---- Layout ----
+                                        Item {
+                                            width: mediaInner.width; height: 26 * settingsWin.u
+                                            Text {
+                                                anchors.left: parent.left
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: "Layout"
+                                                font.family: root.th.fontFamily
+                                                font.pixelSize: root.th.textSizeGroup * settingsWin.u
+                                                font.bold: true
+                                                color: Theme.accent2
+                                            }
+                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.toggleSection("layout") }
+                                            Text {
+                                                anchors.right: parent.right; anchors.rightMargin: 4 * settingsWin.u
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: "\uf077"; font.family: Theme.iconFont
+                                                font.pixelSize: root.th.textSizeBody * settingsWin.u
+                                                color: Theme.textDim
+                                                rotation: root.isCollapsed("layout") ? 180 : 0
+                                                Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+                                            }
+                                        }
+                                        Grid {
+                                            visible: !root.isCollapsed("layout")
+                                            width: parent.width; columns: 2; columnSpacing: 18 * settingsWin.u
+                                            CustomizationSettings.ToggleRow { host: root; key: "portrait"; label: "Portrait" }
+                                            CustomizationSettings.ToggleRow {
+                                                host: root
+                                                key: "artistBelow"
+                                                label: "Artist below"
+                                                checked: root.artistBelow || root.portrait
+                                                enabled: !root.portrait && root.showTitle && root.showArtist
+                                            }
+                                            CustomizationSettings.ToggleRow { host: root; key: "showBorder"; label: "Border" }
+                                            CustomizationSettings.SliderRow { host: root; key: root.portrait ? "portraitWidth" : "mediaWidth"; label: "Width" }
+                                            CustomizationSettings.SliderRow { host: root; key: "artSize"; label: "Art size"; enabled: root.showArt && !root.portrait }
+                                            CustomizationSettings.SliderRow { host: root; key: "cardRadius"; label: "Corner radius" }
+                                        }
+
+                                        // ---- Opacity ----
+                                        Item {
+                                            width: mediaInner.width; height: 26 * settingsWin.u
+                                            Text {
+                                                anchors.left: parent.left
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: "Opacity"
+                                                font.family: root.th.fontFamily
+                                                font.pixelSize: root.th.textSizeGroup * settingsWin.u
+                                                font.bold: true
+                                                color: Theme.accent2
+                                            }
+                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.toggleSection("opacity") }
+                                            Text {
+                                                anchors.right: parent.right; anchors.rightMargin: 4 * settingsWin.u
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: "\uf077"; font.family: Theme.iconFont
+                                                font.pixelSize: root.th.textSizeBody * settingsWin.u
+                                                color: Theme.textDim
+                                                rotation: root.isCollapsed("opacity") ? 180 : 0
+                                                Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+                                            }
+                                        }
+                                        Grid {
+                                            visible: !root.isCollapsed("opacity")
+                                            width: parent.width; columns: 2; columnSpacing: 18 * settingsWin.u
+                                            CustomizationSettings.SliderRow { host: root; key: "bgOpacity"; label: "Background"; enabled: root.mediaOsd }
+                                            CustomizationSettings.SliderRow { host: root; key: "artOpacity"; label: "Album art"; enabled: root.showArt }
+                                            CustomizationSettings.SliderRow { host: root; key: "barOpacity"; label: "Bars played"; enabled: root.showBar }
+                                            CustomizationSettings.SliderRow { host: root; key: "barDimOpacity"; label: "Bars remaining"; enabled: root.showBar }
+                                            CustomizationSettings.SliderRow { host: root; key: "controlsOpacity"; label: "Controls"; enabled: root.showControls }
+                                            CustomizationSettings.SliderRow { host: root; key: "borderOpacity"; label: "Borders" }
+                                        }
+
+                                        // ---- Visualizer ----
+                                        Item {
+                                            width: mediaInner.width; height: 26 * settingsWin.u
+                                            Text {
+                                                anchors.left: parent.left
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: "Visualizer"
+                                                font.family: root.th.fontFamily
+                                                font.pixelSize: root.th.textSizeGroup * settingsWin.u
+                                                font.bold: true
+                                                color: Theme.accent2
+                                            }
+                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.toggleSection("viz") }
+                                            Text {
+                                                anchors.right: parent.right; anchors.rightMargin: 4 * settingsWin.u
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: "\uf077"; font.family: Theme.iconFont
+                                                font.pixelSize: root.th.textSizeBody * settingsWin.u
+                                                color: Theme.textDim
+                                                rotation: root.isCollapsed("viz") ? 180 : 0
+                                                Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+                                            }
+                                        }
+                                        Grid {
+                                            visible: !root.isCollapsed("viz")
+                                            width: parent.width; columns: 2; columnSpacing: 18 * settingsWin.u
+                                            CustomizationSettings.SliderRow { host: root; key: "barCount"; label: "Bars"; enabled: root.showBar && root.showVisualizer }
+                                            CustomizationSettings.SliderRow { host: root; key: "barSpacing"; label: "Spacing"; enabled: root.showBar && root.showVisualizer }
+                                            CustomizationSettings.SliderRow { host: root; key: "barHeight"; label: "Height"; enabled: root.showBar }
+                                            CustomizationSettings.SliderRow { host: root; key: "barRadius"; label: "Round"; enabled: root.showBar }
+                                            CustomizationSettings.SliderRow { host: root; key: "barFps"; label: "Frame rate"; enabled: root.showBar && root.showVisualizer }
+                                            CustomizationSettings.SliderRow { host: root; key: "barSensitivity"; label: "Sensitivity"; enabled: root.showBar && root.showVisualizer }
+                                        }
+                                    }
                                 }
 
-                                // ---------------- MEDIA CONTENT ----------------
-                                Item {
-                                    width: contentCol.width; height: hdrContent.height
-                                    CustomizationSettings.SectionHeader { id: hdrContent; host: root; text: "Media content" }
-                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.toggleSection("content") }
-                                    Text {
-                                        anchors.right: parent.right; anchors.rightMargin: 4 * settingsWin.u
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: "\uf077"; font.family: Theme.iconFont
-                                        font.pixelSize: root.th.textSizeBody * settingsWin.u
-                                        color: Theme.textDim
-                                        rotation: root.isCollapsed("content") ? 180 : 0
-                                        Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-                                    }
-                                }
-                                Grid {
-                                    visible: !root.isCollapsed("content")
-                                    width: parent.width; columns: 2; columnSpacing: 18 * settingsWin.u
-                                    CustomizationSettings.ToggleRow { host: root; key: "showArt"; label: "Album art" }
-                                    CustomizationSettings.ToggleRow { host: root; key: "showTitle"; label: "Title" }
-                                    CustomizationSettings.ToggleRow { host: root; key: "showArtist"; label: "Artist" }
-                                    CustomizationSettings.ToggleRow { host: root; key: "showControls"; label: "Controls" }
-                                    CustomizationSettings.ToggleRow { host: root; key: "controlsBorder"; label: "Controls border"; enabled: root.showControls }
-                                    CustomizationSettings.SliderRow { host: root; key: "controlsSize"; label: "Controls size"; enabled: root.showControls }
-                                    CustomizationSettings.ToggleRow { host: root; key: "showBar"; label: "Visualizer & bar" }
-                                    CustomizationSettings.ToggleRow { host: root; key: "showVisualizer"; label: "Visualizer"; enabled: root.showBar }
-                                    CustomizationSettings.SliderRow { host: root; key: "mediaTextSize"; label: "Text size"; enabled: root.showTitle || root.showArtist }
-                                }
-
-                                // ---------------- MEDIA LAYOUT ----------------
-                                Item {
-                                    width: contentCol.width; height: hdrLayout.height
-                                    CustomizationSettings.SectionHeader { id: hdrLayout; host: root; text: "Media layout" }
-                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.toggleSection("layout") }
-                                    Text {
-                                        anchors.right: parent.right; anchors.rightMargin: 4 * settingsWin.u
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: "\uf077"; font.family: Theme.iconFont
-                                        font.pixelSize: root.th.textSizeBody * settingsWin.u
-                                        color: Theme.textDim
-                                        rotation: root.isCollapsed("layout") ? 180 : 0
-                                        Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-                                    }
-                                }
-                                Grid {
-                                    visible: !root.isCollapsed("layout")
-                                    width: parent.width; columns: 2; columnSpacing: 18 * settingsWin.u
-                                    CustomizationSettings.ToggleRow { host: root; key: "portrait"; label: "Portrait" }
-                                    CustomizationSettings.ToggleRow {
-                                        host: root
-                                        key: "artistBelow"
-                                        label: "Artist below"
-                                        checked: root.artistBelow || root.portrait
-                                        enabled: !root.portrait && root.showTitle && root.showArtist
-                                    }
-                                    CustomizationSettings.ToggleRow { host: root; key: "showBorder"; label: "Border" }
-                                    CustomizationSettings.SliderRow { host: root; key: root.portrait ? "portraitWidth" : "mediaWidth"; label: "Width" }
-                                    CustomizationSettings.SliderRow { host: root; key: "artSize"; label: "Art size"; enabled: root.showArt && !root.portrait }
-                                    CustomizationSettings.SliderRow { host: root; key: "cardRadius"; label: "Corner radius" }
-                                }
-                                // ---------------- COLORS (folded by default) ----------------
+                                // ---------------- COLORS (global) ----------------
                                 Item {
                                     width: contentCol.width; height: hdrColors.height
                                     CustomizationSettings.SectionHeader { id: hdrColors; host: root; text: "Colors" }
@@ -1699,57 +1897,7 @@ Scope {
                                     CustomizationSettings.ToggleRow { host: root; colorKey: "flyoutBarColor"; label: "Flyout bar" }
                                     CustomizationSettings.ToggleRow { host: root; colorKey: "flyoutTextColor"; label: "Flyout text"; enabled: root.flyoutPercent }
                                 }
-                                // ---------------- MEDIA OPACITY (folded by default) ----------------
-                                Item {
-                                    width: contentCol.width; height: hdrOpacity.height
-                                    CustomizationSettings.SectionHeader { id: hdrOpacity; host: root; text: "Media opacity" }
-                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.toggleSection("opacity") }
-                                    Text {
-                                        anchors.right: parent.right; anchors.rightMargin: 4 * settingsWin.u
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: "\uf077"; font.family: Theme.iconFont
-                                        font.pixelSize: root.th.textSizeBody * settingsWin.u
-                                        color: Theme.textDim
-                                        rotation: root.isCollapsed("opacity") ? 180 : 0
-                                        Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-                                    }
-                                }
-                                Grid {
-                                    visible: !root.isCollapsed("opacity")
-                                    width: parent.width; columns: 2; columnSpacing: 18 * settingsWin.u
-                                    CustomizationSettings.SliderRow { host: root; key: "bgOpacity"; label: "Background"; enabled: root.mediaOsd }
-                                    CustomizationSettings.SliderRow { host: root; key: "artOpacity"; label: "Album art"; enabled: root.showArt }
-                                    CustomizationSettings.SliderRow { host: root; key: "barOpacity"; label: "Bars played"; enabled: root.showBar }
-                                    CustomizationSettings.SliderRow { host: root; key: "barDimOpacity"; label: "Bars remaining"; enabled: root.showBar }
-                                    CustomizationSettings.SliderRow { host: root; key: "controlsOpacity"; label: "Controls"; enabled: root.showControls }
-                                    CustomizationSettings.SliderRow { host: root; key: "borderOpacity"; label: "Borders" }
-                                }
 
-                                // ---------------- MEDIA VISUALIZER (folded by default) ----------------
-                                Item {
-                                    width: contentCol.width; height: hdrViz.height
-                                    CustomizationSettings.SectionHeader { id: hdrViz; host: root; text: "Media visualizer" }
-                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.toggleSection("viz") }
-                                    Text {
-                                        anchors.right: parent.right; anchors.rightMargin: 4 * settingsWin.u
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: "\uf077"; font.family: Theme.iconFont
-                                        font.pixelSize: root.th.textSizeBody * settingsWin.u
-                                        color: Theme.textDim
-                                        rotation: root.isCollapsed("viz") ? 180 : 0
-                                        Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-                                    }
-                                }
-                                Grid {
-                                    visible: !root.isCollapsed("viz")
-                                    width: parent.width; columns: 2; columnSpacing: 18 * settingsWin.u
-                                    CustomizationSettings.SliderRow { host: root; key: "barCount"; label: "Bars"; enabled: root.showBar && root.showVisualizer }
-                                    CustomizationSettings.SliderRow { host: root; key: "barSpacing"; label: "Spacing"; enabled: root.showBar && root.showVisualizer }
-                                    CustomizationSettings.SliderRow { host: root; key: "barHeight"; label: "Height"; enabled: root.showBar }
-                                    CustomizationSettings.SliderRow { host: root; key: "barRadius"; label: "Round"; enabled: root.showBar }
-                                    CustomizationSettings.SliderRow { host: root; key: "barFps"; label: "Frame rate"; enabled: root.showBar && root.showVisualizer }
-                                    CustomizationSettings.SliderRow { host: root; key: "barSensitivity"; label: "Sensitivity"; enabled: root.showBar && root.showVisualizer }
-                                }
                                 // ---------------- POSITION ----------------
                                 Item {
                                     width: contentCol.width; height: hdrPos.height
@@ -1997,6 +2145,12 @@ Scope {
         onPressed: mouse => {
             if (mouse.button === Qt.RightButton) {
                 host.toggleSettings()
+                return
+            }
+            if (host.windowPinned && da.kind === "media") {
+                // The card lives in a real window now: let the compositor move that window.
+                var w = da.Window.window
+                if (w) w.startSystemMove()
                 return
             }
             var p = da.mapToItem(da.scene, mouse.x, mouse.y)

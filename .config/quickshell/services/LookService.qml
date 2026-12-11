@@ -70,9 +70,9 @@ Singleton {
     readonly property var lookDefaults: ({
         expandUndersized: false,
         gapsIn: 4,
-        gapsTop: 5,
+        gapsTop: 11,
         gapsRight: 8,
-        gapsBottom: 8,
+        gapsBottom: 11,
         gapsLeft: 8,
         borderSize: 0,
         resizeOnBorder: true,
