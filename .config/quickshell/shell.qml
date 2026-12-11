@@ -1,4 +1,7 @@
 //@ pragma UseQApplication
+import qs.osd
+import qs.components
+import qs
 import QtQuick
 import Quickshell
 import "colorpicker"
@@ -7,7 +10,9 @@ import "services"
 ShellRoot {
     Component.onCompleted: LookService.start()
     VolumeOsd {}
-    ScreenshotOsd {}
+    MediaOsd {}
+    LyricsOsd {}
+    SystemOsd {}
     SettingsWindow {}
     RecorderOSD {}
     PowerMenu {}

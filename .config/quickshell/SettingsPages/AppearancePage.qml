@@ -1,3 +1,6 @@
+import qs.osd
+import qs.components
+import qs
 import QtQuick
 import QtQuick.Controls
 import Quickshell
@@ -478,14 +481,6 @@ Item {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: page.toggleSection(sh.key)
-        }
-        Rectangle {
-            anchors.centerIn: chev
-            width: 22; height: 22
-            radius: Math.min(Theme.radius, 11)
-            color: "#00000000"
-            border.width: Theme.borderWidth
-            border.color: hdrMouse.containsMouse ? Theme.accent : Theme.border
         }
         Text {
             id: chev

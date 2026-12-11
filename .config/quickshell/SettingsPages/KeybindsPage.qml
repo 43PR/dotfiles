@@ -1,4 +1,7 @@
 // .config/quickshell/SettingsPages/KeybindsPage.qml
+import qs.osd
+import qs.components
+import qs
 import QtQuick
 import QtQuick.Controls
 import Quickshell

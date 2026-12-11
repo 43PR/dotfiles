@@ -1,4 +1,7 @@
 // PerspectivePanel.qml
+import qs.osd
+import qs.components
+import qs
 import QtQuick
 Item {
     id: root

@@ -1,3 +1,6 @@
+import qs.osd
+import qs.components
+import qs
 import QtQuick
 
 // Reusable slider extracted from BarPage's BarSlider.

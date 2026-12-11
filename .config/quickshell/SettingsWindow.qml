@@ -1,3 +1,6 @@
+import qs.osd
+import qs.components
+import qs
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -75,6 +78,7 @@ Scope {
         { name: "Appearance", icon: "󰏘", page: "AppearancePage" },
         { name: "Side Panel", icon: "\uec02",  page: "SidePanelPage" },
         { name: "Launcher", icon: "\udb83\udf50",  page: "AppLauncherPage" },
+        { name: "Widgets", icon: "\udb84\udf55",  page: "WidgetsPage" },
         { name: "Input", icon: "\udb83\udfb0", page: "InputPage" },
         { name: "Network", icon: "󰖩", page: "NetworkPage" },
         { name: "Bluetooth", icon: "\uf294", page: "BluetoothPage" },
@@ -358,8 +362,9 @@ Scope {
         function bar(): void { root.selectedIndex = 5, root.show() }
         function appearance(): void { root.selectedIndex = 6, root.show() }
         function launcher(): void { root.selectedIndex = 8, root.show() }    
-        function network(): void { root.selectedIndex = 10, root.show() }
-        function bluetooth(): void { root.selectedIndex = 11, root.show() }   
+        function widgets(): void { root.selectedIndex = 9, root.show() }
+        function network(): void { root.selectedIndex = 11, root.show() }
+        function bluetooth(): void { root.selectedIndex = 12, root.show() }   
         function snapTop(): void { root.snapTop() }
         function snapCenter(): void { root.snapCenter() }
         function snapBottom(): void { root.snapBottom() }

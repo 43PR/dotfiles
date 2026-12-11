@@ -1,4 +1,7 @@
 pragma ComponentBehavior: Bound
+import qs.osd
+import qs.components
+import qs
 import "services"
 import QtQuick
 import Qt5Compat.GraphicalEffects
@@ -1315,7 +1318,7 @@ function openApp(n) {
         function isDnd(): bool { return root.dnd }
         function sound(): void { root.toggleSound() }
         function collapseAll(): void { root.toggleCollapseAll() }
-        function settings(): void { Quickshell.execDetached(["qs", "ipc", "call", "notifsettings", "toggle"]) }
+        function settings(): void { Quickshell.execDetached(["qs", "ipc", "call", "settings", "widgets"]) }
     }
     IpcHandler {
         target: "qa"

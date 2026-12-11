@@ -488,6 +488,33 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
 fi
 
 verify_links
+# Quickshell owns org.freedesktop.Notifications. Mask any other notification
+# daemon so D-Bus activation can't start it and steal the name.
+mask_other_notification_daemons() {
+    local d unit link killed=0
+    for d in dunst mako swaync; do
+        unit="$d.service"
+        [[ -e "/usr/lib/systemd/user/$unit" || -e "/etc/systemd/user/$unit" ]] || continue
+        link="$HOME/.config/systemd/user/$unit"
+
+        if [[ -L "$link" && "$(readlink "$link")" == /dev/null ]]; then
+            :   # already masked
+        elif [[ -e "$link" || -L "$link" ]]; then
+            warning "Not masking $unit: $link already exists and is not a mask."
+            continue
+        else
+            mkdir -p "$(dirname "$link")"
+            ln -s /dev/null "$link" && info "Masked $unit (Quickshell handles notifications)."
+        fi
+
+        if pgrep -x "$d" >/dev/null 2>&1; then
+            pkill -x "$d" && killed=1
+        fi
+    done
+    systemctl --user daemon-reload 2>/dev/null || true
+    [[ "$killed" -eq 1 ]] && warning "Stopped a running notification daemon. Restart Quickshell once so it can claim notifications."
+}
+mask_other_notification_daemons 
 
 # --------------------------------------------------
 # Dot cursor theme (generated; lives outside ~/.config)

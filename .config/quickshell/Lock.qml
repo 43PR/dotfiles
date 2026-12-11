@@ -1,4 +1,7 @@
 pragma ComponentBehavior: Bound
+import qs.osd
+import qs.components
+import qs
 import QtQuick
 import QtQuick.Effects
 import Quickshell

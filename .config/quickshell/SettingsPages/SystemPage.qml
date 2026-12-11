@@ -1,3 +1,6 @@
+import qs.osd
+import qs.components
+import qs
 import "../services"
 import QtQuick
 import QtQuick.Effects
