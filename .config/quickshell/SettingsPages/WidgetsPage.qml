@@ -57,7 +57,7 @@ Item {
 
     readonly property var lyricsDefaults: ({
         showTrackInfo: false, showContext: true, borderWidth: 1, clickToHide: true, pinToWorkspace: false,
-        wordSync: true, wobble: 40,
+        wordSync: true, wobble: 0,
         cardWidth: 600, cardRadius: 24, textSize: 16, bottomGap: 80,
         bgOpacity: 0, borderOpacity: 0, dimOpacity: 35,
         bgColor: "bg", borderColor: "accent2", textColor: "text", dimColor: "textDim",
@@ -239,7 +239,9 @@ Item {
     }
 
     // ---- live preview: pins an OSD on screen while you edit it ----
-    property string previewing: ""          // "target:kind" or ""
+    property string previewing: ""          // "target:kind" or "" (volume, system)
+    property bool mediaPreviewOn: false     // media and lyrics are independent pins
+    property bool lyricsPreviewOn: false
     function stopPreview() {
         if (previewing === "") return
         const t = previewing.split(":")[0]
@@ -247,6 +249,14 @@ Item {
         Quickshell.execDetached(["qs", "ipc", "call", t, "previewOff"])
     }
     function togglePreview(target, kind) {
+        if (target === "mediaosd" || target === "lyrics") {
+            const on = target === "mediaosd" ? !mediaPreviewOn : !lyricsPreviewOn
+            if (target === "mediaosd") mediaPreviewOn = on
+            else lyricsPreviewOn = on
+            Quickshell.execDetached(on ? ["qs", "ipc", "call", target, "preview", kind]
+                                       : ["qs", "ipc", "call", target, "previewOff"])
+            return
+        }
         const id = target + ":" + kind
         if (previewing === id) { stopPreview(); return }
         if (previewing !== "" && previewing.split(":")[0] !== target) stopPreview()
@@ -255,7 +265,6 @@ Item {
     }
     onVisibleChanged: if (!visible) { stopPreview(); setNotifPinned(false) }
     Component.onDestruction: { stopPreview(); setNotifPinned(false) }
-
     // ---- collapsed sections (remembered between sessions) ----
     property var collapsed: ({})
     function isCollapsed(k) { return collapsed[k] === true }
@@ -656,8 +665,8 @@ Item {
                 Card {
                     SmallButton {
                         width: parent.width
-                        label: page.previewing === "mediaosd:media" ? "■ STOP PREVIEW" : "▶ PREVIEW"
-                        current: page.previewing === "mediaosd:media"
+                        label: page.mediaPreviewOn ? "■ STOP PREVIEW" : "▶ PREVIEW"
+                        current: page.mediaPreviewOn
                         onClicked: page.togglePreview("mediaosd", "media")
                     }
 
@@ -728,8 +737,9 @@ Item {
                 Card {
                     SmallButton {
                         width: parent.width
-                        label: "SHOW / HIDE PREVIEW"
-                        onClicked: Quickshell.execDetached(["qs", "ipc", "call", "lyrics", "toggle"])
+                        label: page.lyricsPreviewOn ? "■ STOP PREVIEW" : "▶ PREVIEW"
+                        current: page.lyricsPreviewOn
+                        onClicked: page.togglePreview("lyrics", "lyrics")
                     }
 
                     Note { text: "Shows the current lyric line, synced to the playing track. Lyrics come from lrclib.net (needs curl and a network connection); tracks it doesn't have show 'No synced lyrics found'." }

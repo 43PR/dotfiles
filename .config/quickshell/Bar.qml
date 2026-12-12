@@ -1151,7 +1151,7 @@ Scope {
             Behavior on color { ColorAnimation { duration: 100 } }
         }
         DMouseArea {
-            id: ma; anchors.fill: parent; hoverEnabled: true
+            id: ma; anchors.fill: parent; hoverEnabled: true; z: 10
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
             cursorShape: it.interactive && !it.disabled ? Qt.PointingHandCursor : Qt.ArrowCursor
             onPressed: tipper.dismiss()
@@ -1282,6 +1282,7 @@ Scope {
                 ]
             }
             Text {
+                enabled: false
                 visible: mod.shown !== ""; Layout.alignment: Qt.AlignCenter; horizontalAlignment: Text.AlignHCenter
                 text: mod.shown; textFormat: mod.rich ? Text.StyledText : Text.PlainText; color: mod.fg
                 font.family: (root.defMap[mod.mid] && root.defMap[mod.mid].g) ? Theme.iconFont : Theme.fontFamily

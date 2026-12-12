@@ -1949,6 +1949,9 @@ function openApp(n) {
                                             spacing: root.px(6)
                                             model: rows
                                             boundsBehavior: Flickable.StopAtBounds
+                                            // history is capped at 100 entries, so keep every delegate alive:
+                                            // contentHeight stays exact and the scroll position can be restored
+                                            cacheBuffer: 100000
 
                                             // keep the scroll position when the grouped model is rebuilt
                                             property real keepY: 0
@@ -1957,6 +1960,7 @@ function openApp(n) {
                                                 function onRowsAboutToRebuild() { list.keepY = list.contentY }
                                                 function onRowsRebuilt() {
                                                     Qt.callLater(function () {
+                                                        list.forceLayout()
                                                         list.contentY = Math.max(0, Math.min(list.keepY, list.contentHeight - list.height))
                                                     })
                                                 }
@@ -2110,12 +2114,13 @@ function openApp(n) {
                                                     Component.onCompleted: {
                                                         if (!root.scrollAnimating || root.animMs <= 0) return
                                                         if (rowItem.rowType !== "item" || rowItem.groupName !== root.scrollGroupName) return
-                                                        // start one slot away, where the entry was before the scroll
-                                                        slideTr.y = root.scrollDir * (itemBox.height + root.px(6))
-                                                        // only the entry entering the window fades and scales in
                                                         if (rowItem.hIndex === root.scrollEnterIdx) {
+                                                            // the entering entry has no previous slot: fade and scale in place
                                                             opacity = 0
                                                             scale = 0.92
+                                                        } else {
+                                                            // the others start one slot away, where they were before the scroll
+                                                            slideTr.y = root.scrollDir * (itemBox.height + root.px(6))
                                                         }
                                                         enterAnim.start()
                                                     }

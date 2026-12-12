@@ -49,7 +49,8 @@ Scope {
     property string dimColor: "textDim"  // track info line
 
     property int animMs: 400             // fade-in length when the line changes (0 = off)
-    property int wobble: 40              // word-by-word pop strength (0 = off)
+    property int wobble: 40              // letter bounce strength (0 = off)
+    property real letterRaise: 0.18      // how far sung letters stay lifted (fraction of text size, 0 = flat)
 
     // ---- position (drag offset from the default spot: bottom centre) ------------
     property real offsetX: 0
@@ -104,7 +105,7 @@ Scope {
         bottomGap:     { min: 0,   max: 1000, def: 80 },
         dimOpacity:    { min: 0,   max: 100,  def: 35 },
         animMs:        { min: 0,   max: 1000, def: 400 },
-        wobble:        { min: 0,   max: 100,  def: 40 }
+        wobble:        { min: 0,   max: 100,  def: 0 }
     })
     readonly property var boolKeys: ["showTrackInfo", "showContext", "clickToHide", "pinToWorkspace", "wordSync"]
     readonly property var colorKeys: ["bgColor", "borderColor", "textColor", "dimColor"]
@@ -243,9 +244,8 @@ Scope {
 
     readonly property color wordOn: themeColor(textColor)
     readonly property color wordOff: mixColor(themeColor(bgColor), wordOn, dimOpacity / 100)
-
-    // [{ w: word, a: start 0..1, b: end 0..1, i: index }] for the current line.
-    // Only changes when the line changes, not on every position tick.
+    // Words are kept for wrapping; each carries its first letter's index in the line
+    // (start), its length (n) and the line's total letter count.
     readonly property var wordSpans: {
         if (idx < 0 || lyricsState !== "found") return []
         var words = lines[idx].text.split(/\s+/).filter(function (w) { return w !== "" })
@@ -253,9 +253,9 @@ Scope {
         words.forEach(function (w) { total += w.length + 1 })
         var acc = 0
         return words.map(function (w, i) {
-            var a = acc / total
+            var s = acc
             acc += w.length + 1
-            return { w: w, a: a, b: acc / total, i: i }
+            return { w: w, i: i, start: s, n: w.length, total: total }
         })
     }
     readonly property bool wordMode: wordSync && lyricsState === "found" && wordSpans.length > 0
@@ -408,6 +408,16 @@ Scope {
         function show(): void { root.shown = true }
         function hide(): void { root.shown = false }
         function pin(): void { if (root.shown) root.togglePinned() }
+        function preview(kind: string): void {
+            root.shown = true
+            if (root.pinToWorkspace) root.windowPinned = true
+            else root.pinned = true           // click-to-hide can't close it mid-edit
+        }
+        function previewOff(): void {
+            root.windowPinned = false
+            root.pinned = false
+            root.shown = false
+        }
     }
 
     // ---- overlay window: only exists while shown ------------------------------------
@@ -607,41 +617,61 @@ Scope {
                                 id: wordCol
                                 anchors.horizontalCenter: parent.horizontalCenter
 
+                                // one Row per wrapped line of the lyric
                                 Repeater {
                                     model: wordBlock.rows
 
                                     Row {
+                                        id: lineRow
                                         required property var modelData
                                         spacing: wordBlock.space
 
+                                        // one Row per word
                                         Repeater {
-                                            model: modelData
+                                            model: lineRow.modelData
 
-                                            Text {
+                                            Row {
+                                                id: wordRow
                                                 required property var modelData
+                                                spacing: 0
 
-                                                // progress of the sweep through this word (0..1)
-                                                readonly property real p: root.lineSpan > 0
-                                                    ? (root.position - root.lineStart) / root.lineSpan : 1
-                                                readonly property real f: Math.max(0, Math.min(1,
-                                                    (p - modelData.a) / Math.max(0.001, modelData.b - modelData.a)))
+                                                // one Text per letter
+                                                Repeater {
+                                                    model: wordRow.modelData.n
 
-                                                // seconds since this word started; drives a damped spring
-                                                readonly property real t: root.position - root.lineStart
-                                                                          - modelData.a * root.lineSpan
-                                                readonly property real k: root.wobble / 100
-                                                readonly property real amp: (k > 0 && t > 0)
-                                                    ? Math.exp(-t * 5) * Math.sin(t * 16) : 0
+                                                    Text {
+                                                        id: letter
+                                                        required property int index
 
-                                                text: modelData.w
-                                                font.pixelSize: root.textSize + 4
-                                                font.bold: true
-                                                color: root.mixColor(root.wordOff, root.wordOn, f)
+                                                        readonly property int gi: wordRow.modelData.start + index
+                                                        readonly property real total: wordRow.modelData.total
 
-                                                transformOrigin: Item.Bottom
-                                                scale: 1 + 0.25 * k * amp
-                                                rotation: (modelData.i % 2 === 0 ? -1 : 1) * 6 * k * amp
-                                                //transform: Translate { y: -root.textSize * 0.4 * k * amp }
+                                                        // sweep position through the line, in letters
+                                                        readonly property real p: root.lineSpan > 0
+                                                            ? (root.position - root.lineStart) / root.lineSpan : 1
+                                                        readonly property real pos: p * total
+
+                                                        // colour ramps in over ~3 letters, so the sweep is a soft wave
+                                                        readonly property real f: Math.max(0, Math.min(1, (pos - gi + 1) / 3))
+                                                        readonly property real e: f * f * (3 - 2 * f)
+
+                                                        // seconds since this letter started; drives the spring
+                                                        readonly property real t: root.position - root.lineStart
+                                                                                  - (gi / total) * root.lineSpan
+                                                        readonly property real k: root.wobble / 100
+                                                        readonly property real amp: (k > 0 && t > 0)
+                                                            ? Math.exp(-t * 5) * Math.sin(t * 16) : 0
+
+                                                        text: wordRow.modelData.w.charAt(index)
+                                                        font.pixelSize: root.textSize + 4
+                                                        font.bold: true
+                                                        color: root.mixColor(root.wordOff, root.wordOn, e)
+
+                                                        transform: Translate {
+                                                            y: -root.textSize * (root.letterRaise * letter.e + 0.35 * letter.k * letter.amp)
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -669,8 +699,7 @@ Scope {
                         color: root.pinnedHere ? Theme.alpha(Theme.accent, 0.18)
                              : pinArea.containsMouse ? Theme.alpha(Theme.text, 0.12)
                              : "transparent"
-                        opacity: (cardHover.hovered || root.pinnedHere)
-                                 ? (pinArea.containsMouse || root.pinnedHere ? 1 : 0.6) : 0
+                        opacity: cardHover.hovered ? (pinArea.containsMouse ? 1 : 0.6) : 0
                         visible: opacity > 0
                         Behavior on opacity { NumberAnimation { duration: 120 } }
                         Behavior on color { ColorAnimation { duration: 120 } }

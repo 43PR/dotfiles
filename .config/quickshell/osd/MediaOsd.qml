@@ -411,13 +411,21 @@ Scope {
     // Pins the card on screen so it can be edited live from the Widgets page.
     function setPreview(on) {
         if (on) {
-            if (windowPinned) return          // already visible in its own window
-            preview = true
-            pendingShow = false; showing = true
+            pendingShow = false
+            if (pinToWorkspace) {
+                showing = false
+                windowPinned = true           // real window, same as the pin button
+            } else {
+                showing = true
+                pinned = true                 // pinned open, pin button shows active
+            }
+            preview = true                    // set last: onShowingChanged clears it
             hideTimer.restart()
             updateMedia()
         } else {
             preview = false
+            pinned = false
+            windowPinned = false
             showing = false
         }
     }
@@ -894,8 +902,10 @@ Scope {
                                 radius: width / 2
                                 x: visualizer.width * root.shownProgress - width / 2
                                 y: visualizer.height - height / 2 - 1.5
-                                color: root.themeColor(root.barColor)
-                                opacity: 0.4
+                                color: "transparent"
+                                border.width: 1
+                                border.color: root.themeColor(root.barColor)
+                                opacity: 0.1
                                 Behavior on width { NumberAnimation { duration: 100 } }
                             }
 
@@ -926,7 +936,7 @@ Scope {
                             id: seekBar
                             visible: mediaPanel.lineShown
                             width: parent.width
-                            height: Math.max(14, Math.min(root.barHeight, 20))
+                            height: 14
 
                             Rectangle {
                                 anchors.verticalCenter: parent.verticalCenter
@@ -983,13 +993,13 @@ Scope {
                             readonly property real cs: root.controlsSize / 100
                             visible: root.showControls
                             width: parent.width
-                            height: (root.controlsBorder ? 44 : 26) * cs
+                            height: (mediaPanel.lineShown ? 36 : 44) * cs
 
                             Row {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 anchors.verticalCenter: parent.verticalCenter
-                                anchors.verticalCenterOffset: (root.controlsBorder ? 5 : 0) * controlsRow.cs
-                                spacing: (root.controlsBorder ? 30 : 28) * controlsRow.cs
+                                anchors.verticalCenterOffset: (mediaPanel.lineShown ? 0 : 5) * controlsRow.cs
+                                spacing: 30 * controlsRow.cs
 
                                 GlyphButton {
                                     text: "\udb81\udcae"
@@ -1205,9 +1215,9 @@ Scope {
         opacity: (hovered ? 1 : 0.8) * root.controlsOpacity / 100
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
-        // With the border on, the button is exactly the circle, so the whole circle is clickable.
-        width: root.controlsBorder ? ringSize : implicitWidth
-        height: root.controlsBorder ? ringSize : implicitHeight
+        // Always the ring-sized box so the glyph sits in the same spot with or without the border.
+        width: ringSize
+        height: ringSize
         Behavior on opacity { NumberAnimation { duration: 120 } }
         Rectangle {
             visible: root.controlsBorder
