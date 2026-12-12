@@ -1,12 +1,10 @@
-import qs.osd
+import qs.modules.osd
 import qs.components
-import qs
 import qs.services
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Bluetooth
-import qs
 
 Item {
     id: page

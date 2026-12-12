@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
-import qs.osd
+import qs.modules.osd
 import qs.components
-import qs
 import qs.services
 import QtQuick
 import Qt5Compat.GraphicalEffects
@@ -13,6 +12,7 @@ import Quickshell.Hyprland
 import Quickshell.Bluetooth
 import Quickshell.Services.Notifications
 import Quickshell.Services.UPower
+import qs.modules.bar
 
 Scope {
     id: root
@@ -473,14 +473,8 @@ Scope {
                 if (typeof s.toastSet === "boolean") root.toastSet = s.toastSet
                 if (typeof s.toastFx === "number") root.toastFx = Math.max(0, Math.min(1, s.toastFx))
                 if (typeof s.toastY === "number") root.toastY = s.toastY
-                if (Array.isArray(s.sectionOrder)) {
-                    const allowed = root.sectionIds
-                    const next = s.sectionOrder.filter(id => allowed.indexOf(id) >= 0)
-                    // append any missing ids so older state files stay valid
-                    for (let i = 0; i < allowed.length; i++)
-                        if (next.indexOf(allowed[i]) < 0) next.push(allowed[i])
-                    root.sectionOrder = next
-                }
+                // fixed layout: notifications, quick actions, calendar/weather
+                root.sectionOrder = root.defaultSectionOrder.slice()
                 if (typeof s.dnd === "boolean") root.dnd = s.dnd
                 if (Array.isArray(s.collapsed)) {
                     const c = {}

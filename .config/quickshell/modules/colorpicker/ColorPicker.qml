@@ -1,11 +1,9 @@
-import qs.osd
+import qs.modules.osd
 import qs.components
-import qs
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
-import qs
 import "ColorUtil.js" as CU
 
 // Runs inside the main shell (uses the single quickshell/Theme.qml).

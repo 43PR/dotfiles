@@ -1,12 +1,10 @@
-import qs.osd
+import qs.modules.osd
 import qs.components
-import qs
 import qs.services
 import QtQuick
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
-import qs
 
 Item {
     id: page
@@ -19,7 +17,7 @@ Item {
 
     // ── Paths ─────────────────────────────────────────────────
     readonly property string homeDir: Quickshell.env("HOME")
-    readonly property string imgDir: homeDir + "/.config/quickshell/imgs"
+    readonly property string imgDir: homeDir + "/.config/quickshell/assets/imgs"
     readonly property string defaultAvatar: imgDir + "/pfp3.png"
     readonly property string customAvatar: imgDir + "/pfp_custom"
     readonly property string fastfetchLogo: imgDir + "/pfp_anim.gif" 

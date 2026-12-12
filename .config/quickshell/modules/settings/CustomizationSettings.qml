@@ -1,6 +1,5 @@
-import qs.osd
+import qs.modules.osd
 import qs.components
-import qs
 import QtQuick
 
 // Reusable building blocks for the Quickshell settings windows

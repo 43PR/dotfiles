@@ -1,10 +1,9 @@
 //@ pragma UseQApplication
-import qs.osd
+import qs.modules.osd
 import qs.components
-import qs
 import QtQuick
 import Quickshell
-import qs.colorpicker
+import qs.modules.colorpicker
 import qs.services
 import qs.modules.bar
 import qs.modules.launcher

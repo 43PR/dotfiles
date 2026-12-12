@@ -391,6 +391,14 @@ PanelWindow {
             else if (main.settingsOpen) main.closeSettings()
             else Qt.quit()
         }
+    }
+
+    // Catches the wheel everywhere, including gaps between tiles.
+    // NoButton lets clicks and hover pass through to the tiles.
+    MouseArea {
+        anchors.fill: parent
+        z: 2    // above the list (1), below the settings panel (50)
+        acceptedButtons: Qt.NoButton
         onWheel: wheel => list.wheelScroll(wheel)
     }
 

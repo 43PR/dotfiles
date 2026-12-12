@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
-import qs.osd
+import qs.modules.osd
 import qs.components
-import qs
 import QtQuick
 import QtQuick.Effects
 import Quickshell
@@ -97,7 +96,7 @@ Scope {
     readonly property string iconFont: Theme.iconFont
 
     // profile picture (same files as the system page) + name
-    readonly property string imgDir: Quickshell.env("HOME") + "/.config/quickshell/imgs"
+    readonly property string imgDir: Quickshell.env("HOME") + "/.config/quickshell/assets/imgs"
     readonly property string pfpCustom: imgDir + "/pfp_custom"
     readonly property string pfpDefault: imgDir + "/pfp3.png"
     readonly property string sysUser: Quickshell.env("USER") || ""

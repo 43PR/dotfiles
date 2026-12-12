@@ -1,11 +1,9 @@
-import qs.osd
+import qs.modules.osd
 import qs.components
-import qs
 import QtQuick
 import QtQuick.Controls
 import Quickshell
 import Quickshell.Io
-import qs
 
 Item {
     id: page
@@ -103,6 +101,7 @@ Item {
 
     // body section order (matches SidePanel.sectionIds)
     readonly property var sectionIds: ["calendar", "quick", "notifs"]
+    readonly property var defaultSectionOrder: ["notifs", "quick", "calendar"]
     readonly property var sectionLabels: ({
         calendar: "CALENDAR",
         quick: "QUICK ACTIONS",
@@ -121,8 +120,8 @@ Item {
             panelSide: "auto",
             defaultView: "last",
             notifBgPath: "",
-            hidden: [],                 // array of action names
-            sectionOrder: sectionIds.slice()
+            hidden: ["bright"],         // array of action names
+            sectionOrder: defaultSectionOrder.slice()
         }
         for (const k of numKeys) o[k] = numSpec[k].def
         for (const k of boolKeys) o[k] = boolDefaults[k]
@@ -148,12 +147,24 @@ Item {
         saveTimer.restart()
     }
 
+    // background picture settings that RESET ALL leaves alone
+    readonly property var bgKeys: [
+        "notifBgEnabled", "notifBgPath", "notifBgOpacity", "notifBgZoom",
+        "notifBgFadeTop", "notifBgFadeBottom", "notifBgPosX", "notifBgPosY"
+    ]
+
     function resetAll() {
-        s = ({})
+        const keep = {}
+        for (const k of bgKeys)
+            if (s[k] !== undefined) keep[k] = s[k]
+        s = keep
+        // also send popups back to their default position
+        runtime = Object.assign({}, runtime, { toastSet: false })
         saveTimer.restart()
     }
 
     readonly property bool modified: Object.keys(defaults).some(k => {
+        if (bgKeys.indexOf(k) >= 0) return false
         const a = val(k), b = defaults[k]
         if (Array.isArray(a) && Array.isArray(b))
             return a.length !== b.length || a.some((x, i) => x !== b[i])
@@ -174,7 +185,7 @@ Item {
 
     function sectionOrder() {
         const o = val("sectionOrder")
-        if (!Array.isArray(o) || o.length === 0) return sectionIds.slice()
+        if (!Array.isArray(o) || o.length === 0) return defaultSectionOrder.slice()
         const next = o.filter(id => sectionIds.indexOf(id) >= 0)
         for (let i = 0; i < sectionIds.length; i++)
             if (next.indexOf(sectionIds[i]) < 0) next.push(sectionIds[i])
@@ -278,6 +289,9 @@ Item {
             if (typeof j.night === "boolean") rt.night = j.night
             if (typeof j.nightTemp === "number") rt.nightTemp = j.nightTemp
             if (Array.isArray(j.collapsed)) rt.collapsed = j.collapsed
+            if (typeof j.toastSet === "boolean") rt.toastSet = j.toastSet
+            if (typeof j.toastFx === "number") rt.toastFx = j.toastFx
+            if (typeof j.toastY === "number") rt.toastY = j.toastY
             runtime = rt
         } catch (error) {}
     }

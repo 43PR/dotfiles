@@ -1,10 +1,8 @@
-import qs.osd
+import qs.modules.osd
 import qs.components
-import qs
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import qs
 import "ColorUtil.js" as CU
 
 PanelWindow {

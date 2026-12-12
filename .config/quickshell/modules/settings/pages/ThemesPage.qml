@@ -1,11 +1,9 @@
-import qs.osd
+import qs.modules.osd
 import qs.components
-import qs
 import QtQuick
 import QtQuick.Controls
 import Quickshell.Io
 import Quickshell
-import qs
 
 Item {
     id: page
@@ -53,7 +51,7 @@ Item {
 
     // ── Profiles (saved wallpaper + theme) ────────────────────────────
     // ADJUST: path to the wallpaper picker's commands.sh
-    property string wallpaperScript: Quickshell.env("HOME") + "/.config/quickshell/hyprquickpaper/commands.sh"
+    property string wallpaperScript: Quickshell.env("HOME") + "/.config/quickshell/modules/wallpapers/commands.sh"
     readonly property string profilesDir: Quickshell.env("HOME") + "/.config/43pr/profiles"
     // Shell state folder, and the files in it that every profile snapshots.
     // Add / remove names here to change what a profile stores.
@@ -64,12 +62,12 @@ Item {
     readonly property var profileGroups: [
         ["wallpaper", "WALLPAPER", []],                               // no state file: handled separately
         ["theme",   "THEME / COLORS", []],
+        ["look",    "LOOK / HUB", ["look.lua", "performance.json", "hub.json"]],   
         ["bar",     "BAR",       ["bar-state.json"]],
-        ["look",    "LOOK",      ["look.lua", "performance.json"]],   // performance.json feeds look.lua
-        ["hub",     "HUB",       ["hub.json"]],                       // bg opacity, radius, tilt, scale, border, bg image
         ["media",   "MEDIA OSD", ["mediaosd-state.json"]],
         ["power",   "POWER MENU", ["powermenu-state.json"]],
-        ["side",    "SIDE PANEL", ["sidepanel-state.json"]]
+        ["side",    "SIDE PANEL", ["sidepanel-state.json"]],
+        ["launcher", "LAUNCHER", ["launcher-state.json"]]
     ]
     property var saveOff: ({})              // key -> true when that group is switched off
     function groupOn(key) { return page.saveOff[key] !== true }

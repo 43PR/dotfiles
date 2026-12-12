@@ -1,6 +1,5 @@
-import qs.osd
+import qs.modules.osd
 import qs.components
-import qs
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
@@ -8,6 +7,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import qs.modules.bar
 
 // Replacement for rofi: app search (+ open windows), clipboard history (cliphist) and opacity control.
 //

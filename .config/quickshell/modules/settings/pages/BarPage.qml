@@ -1,11 +1,10 @@
-import qs.osd
+import qs.modules.osd
 import qs.components
-import qs
 import QtQuick
 import QtQuick.Controls
 import Quickshell
 import Quickshell.Io
-import qs
+import qs.modules.bar
 
 Item {
     id: page

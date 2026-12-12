@@ -3,7 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.UPower
-import qs
+import qs.components
 
 // Look & feel service: owns the Hyprland look state, applies it with hyprctl and persists it.
 // The Appearance page is only a UI on top of this.

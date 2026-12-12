@@ -1,5 +1,4 @@
 pragma Singleton
-import qs
 import QtQuick
 import Quickshell
 

@@ -40,7 +40,7 @@ do
         else
             if kb_terminal      then terminal_key      = kb_terminal end
             if kb_launcher      then launcher_key      = kb_launcher end
-            if kb_sidepanel_key then sidepanel_key     = kb_sidepanel end
+            if kb_sidepanel     then sidepanel_key     = kb_sidepanel end
             if kb_files         then files_key         = kb_files end
             if kb_browser       then browser_key       = kb_browser end
             if kb_close         then close_key         = kb_close end
@@ -147,7 +147,7 @@ bind(mainMod .. " + " .. close_key,         hl.dsp.window.close())
 bind(mainMod .. " + " .. lock_key,          hl.dsp.exec_cmd("qs ipc call lock lock"))
 bind(mainMod .. " + " .. power_key,         hl.dsp.exec_cmd("qs ipc call powermenu toggle"))
 bind(mainMod .. " + " .. settings_key,      hl.dsp.exec_cmd("qs ipc call settings toggle"))
-bind(mainMod .. " + " .. wallpapers_key,    hl.dsp.exec_cmd("qs -n -p ~/.config/quickshell/hyprquickpaper"))
+bind(mainMod .. " + " .. wallpapers_key,    hl.dsp.exec_cmd("qs -n -p ~/.config/quickshell/modules/wallpapers"))
 bind(mainMod .. " + " .. colorpicker_key, hl.dsp.exec_cmd("qs ipc call colorpicker toggle"))
 bind(mainMod .. " + " .. fullscreen_key,    hl.dsp.window.fullscreen({ mode = 0 }))
 bind(mainMod .. " + " .. opacity_key,       hl.dsp.exec_cmd("qs ipc call launcher opacity"))

@@ -1,11 +1,9 @@
-import qs.osd
+import qs.modules.osd
 import qs.components
-import qs
 import QtQuick
 import QtQuick.Controls
 import Quickshell
 import Quickshell.Io
-import qs
 
 // Widgets settings page: manages the OSDs (volume & brightness, media, lyrics,
 // notifications, system).
