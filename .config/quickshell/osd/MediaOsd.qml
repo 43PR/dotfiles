@@ -433,6 +433,7 @@ Scope {
         if (windowPinned) windowPinned = false
         else if (pinToWorkspace) { windowPinned = true; showing = false }
         else pinned = !pinned
+        if (!pinned && !windowPinned) preview = false   // unpinned: end the preview too
         hideTimer.restart()
     }
     function closeAll() { preview = false; pinned = false; windowPinned = false; settingsOpen = false; dragging = false; showing = false }

@@ -62,6 +62,7 @@ Scope {
 
     // ---- pinning ----------------------------------------------------------------
     property bool pinned: false          // card ignores click-to-hide
+    property bool previewing: false      // opened by the Widgets page preview
     property bool windowPinned: false    // card lives in a real (floating) window
     property real cardH: 100             // card height, reported by the card (sizes the window)
     property Item windowHost: null       // item inside the pinned window that holds the card
@@ -70,9 +71,15 @@ Scope {
     onPinToWorkspaceChanged: { pinned = false; windowPinned = false }
 
     function togglePinned() {
-        if (windowPinned) windowPinned = false
-        else if (pinToWorkspace) windowPinned = true
-        else pinned = !pinned
+        if (windowPinned) {
+            windowPinned = false
+            if (previewing) shown = false
+        } else if (pinToWorkspace) {
+            windowPinned = true
+        } else {
+            pinned = !pinned
+            if (!pinned && previewing) shown = false
+        }
     }
 
     readonly property var colorChoices: ["text", "textDim", "accent", "accent2", "bg", "black", "white"]
@@ -180,7 +187,7 @@ Scope {
     readonly property bool playing: status === "Playing"
 
     onShownChanged: {
-        if (!shown) { pinned = false; windowPinned = false; dragging = false }
+        if (!shown) { pinned = false; windowPinned = false; dragging = false; previewing = false }
         else if (lyricsState === "error") lyricsKey = ""     // retry on the next poll
     }
 
@@ -410,6 +417,7 @@ Scope {
         function pin(): void { if (root.shown) root.togglePinned() }
         function preview(kind: string): void {
             root.shown = true
+            root.previewing = true
             if (root.pinToWorkspace) root.windowPinned = true
             else root.pinned = true           // click-to-hide can't close it mid-edit
         }
@@ -738,7 +746,7 @@ Scope {
             implicitHeight: Math.ceil(root.cardH)
             minimumSize: Qt.size(implicitWidth, implicitHeight)
             maximumSize: Qt.size(implicitWidth, implicitHeight)
-            onClosed: root.windowPinned = false
+            onClosed: { root.windowPinned = false; if (root.previewing) root.shown = false }
 
             // Open where the overlay card was (screen centre + offset, bottomGap from the bottom).
             function pickScreen() {

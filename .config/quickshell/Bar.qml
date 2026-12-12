@@ -31,7 +31,7 @@ Scope {
         trayArrow: true, lightIcons: "star", brightStep: 5, nightStep: 100, brightRing: true, nightRing: true,
         clock24: true, clockScale: 1, clockBold: true, dateBold: false, clockSeconds: false, clockPadHour: true, clockAmPm: true, clockDate: true, clockDay: true, clockDot: true, clockDayOnly: false, clockCase: "normal", dateOrder: "md", weekMonday: true,
         weatherIcon: true, weatherF: false, weatherCity: "", weatherCase: "normal", weatherSymbol: true, weatherNumber: false,
-        mediaMaxW: 110, mediaScroll: true, mediaMusicOnly: true, hoverFx: "dot",
+        mediaMaxW: 110, mediaScroll: true, mediaMusicOnly: true, mediaStyle: "text", hoverFx: "dot",
         stripCorner: "tab", stripAngle: 18, stripRadius: 11, stripFlare: 14, stripDivide: "wings", stripPad: 3, stripFrame: true, frameRadius: 13, frameMargin: 4, borderWidth: 1,
         posTop: 0, posBottom: 0, posLeft: 0, posRight: 0,
         clockPrimary: "calendar", clockSecondary: "settings", clockTertiary: "barsettings",
@@ -108,6 +108,7 @@ Scope {
             property bool weatherNumber: root.defaults.weatherNumber
             property int mediaMaxW: root.defaults.mediaMaxW; property bool mediaScroll: root.defaults.mediaScroll
             property bool mediaMusicOnly: root.defaults.mediaMusicOnly
+            property string mediaStyle: root.defaults.mediaStyle
             property string hoverFx: root.defaults.hoverFx
             property string stripCorner: root.defaults.stripCorner
             property int stripAngle: root.defaults.stripAngle
@@ -190,7 +191,35 @@ Scope {
         readonly property int holdMs: 2500
 
         readonly property real textW: measure.implicitWidth
-        readonly property bool animating: root.hosts("media") && scrollOn && playing && textW > maxW
+        readonly property bool animating: root.hosts("media") && cfg.mediaStyle === "text" && scrollOn && playing && textW > maxW
+
+        // minimal dots: real audio levels (5 bands, 0..1), cava runs only while needed
+        property var levels: []
+        readonly property bool cavaOn: root.barVisible && root.hosts("media")
+                                       && cfg.mediaStyle === "minimal" && playing
+        onCavaOnChanged: if (!cavaOn) levels = []
+        Process {
+            running: mq.cavaOn
+            command: [
+                "sh", "-c",
+                "printf '%s\\n' " +
+                "'[general]' 'bars = 10' 'framerate = 30' " +
+                "'[smoothing]' 'noise_reduction = 20' 'monstercat = 0' " +
+                "'[input]' 'method = pipewire' " +
+                "'[output]' 'method = raw' 'raw_target = /dev/stdout' " +
+                "'data_format = ascii' 'ascii_max_range = 100' " +
+                "'bar_delimiter = 59' 'frame_delimiter = 10' " +
+                "> /tmp/quickshell-bar-cava.conf && exec cava -p /tmp/quickshell-bar-cava.conf"
+            ]
+            stdout: SplitParser {
+                onRead: data => {
+                    console.log("cava:", data)
+                    const p = data.split(";"), out = new Array(10);
+                    for (let i = 0; i < 10; i++) out[i] = (parseInt(p[i]) || 0) / 100;
+                    mq.levels = out;
+                }
+            }
+        }
 
         property int x: 0
         property bool hold: true
@@ -1478,7 +1507,6 @@ Scope {
             }
         }
     }
-
     Component {
         id: iconC
         Mod {
@@ -1996,13 +2024,52 @@ Component {
         id: mediaC
         Interactive {
             readonly property bool playing: mq.playing
-            readonly property real len: strip.totalW
+            readonly property bool minimal: cfg.mediaStyle === "minimal"
+            readonly property real len: minimal ? dots.width : strip.totalW
             implicitWidth: root.vertical ? root.panelThick : len + 20; implicitHeight: root.vertical ? len + 20 : 18
             tip: mq.text; primaryHint: playing ? "Pause" : "Play"; secondaryHint: "Next track"
             tertiaryHint: "Previous track"; onPrimary: root.mediaAct("toggle"); onSecondary: root.mediaAct("next")
             onTertiary: root.mediaAct("prev")
+            Item {
+                id: dots
+                visible: minimal
+                readonly property int count: 10
+                readonly property int dotPx: Math.max(2, Math.round(3 * root.bs))
+                readonly property int gap: Math.max(2, Math.round(3 * root.bs))
+                readonly property int maxH: Math.round(14 * root.bs)
+                width: count * dotPx + (count - 1) * gap
+                height: 22
+                anchors.centerIn: parent
+                anchors.horizontalCenterOffset: strip.tn.x
+                anchors.verticalCenterOffset: strip.tn.y
+                rotation: root.vertical ? (root.edge === "left" ? -90 : 90) : 0
+
+                Repeater {
+                    model: dots.count
+                    delegate: Rectangle {
+                        required property int index
+                        readonly property real c: (dots.count - 1) / 2
+                        readonly property real env: 1 - Math.abs(index - c) / (c + 1)
+                        readonly property bool live: mq.levels.length > 0
+                        readonly property real raw: live ? (mq.levels[index] ?? 0) : 0
+                        // gain, then a curve that lifts quiet parts so small changes are visible
+                        readonly property real level: live
+                            ? Math.pow(Math.min(1, raw * 1.2), 1.0)
+                            : env * 0.3          // resting taper when paused / before the first frame
+                        x: index * (dots.dotPx + dots.gap)
+                        width: dots.dotPx
+                        height: dots.dotPx + (dots.maxH - dots.dotPx) * level
+                        radius: width / 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: Theme.text
+                        opacity: 0.45 + 0.55 * env
+                        Behavior on height { NumberAnimation { duration: 33 } }
+                    }
+                }
+            }
             MarqueeStrip {
                 id: strip
+                visible: !minimal
                 anchors.centerIn: parent; width: totalW; height: 18
                 anchors.horizontalCenterOffset: tn.x
                 anchors.verticalCenterOffset: tn.y

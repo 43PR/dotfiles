@@ -32,7 +32,7 @@ Item {
         trayArrow: true, lightIcons: "star", brightStep: 5, nightStep: 100, brightRing: true, nightRing: true,
         clock24: true, clockScale: 1, clockBold: true, dateBold: false, clockSeconds: false, clockPadHour: true, clockAmPm: true, clockDate: true, clockDay: true, clockDot: true, clockDayOnly: false, clockCase: "normal", dateOrder: "md", weekMonday: true,
         weatherIcon: true, weatherF: false, weatherCity: "", weatherCase: "normal", weatherSymbol: true, weatherNumber: false,
-        mediaMaxW: 110, mediaScroll: true, mediaMusicOnly: true, hoverFx: "dot",
+        mediaMaxW: 110, mediaScroll: true, mediaMusicOnly: true, mediaStyle: "text", hoverFx: "dot",
         stripCorner: "tab", stripAngle: 18, stripRadius: 11, stripFlare: 14, stripDivide: "wings", stripPad: 3, stripFrame: true, frameRadius: 13, frameMargin: 4, borderWidth: 1,
         posTop: 0, posBottom: 0, posLeft: 0, posRight: 0,
         clockPrimary: "calendar", clockSecondary: "settings", clockTertiary: "barsettings",
@@ -1071,8 +1071,16 @@ Item {
                     enabled: page.isOn("media")
 
                     Cols {
+                        CycleChoice {
+                            label: "STYLE"
+                            options: ["text", "minimal"]
+                            labels: ({ text: "TEXT", minimal: "VISUALIZER" })
+                            current: page.val("mediaStyle")
+                            onPicked: v => page.set("mediaStyle", v)
+                        }
                         ToggleRow {
                             label: "MARQUEE EFFECT ON/OFF"; checked: page.val("mediaScroll")
+                            enabled: page.val("mediaStyle") === "text"
                             onToggled: v => page.set("mediaScroll", v)
                         }
                         ToggleRow {
@@ -1081,6 +1089,7 @@ Item {
                         }
                         BarSlider {
                             label: "MAX WIDTH"
+                            enabled: page.val("mediaStyle") === "text"
                             from: 60; to: 400; step: 10; unit: " px"
                             value: page.val("mediaMaxW")
                             onMoved: v => page.set("mediaMaxW", v)
