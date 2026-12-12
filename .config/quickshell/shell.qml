@@ -4,8 +4,15 @@ import qs.components
 import qs
 import QtQuick
 import Quickshell
-import "colorpicker"
-import "services"
+import qs.colorpicker
+import qs.services
+import qs.modules.bar
+import qs.modules.launcher
+import qs.modules.lock
+import qs.modules.notes
+import qs.modules.powermenu
+import qs.modules.settings
+import qs.modules.sidepanel
 
 ShellRoot {
     Component.onCompleted: LookService.start()

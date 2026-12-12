@@ -5,7 +5,7 @@ import QtQuick
 import QtQuick.Controls
 import Quickshell.Io
 import Quickshell.Services.Pipewire
-import "../"
+import qs
 
 Item {
     id: page

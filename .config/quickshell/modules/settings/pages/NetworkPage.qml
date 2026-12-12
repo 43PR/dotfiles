@@ -3,7 +3,7 @@ import qs.components
 import qs
 import QtQuick
 import Quickshell.Io
-import "../"
+import qs
 
 Item {
     id: page

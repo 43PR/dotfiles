@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 import qs.osd
 import qs.components
 import qs
-import "services"
+import qs.services
 import QtQuick
 import Qt5Compat.GraphicalEffects
 import QtQuick.Effects

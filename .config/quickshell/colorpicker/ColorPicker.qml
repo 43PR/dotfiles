@@ -5,7 +5,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
-import ".."
+import qs
 import "ColorUtil.js" as CU
 
 // Runs inside the main shell (uses the single quickshell/Theme.qml).

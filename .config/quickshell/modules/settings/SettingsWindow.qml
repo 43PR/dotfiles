@@ -6,7 +6,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
 import QtQuick.Shapes
-import "SettingsPages"
+import qs.modules.settings.pages
 
 Scope {
     id: root
@@ -1071,7 +1071,7 @@ Scope {
                                 anchors.fill: parent
                                 active: true
                                 asynchronous: true
-                                source: "SettingsPages/"
+                                source: "pages/"
                                     + root.navItems[root.selectedIndex].page
                                     + ".qml"
 

@@ -5,6 +5,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import qs.modules.settings
 
 // Root is a lightweight Scope: state, persistence and the pidfile poller live here.
 // The fullscreen overlay window only exists while a recording is running

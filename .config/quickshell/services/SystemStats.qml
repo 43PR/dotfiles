@@ -1,6 +1,6 @@
 pragma Singleton
 
-import "../"
+import qs
 import QtQuick
 import Quickshell
 import Quickshell.Io

@@ -5,7 +5,7 @@ import QtQuick
 import QtQuick.Controls
 import Quickshell.Io
 import Quickshell
-import "../"
+import qs
 
 Item {
     id: page
