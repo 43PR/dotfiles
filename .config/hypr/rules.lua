@@ -2,12 +2,6 @@
 -- To check class name, open the app and run:
 -- hyprctl clients
 
-hl.layer_rule({
-    match = { namespace = "rofi" },
-    blur = true,
-    ignore_alpha = 0.15,
-})
-
 -- Opacity for all windows except fullscreen.
 -- The user's value is in state/opacity.lua (written by opacity.sh);
 -- 0.9 is only the fallback when that file doesn't exist yet.

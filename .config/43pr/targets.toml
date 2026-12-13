@@ -6,10 +6,6 @@ input  = "~/.config/43pr/templates/kitty.conf"
 output = "~/.config/kitty/matugen.conf"
 reload = ["pkill", "-USR1", "-x", "kitty"]
 
-[rofi]
-input  = "~/.config/43pr/templates/rofi-colors.rasi"
-output = "~/.config/rofi/colors.rasi"
-
 [gtk3]
 input  = "~/.config/43pr/templates/gtk-colors.css"
 output = "~/.config/gtk-3.0/colors.css"

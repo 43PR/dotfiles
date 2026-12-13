@@ -48,12 +48,10 @@ LOG_FILE="$STATE_DIR/install-$TIMESTAMP.log"
 # and so theme.py can rewrite them without touching the repo.
 GENERATED_FILES=(
     "kitty/matugen.conf"
-    "hypr/hyprlock-colors.conf"
     "gtk-3.0/colors.css"
     "gtk-4.0/colors.css"
     "gtk-3.0/settings.ini"
     "gtk-4.0/settings.ini"
-    "rofi/colors.rasi"
     "quickshell/Theme.qml"
 )
 

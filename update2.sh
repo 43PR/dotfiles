@@ -45,7 +45,6 @@ USER_OWNED=(
     "quickshell/state/*"
     "fastfetch/*"
     "cava/*"
-    "rofi/config.rasi"
     "43pr/themes/*"
     "btop/btop.conf"
     "neofetch/*"
@@ -59,12 +58,10 @@ USER_OWNED=(
 # Written by theme.py at runtime.
 GENERATED_FILES=(
     "kitty/matugen.conf"
-    "hypr/hyprlock-colors.conf"
     "gtk-3.0/colors.css"
     "gtk-4.0/colors.css"
     "gtk-3.0/settings.ini"
     "gtk-4.0/settings.ini"
-    "rofi/colors.rasi"
 )
 
 # Args to pass along when the script re-runs itself after pulling.
