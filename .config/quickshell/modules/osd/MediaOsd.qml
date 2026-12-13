@@ -57,9 +57,10 @@ Scope {
         barOpacity:    { min: 0,   max: 100,   def: 65,   step: 5,   unit: "%" },
         barDimOpacity: { min: 0,   max: 100,   def: 40,   step: 5,   unit: "%" },
         mediaTextSize: { min: 8,   max: 28,    def: 13,   step: 1,   unit: "px" },
-        borderOpacity: { min: 0,   max: 100,   def: 32,   step: 1,   unit: "%" },
+        borderOpacity: { min: 0,   max: 100,   def: 0,    step: 1,   unit: "%" },
         borderWidth:   { min: 0,   max: 4,     def: 1,    step: 1,   unit: "px" },
         controlsSize:  { min: 50,  max: 200,   def: 90,   step: 5,   unit: "%" },
+        queueRows:     { min: 1,   max: 10,    def: 5,    step: 1,   unit: "" },
         controlsOpacity: { min: 0, max: 100,   def: 70,   step: 5,   unit: "%" }
     })
     readonly property var numKeys: Object.keys(numSpec)
@@ -68,7 +69,7 @@ Scope {
         mediaOsd: true, showTips: false, showTitle: true, showArtist: true, showBar: true,
         showVisualizer: true, trackChangeOsd: true, showOnVolume: false, showArt: false,
         showControls: true, musicOnly: true, artistBelow: false, portrait: false,
-        controlsBorder: true, pinToWorkspace: false
+        controlsBorder: true, pinToWorkspace: false, showQueue: true
     })
     readonly property var boolKeys: Object.keys(boolDefaults)
     readonly property var posKeys: ["offsetX", "offsetY"]
@@ -113,6 +114,7 @@ Scope {
     property bool portrait: boolDefaults.portrait
     property bool controlsBorder: boolDefaults.controlsBorder
     property bool pinToWorkspace: boolDefaults.pinToWorkspace
+    property bool showQueue: boolDefaults.showQueue
 
     property bool windowPinned: false      // media card lives in a real window
     property Item windowHost: null
@@ -369,7 +371,7 @@ Scope {
         id: hideTimer
         interval: root.mediaTimeout
         onTriggered: {
-            if (root.hovered || root.dragging || root.scrubbing || root.preview || (root.showing && root.pinnedHere))
+            if (root.hovered || root.dragging || root.scrubbing || root.dragFrom >= 0 || root.preview || (root.showing && root.pinnedHere))
                 hideTimer.restart()
             else
                 root.showing = false
@@ -446,6 +448,7 @@ Scope {
             dragging = false; pinned = false; preview = false; hoverTip = ""
             scrubbing = false; seekRatio = -1
             bars = []
+            queueOpen = false
             unmountTimer.restart()
         }
     }
@@ -599,7 +602,107 @@ Scope {
             }
         }
     }
+    // ---- queue ---------------------------------------------------------------
+    property bool queueOpen: false
+    property var queue: []
+    property string queueNote: ""
+    property string queueSource: ""
+    property int queueRows: numSpec.queueRows.def
+    onQueueRowsChanged: if (queueOpen) queueRefresh.restart()
+    property int dragFrom: -1
+    property int dragTo: -1
+    readonly property string queueScript: Quickshell.env("HOME") + "/.config/quickshell/scripts/spotify-queue.py"
 
+    function toggleQueue() {
+        queueOpen = !queueOpen
+        if (queueOpen) { queue = []; fetchQueue() }
+        hideTimer.restart()
+    }
+
+    function fetchQueue() {
+        if (queueProc.running) { queueRefresh.restart(); return }
+        var name = player.split(".")[0].toLowerCase()
+        if (name === "spotify") {
+            queueSource = "spotify"
+            queueProc.command = ["python3", queueScript, "list"]
+        } else if (name === "mpd" || name === "mopidy") {
+            queueSource = "mpd"
+            queueProc.command = ["sh", "-c", "p=$(mpc current -f %position%); " +
+                "mpc playlist -f '%position%\t%title%\t%artist%' | tail -n +$((p + 1)) | head -n " + queueRows]
+        } else {
+            queue = []
+            queueNote = "This player doesn't share its queue"
+            return
+        }
+        if (queue.length === 0) queueNote = "Loading…"
+        queueProc.running = true
+    }
+
+    function parseQueue(text) {
+        if (dragFrom >= 0) return      // don't rebuild rows under the cursor
+        var list = []
+        try {
+            if (queueSource === "spotify") {
+                var d = JSON.parse(text)
+                var first = (d.current ?? -1) + 1
+                list = d.tracks.slice(first, first + queueRows).map((t, i) => ({
+                    pos: first + i, uri: t.uri, title: t.title, artist: t.artists, art: t.art
+                }))
+            } else {
+                list = text.split("\n").filter(l => l !== "").map(l => {
+                    var f = l.split("\t")
+                    return { pos: Number(f[0]), uri: "", title: f[1], artist: f[2] ?? "", art: "" }
+                })
+            }
+            queueNote = "Nothing queued"
+        } catch (e) {
+            queueNote = "Couldn't read queue. Is Spotify's debug port on?"
+        }
+        queue = list
+    }
+
+    function playQueued(i) {
+        var t = queue[i]
+        if (!t || queueAction.running) return
+        queueAction.command = queueSource === "spotify"
+            ? ["python3", queueScript, "play", String(t.pos), t.uri]
+            : ["mpc", "play", String(t.pos)]
+        queueAction.running = true
+        hideTimer.restart()
+    }
+
+    function moveQueued(from, to) {
+        var a = queue[from], b = queue[to]
+        if (from === to || !a || !b || queueAction.running) return
+        queueAction.command = queueSource === "spotify"
+            ? ["python3", queueScript, "move", String(a.pos), a.uri, String(b.pos), b.uri]
+            : ["mpc", "move", String(a.pos), String(b.pos)]
+
+        // show the new order right away; the re-read afterwards corrects it if needed
+        var positions = queue.map(t => t.pos)
+        var list = queue.slice()
+        list.splice(to, 0, list.splice(from, 1)[0])
+        queue = list.map((t, i) => Object.assign({}, t, { pos: positions[i] }))
+        queueAction.running = true
+    }
+
+    Process {
+        id: queueProc
+        stdout: StdioCollector { onStreamFinished: root.parseQueue(this.text) }
+    }
+
+    Process {
+        id: queueAction
+        stderr: StdioCollector {
+            onStreamFinished: if (this.text !== "") console.warn("queue:", this.text)
+        }
+        onExited: queueRefresh.restart()
+    }
+
+    Timer { id: queueRefresh; interval: 1000; onTriggered: if (root.queueOpen) root.fetchQueue() }
+    onTitleChanged: if (queueOpen) queueRefresh.restart()
+    onShowQueueChanged: if (!showQueue) queueOpen = false
+    
     // ---- background processes ---------------------------------------------
     Process {
         id: mediaProcess
@@ -743,7 +846,7 @@ Scope {
                     open: root.windowPinned || (win.reveal && root.showing)
                     dim: root.preview && !root.mediaOsd
                     width: root.portrait ? root.portraitWidth : root.mediaWidth
-                    height: mediaCol.height + 28
+                    height: mediaCol.height + 28 + queueBox.height
                     radius: root.cardRadius
 
                     readonly property bool artShown: root.showArt
@@ -991,11 +1094,12 @@ Scope {
                         Item {
                             id: controlsRow
                             readonly property real cs: root.controlsSize / 100
-                            visible: root.showControls
+                            visible: root.showControls || root.showQueue
                             width: parent.width
                             height: (mediaPanel.lineShown ? 36 : 44) * cs
 
                             Row {
+                                visible: root.showControls
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 anchors.verticalCenter: parent.verticalCenter
                                 anchors.verticalCenterOffset: (mediaPanel.lineShown ? 0 : 5) * controlsRow.cs
@@ -1018,6 +1122,184 @@ Scope {
                                     font.pixelSize: Math.round(19 * controlsRow.cs)
                                     onClicked: root.mediaCmd("next")
                                     onHoveredChanged: root.hoverTip = hovered ? "Next track" : ""
+                                }
+                            }
+
+                            GlyphButton {
+                                visible: root.showQueue
+                                bordered: false
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.verticalCenterOffset: (mediaPanel.lineShown ? 0 : 5) * controlsRow.cs
+                                text: "\udb83\udcb8"
+                                color: root.queueOpen ? Theme.accent : root.themeColor(root.controlsColor)
+                                font.pixelSize: Math.round(19 * controlsRow.cs)
+                                onClicked: root.toggleQueue()
+                                onHoveredChanged: root.hoverTip = hovered ? (root.queueOpen ? "Hide queue" : "Show queue") : ""
+                            }
+                        }
+                    }
+                    // expands downward under the controls
+                    Item {
+                        id: queueBox
+                        anchors { top: mediaCol.bottom; left: mediaCol.left; right: mediaCol.right }
+                        height: root.queueOpen ? queueCol.implicitHeight + 10 : 0
+                        opacity: root.queueOpen ? 1 : 0
+                        clip: true
+                        Behavior on height { NumberAnimation { duration: root.th.animMed; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { NumberAnimation { duration: root.th.animMed } }
+
+                        Column {
+                            id: queueCol
+                            y: 10
+                            width: parent.width
+
+                            Text {
+                                visible: root.queue.length === 0
+                                width: parent.width
+                                text: root.queueNote
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.WordWrap
+                                font.pixelSize: Math.max(6, root.mediaTextSize - 2)
+                                color: root.themeColor(root.artistColor)
+                                opacity: 0.65
+                            }
+
+                            Item {
+                                id: queueList
+                                readonly property int rowH: Math.max(40, root.mediaTextSize * 3)
+                                property real dragY: 0
+                                width: parent.width
+                                height: root.queue.length * rowH
+
+                                Repeater {
+                                    model: root.queue
+                                    Item {
+                                        id: queueRow
+                                        required property var modelData
+                                        required property int index
+                                        readonly property bool held: root.dragFrom === index
+                                        readonly property int slot: {
+                                            var f = root.dragFrom, t = root.dragTo
+                                            if (f < 0 || held) return index
+                                            if (f < index && index <= t) return index - 1
+                                            if (t <= index && index < f) return index + 1
+                                            return index
+                                        }
+                                        width: queueList.width
+                                        height: queueList.rowH
+                                        y: held ? queueList.dragY : slot * queueList.rowH
+                                        z: held ? 1 : 0
+                                        Behavior on y {
+                                            enabled: root.dragFrom >= 0 && !queueRow.held
+                                            NumberAnimation { duration: 120 }
+                                        }
+
+                                        Rectangle {
+                                            anchors.fill: parent
+                                            radius: 8
+                                            color: root.themeColor(root.titleColor)
+                                            opacity: queueRow.held ? 0.15 : rowArea.containsMouse ? 0.08 : 0
+                                        }
+
+                                        Image {
+                                            id: cover
+                                            readonly property bool shown: root.showArt && queueRow.modelData.art !== ""
+                                            x: 4
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            visible: shown
+                                            opacity: root.artOpacity / 100
+                                            width: shown ? queueList.rowH - 8 : 0
+                                            height: queueList.rowH - 8
+                                            source: shown ? queueRow.modelData.art : ""
+                                            sourceSize: Qt.size(96, 96)
+                                            fillMode: Image.PreserveAspectCrop
+                                            asynchronous: true
+                                        }
+
+                                        Column {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            anchors.left: cover.right
+                                            anchors.leftMargin: cover.shown ? 10 : 4
+                                            anchors.right: handle.left
+                                            anchors.rightMargin: 8
+                                            spacing: 2
+
+                                            Text {
+                                                width: parent.width
+                                                text: queueRow.modelData.title
+                                                textFormat: Text.PlainText
+                                                elide: Text.ElideRight
+                                                font.pixelSize: Math.max(6, root.mediaTextSize - 1)
+                                                color: root.themeColor(root.titleColor)
+                                            }
+                                            Text {
+                                                width: parent.width
+                                                text: queueRow.modelData.artist
+                                                textFormat: Text.PlainText
+                                                elide: Text.ElideRight
+                                                font.pixelSize: Math.max(6, root.mediaTextSize - 3)
+                                                color: root.themeColor(root.artistColor)
+                                                opacity: 0.65
+                                            }
+                                        }
+
+                                        // click to play
+                                        MouseArea {
+                                            id: rowArea
+                                            anchors.fill: parent
+                                            anchors.rightMargin: handle.width
+                                            enabled: root.queueOpen
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: root.playQueued(queueRow.index)
+                                        }
+
+                                        // drag to reorder
+                                        Text {
+                                            id: handle
+                                            anchors.right: parent.right
+                                            width: 28
+                                            height: parent.height
+                                            text: "≡"
+                                            horizontalAlignment: Text.AlignHCenter
+                                            verticalAlignment: Text.AlignVCenter
+                                            font.pixelSize: 18
+                                            color: root.themeColor(root.controlsColor)
+                                            opacity: handleArea.containsMouse || queueRow.held ? 1 : 0.5
+
+                                            MouseArea {
+                                                id: handleArea
+                                                property real grab: 0
+                                                anchors.fill: parent
+                                                enabled: root.queueOpen
+                                                hoverEnabled: true
+                                                preventStealing: true
+                                                cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+
+                                                onPressed: mouse => {
+                                                    var p = mapToItem(queueList, mouse.x, mouse.y)
+                                                    grab = p.y - queueRow.index * queueList.rowH
+                                                    queueList.dragY = queueRow.index * queueList.rowH
+                                                    root.dragTo = queueRow.index
+                                                    root.dragFrom = queueRow.index
+                                                }
+                                                onPositionChanged: mouse => {
+                                                    if (!pressed) return
+                                                    var p = mapToItem(queueList, mouse.x, mouse.y)
+                                                    var max = (root.queue.length - 1) * queueList.rowH
+                                                    queueList.dragY = Math.max(0, Math.min(max, p.y - grab))
+                                                    root.dragTo = Math.round(queueList.dragY / queueList.rowH)
+                                                }
+                                                onReleased: {
+                                                    var from = root.dragFrom, to = root.dragTo
+                                                    root.dragFrom = -1
+                                                    root.moveQueued(from, to)
+                                                }
+                                                onCanceled: root.dragFrom = -1
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1210,6 +1492,7 @@ Scope {
         readonly property bool hovered: gbArea.containsMouse
         property real ringSize: 32 * root.controlsSize / 100   // same circle for every button
         signal clicked()
+        property bool bordered: root.controlsBorder
         font.family: "Symbols Nerd Font"
         color: root.themeColor(root.controlsColor)
         opacity: (hovered ? 1 : 0.8) * root.controlsOpacity / 100
@@ -1220,7 +1503,7 @@ Scope {
         height: ringSize
         Behavior on opacity { NumberAnimation { duration: 120 } }
         Rectangle {
-            visible: root.controlsBorder
+            visible: gb.bordered && root.controlsBorder
             anchors.centerIn: parent
             width: gb.ringSize
             height: gb.ringSize

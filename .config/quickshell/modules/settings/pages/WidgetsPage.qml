@@ -39,7 +39,7 @@ Item {
     })
     readonly property var mediaDefaults: ({
         mediaOsd: true, musicOnly: true, trackChangeOsd: true, showOnVolume: false,
-        pinToWorkspace: false, showTips: false,
+        pinToWorkspace: false, showTips: false, showQueue: true, queueRows: 5,
         mediaScale: 60, mediaTimeout: 3000, fadeMs: 150,
         showArt: false, showTitle: true, showArtist: true, showControls: true,
         controlsBorder: true, showBar: true, showVisualizer: true,
@@ -47,7 +47,7 @@ Item {
         mediaTextSize: 13, controlsSize: 90, artSize: 52, mediaWidth: 420,
         portraitWidth: 260, cardRadius: 24,
         bgOpacity: 45, artOpacity: 45, barOpacity: 65, barDimOpacity: 40,
-        controlsOpacity: 70, borderOpacity: 32,
+        controlsOpacity: 70, borderOpacity: 0,
         barCount: 24, barSpacing: 3, barHeight: 20, barRadius: 40, barFps: 30, barSensitivity: 100,
         mediaBgColor: "bg", mediaBorderColor: "accent2", titleColor: "text",
         artistColor: "text", controlsColor: "text", barColor: "accent2"
@@ -116,10 +116,11 @@ Item {
     readonly property var medContentToggles: [
         { k: "showArt", l: "ALBUM ART" }, { k: "showTitle", l: "TITLE" }, { k: "showArtist", l: "ARTIST" },
         { k: "showControls", l: "CONTROLS" }, { k: "controlsBorder", l: "CONTROLS BORDER", dep: "showControls" },
+        { k: "showQueue", l: "QUEUE (SPOTIFY AUR)" },
         { k: "showBar", l: "VISUALIZER & BAR" }, { k: "showVisualizer", l: "VISUALIZER", dep: "showBar" }
     ]
     readonly property var medContentSliders: [
-        { k: "mediaTextSize", l: "TEXT SIZE", min: 8, max: 28, step: 1, unit: " px" },
+        { k: "queueRows", l: "QUEUE SONGS", min: 1, max: 10, step: 1, unit: "", dep: "showQueue" },
         { k: "controlsSize", l: "CONTROLS SIZE", min: 50, max: 200, step: 5, unit: "%", dep: "showControls" }
     ]
     readonly property var medLayoutToggles: [
