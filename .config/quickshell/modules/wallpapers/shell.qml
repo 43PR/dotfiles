@@ -31,6 +31,7 @@ PanelWindow {
         edgeCurve:          { min: 1,    max: 4,    def: 1,    step: 0.25, dec: 2, mult: 1,   unit: "" },
         baseSpacing:        { min: -100,    max: 100,  def: 0,    step: 2,    dec: 0, mult: 1,   unit: " px" },
         skewFactor:         { min: -0.5, max: 0.5,  def: 0,    step: 0.05, dec: 2, mult: 1,   unit: "" },
+        parallax:           { min: 0,    max: 1,    def: 0.4,  step: 0.05, dec: 0, mult: 100, unit: "%" },
         shadowOpacity:      { min: 0,    max: 1,    def: 0.2,  step: 0.05, dec: 0, mult: 100, unit: "%" },
         sizeCurve:          { min: 0.5,  max: 3,    def: 2.75, step: 0.25, dec: 2, mult: 1,   unit: "" },
         tiltAngle:          { min: -80,  max: 80,   def: -25,  step: 5,    dec: 0, mult: 1,   unit: "°" },
@@ -66,7 +67,9 @@ PanelWindow {
     property string category: ""
     property string wantedCategory: ""   // last one you picked (saved)
     readonly property string wallpaperRoot: wallpaperPath.replace(/\/+$/, "")
-    readonly property string categoryDir: category === "" ? "" : encodeURIComponent(category) + "/"
+    property string shownCategory: ""     // folder on screen (changes after the fade-out)
+    readonly property string categoryDir: shownCategory === "" ? "" : encodeURIComponent(shownCategory) + "/"
+    readonly property int categoryFade: 180   // ms, each direction
 
     function refreshCategories() {
         if (wallpaperPath === "" || categoryModel.status !== FolderListModel.Ready
@@ -80,12 +83,9 @@ PanelWindow {
     }
     function setCategory(name) {
         if (name === category) return
-        list.switching = true       // drop old tiles while the folder loads
-        list.userMoved = false
-        list.ready = false
-        list.selectedLane = 0
-        category = name
-        switchTimer.restart()
+        category = name             // the name highlight moves right away
+        list.catFade = 0
+        fadeTimer.restart()
     }
     function pickCategory(name) {
         wantedCategory = name
@@ -115,6 +115,7 @@ PanelWindow {
     property real sizeCurve: numSpec.sizeCurve.def
     property real baseSpacing: numSpec.baseSpacing.def   // px @1920 wide
     property real skewFactor: numSpec.skewFactor.def
+    property real parallax: numSpec.parallax.def
     // 3D tilt: rotation around the vertical axis, growing toward the screen edges.
     property real tiltAngle: numSpec.tiltAngle.def       // degrees reached at the screen edge (negative = flips direction)
     property real tiltDepth: numSpec.tiltDepth.def       // camera distance in tile widths (lower = stronger perspective)
@@ -411,7 +412,7 @@ PanelWindow {
     FolderListModel {
         id: folderModel
         folder: "file://" + main.wallpaperRoot
-                + (main.category === "" ? "" : "/" + encodeURIComponent(main.category))
+                + (main.shownCategory === "" ? "" : "/" + encodeURIComponent(main.shownCategory))
         showDirs: false
         nameFilters: ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.gif", "*.mp4", "*.mkv", "*.webm", "*.mov"]
         sortField: FolderListModel.Name
@@ -438,12 +439,30 @@ PanelWindow {
     }
 
     Timer {
+        id: fadeTimer
+        interval: main.categoryFade
+        onTriggered: {
+            if (main.shownCategory === main.category) {   // switched back mid-fade
+                if (!switchTimer.running) list.catFade = 1
+                return
+            }
+            list.switching = true
+            list.userMoved = false
+            list.ready = false
+            list.selectedLane = 0
+            main.shownCategory = main.category
+            switchTimer.restart()
+        }
+    }
+
+    Timer {
         id: switchTimer
         interval: 80
         repeat: true
         onTriggered: if (folderModel.status === FolderListModel.Ready) {
             stop()
             list.switching = false
+            if (!fadeTimer.running) list.catFade = 1
         }
     }
 
@@ -513,8 +532,8 @@ PanelWindow {
     }
     Item {
         id: categoryBar
-        readonly property real gap: 34 * main.ui     // distance between lines
-        readonly property real angle: -90            // vertical, reads bottom to top
+        readonly property real gap: 140 * main.ui    // distance between names
+        readonly property real angle: 0              // horizontal
         readonly property string font: "Bebas Neue"
         readonly property int current: Math.max(0, main.categories.indexOf(main.category))
         readonly property int maxShown: 4
@@ -535,7 +554,7 @@ PanelWindow {
         opacity: main.fade
         z: 5
         width: shown * gap + 100 * main.ui
-        height: 180 * main.ui
+        height: 50 * main.ui
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 24 * main.ui
@@ -565,12 +584,12 @@ PanelWindow {
                 readonly property bool selected: index === categoryBar.current
 
                 text: modelData === "" ? "Main" : modelData
-                width: 170 * main.ui
+                width: 110 * main.ui
                 elide: Text.ElideRight
-                horizontalAlignment: Text.AlignLeft
-                x: categoryBar.width / 2 + (slot - (categoryBar.shown - 1) / 2) * categoryBar.gap
-                y: categoryBar.height - height / 2
-                transformOrigin: Item.Left      // rotate and scale from the start of the name
+                horizontalAlignment: Text.AlignHCenter
+                x: categoryBar.width / 2 - width / 2 + (slot - (categoryBar.shown - 1) / 2) * categoryBar.gap
+                y: (categoryBar.height - height) / 2
+                transformOrigin: Item.Center
                 rotation: categoryBar.angle
                 scale: selected ? 1.25 : 1
                 opacity: !inView ? 0 : selected ? 1 : 0.6
@@ -632,7 +651,9 @@ PanelWindow {
         // ---------------------------------------------------------------------
 
         // Launch animation (fade + subtle scale-up + small rise) combined with the global scale.
-        opacity: main.fade
+        property real catFade: 1
+        Behavior on catFade { NumberAnimation { duration: main.categoryFade; easing.type: Easing.InOutQuad } }
+        opacity: main.fade * catFade
         scale: main.globalScale * (main.introScale + (1 - main.introScale) * main.intro)
         transformOrigin: Item.Center
         transform: Translate { y: (1 - main.intro) * main.introRise * main.ui }
@@ -907,71 +928,86 @@ PanelWindow {
                         font.pixelSize: 16 * main.ui
                         transform: Shear { xFactor: main.vertical ? 0 : main.skewFactor; yFactor: main.vertical ? main.skewFactor : 0 }
                     }
-
-                    Image {
-                        id: img
+                    Item {
+                        id: frame
                         anchors.fill: parent
-                        opacity: content.active ? main.activeOpacity : main.inactiveOpacity
-                        Behavior on opacity { NumberAnimation { duration: 150 } }
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        cache: true
-                        smooth: true
-                        source: content.fileName !== "" ? "file://" + main.cachePath + main.categoryDir + content.fileName : ""
-                        sourceSize.width: (main.vertical ? list.laneCross : list.tileLen)
-                                          * (main.vertical ? 1 : main.zoomScale) * Math.max(1, main.globalScale)
-                        sourceSize.height: (main.vertical ? list.tileLen : list.laneCross)
-                                           * (main.vertical ? main.zoomScale : 1) * Math.max(1, main.globalScale)
+                        clip: true
+                        layer.enabled: main.parallax > 0
+                        layer.smooth: true
                         transform: Shear { xFactor: main.vertical ? 0 : main.skewFactor; yFactor: main.vertical ? main.skewFactor : 0 }
 
-                        Timer {
-                            id: retryTimer
-                            interval: 1000
-                            repeat: false
-                            onTriggered: { const s = img.source; img.source = ""; img.source = s }
+                        // -1 .. 1 : where this tile sits relative to the screen center
+                        readonly property real offset: Math.max(-1, Math.min(1,
+                            (delegateItem.drawnCenter - list.viewportCenter) / list.falloffRadius))
+                        readonly property real extraW: main.vertical ? 0 : width * main.parallax
+                        readonly property real extraH: main.vertical ? height * main.parallax : 0
+
+                        Item {
+                            x: -frame.extraW * (1 + frame.offset) / 2
+                            y: -frame.extraH * (1 + frame.offset) / 2
+                            width: frame.width + frame.extraW
+                            height: frame.height + frame.extraH
+
+                            Image {
+                                id: img
+                                anchors.fill: parent
+                                opacity: content.active ? main.activeOpacity : main.inactiveOpacity
+                                Behavior on opacity { NumberAnimation { duration: 150 } }
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                cache: true
+                                smooth: true
+                                source: content.fileName !== "" ? "file://" + main.cachePath + main.categoryDir + content.fileName : ""
+                                sourceSize.width: (main.vertical ? list.laneCross : list.tileLen)
+                                                  * (main.vertical ? 1 : main.zoomScale) * Math.max(1, main.globalScale)
+                                sourceSize.height: (main.vertical ? list.tileLen : list.laneCross)
+                                                   * (main.vertical ? main.zoomScale : 1) * Math.max(1, main.globalScale)
+
+                                Timer {
+                                    id: retryTimer
+                                    interval: 1000
+                                    repeat: false
+                                    onTriggered: { const s = img.source; img.source = ""; img.source = s }
+                                }
+
+                                onStatusChanged: {
+                                    if (status === Image.Error) { alt.text = "Caching"; retryTimer.start() }
+                                    else if (status === Image.Ready) alt.text = ""
+                                }
+                            }
+                            AnimatedImage {
+                                id: gifImage
+                                anchors.fill: parent
+                                source: (content.isGif && content.active) ? "file://" + content.filePath : ""
+                                visible: status === AnimatedImage.Ready
+                                playing: visible
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                cache: false
+                                smooth: true
+                            }
+                            AnimatedImage {
+                                id: videoPreview
+                                anchors.fill: parent
+                                source: content.videoArmed
+                                        ? "file://" + main.cachePath + main.categoryDir + content.fileName + ".preview.gif" : ""
+                                visible: status === AnimatedImage.Ready
+                                playing: visible
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                cache: false
+                                smooth: true
+                            }
                         }
-
-                        onStatusChanged: {
-                            if (status === Image.Error) { alt.text = "Caching"; retryTimer.start() }
-                            else if (status === Image.Ready) alt.text = ""
-                        }
                     }
-                    AnimatedImage {
-                        id: gifImage
-                        anchors.fill: parent
-                        z: 5
-                        source: (content.isGif && content.active) ? "file://" + content.filePath : ""
-                        visible: status === AnimatedImage.Ready
-                        playing: visible
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        cache: false
-                        smooth: true
-                        opacity: 1.0
-                        transform: Shear { xFactor: main.vertical ? 0 : main.skewFactor; yFactor: main.vertical ? main.skewFactor : 0 }
-                    }
-                    AnimatedImage {
-                        id: videoPreview
-                        anchors.fill: parent
-                        z: 5
-                        source: content.videoArmed
-                                ? "file://" + main.cachePath + main.categoryDir + content.fileName + ".preview.gif" : ""
-                        visible: status === AnimatedImage.Ready
-                        playing: visible
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        cache: false
-                        smooth: true
-                        transform: Shear { xFactor: main.vertical ? 0 : main.skewFactor; yFactor: main.vertical ? main.skewFactor : 0 }
-                    }
-
                     Rectangle {
                         z: 10
                         anchors.fill: parent
                         visible: content.active
                         color: "transparent"
-                        border.width: Math.max(1, Math.round(2 * main.ui))
-                        border.color: configs.border_color
+                        opacity: 0.3
+                        border.width: 1
+                        border.color: "white"
                         transform: Shear { xFactor: main.vertical ? 0 : main.skewFactor; yFactor: main.vertical ? main.skewFactor : 0 }
                     }
 
@@ -1231,6 +1267,7 @@ PanelWindow {
 
                     SectionHeader { text: "Style" }
                     SliderRow { key: "skewFactor"; label: "Skew" }
+                    SliderRow { key: "parallax"; label: "Parallax" }
                     SliderRow { key: "activeOpacity"; label: "Selected tile opacity" }
                     SliderRow { key: "inactiveOpacity"; label: "Other tiles opacity" }
                     ToggleRow { key: "shadowEnabled"; label: "Shadow" }
