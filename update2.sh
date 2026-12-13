@@ -520,12 +520,12 @@ mask_other_notification_daemons
 # Dot cursor theme (generated; lives outside ~/.config)
 # --------------------------------------------------
 
-DOT_GEN="$CONFIG_DIR/43pr/bin/gen-dot-cursor.py"
+DOT_SRC="$SRC/quickshell/assets/Dot-cursors"
 DOT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/icons/Dot-cursors"
-if [[ -f "$DOT_GEN" && ! -f "$DOT_DIR/cursors/default" ]] && command -v python3 >/dev/null 2>&1; then
-    info "Generating Dot-cursors theme..."
-    python3 "$DOT_GEN" "$DOT_DIR" && success "Dot-cursors installed." \
-        || warning "Dot-cursors generation failed."
+if [[ -d "$DOT_SRC" && ! -f "$DOT_DIR/cursors/text" ]]; then
+    info "Installing Dot-cursors theme..."
+    mkdir -p "$DOT_DIR" && cp -a --remove-destination "$DOT_SRC/." "$DOT_DIR/" \
+        && success "Dot-cursors installed." || warning "Dot-cursors install failed."
 fi
 
 # --------------------------------------------------

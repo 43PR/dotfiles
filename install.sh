@@ -1092,12 +1092,12 @@ fi
 
 success "Directories ready."
 
-DOT_GEN="$CONFIG_DIR/43pr/bin/gen-dot-cursor.py"
+DOT_SRC="$SRC/quickshell/assets/Dot-cursors"
 DOT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/icons/Dot-cursors"
-if [[ -f "$DOT_GEN" ]] && command -v python3 >/dev/null 2>&1; then
-    info "Generating Dot-cursors theme..."
-    timeout 180 python3 "$DOT_GEN" "$DOT_DIR" </dev/null \
-        || note_warning "Dot-cursors generation failed."
+if [[ -d "$DOT_SRC" ]]; then
+    info "Installing Dot-cursors theme..."
+    mkdir -p "$DOT_DIR" && cp -a --remove-destination "$DOT_SRC/." "$DOT_DIR/" \
+        || note_warning "Dot-cursors install failed."
 fi
 
 # --------------------------------------------------
