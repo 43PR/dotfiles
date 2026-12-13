@@ -61,6 +61,41 @@ PanelWindow {
     property int lanes: lanesDefault        // 1 or 2 rows (horizontal) / columns (vertical)
     property string resize: resizeDefault
     readonly property bool vertical: layoutMode === "vertical"
+    // ---- Categories (subfolders of the wallpaper folder) -------------------
+    property var categories: []          // "" = loose files in the root folder
+    property string category: ""
+    property string wantedCategory: ""   // last one you picked (saved)
+    readonly property string wallpaperRoot: wallpaperPath.replace(/\/+$/, "")
+    readonly property string categoryDir: category === "" ? "" : encodeURIComponent(category) + "/"
+
+    function refreshCategories() {
+        if (wallpaperPath === "" || categoryModel.status !== FolderListModel.Ready
+                || rootModel.status !== FolderListModel.Ready) return
+        var dirs = []
+        for (var i = 0; i < categoryModel.count; i++)
+            dirs.push(categoryModel.get(i, "fileName"))
+        if (dirs.length === 0) { categories = []; setCategory(""); return }
+        categories = rootModel.count > 0 ? [""].concat(dirs) : dirs
+        setCategory(categories.indexOf(wantedCategory) >= 0 ? wantedCategory : categories[0])
+    }
+    function setCategory(name) {
+        if (name === category) return
+        list.switching = true       // drop old tiles while the folder loads
+        list.userMoved = false
+        list.ready = false
+        list.selectedLane = 0
+        category = name
+        switchTimer.restart()
+    }
+    function pickCategory(name) {
+        wantedCategory = name
+        setCategory(name)
+        saveState()
+    }
+    function stepCategory(d) {
+        var n = categories.length
+        if (n > 1) pickCategory(categories[(categories.indexOf(category) + d + n) % n])
+    }
     // Length and scale along the scrolling direction
     readonly property real axisLen: vertical ? Screen.height : Screen.width
     readonly property real axisU: axisLen / 1920
@@ -270,6 +305,7 @@ PanelWindow {
         if (lanes !== lanesDefault) s.lanes = lanes
         if (Math.abs(menuZoom - 1) > 1e-6) s.menuZoom = menuZoom
         if (panelX >= 0 && panelY >= 0) { s.panelX = panelX; s.panelY = panelY }
+        if (wantedCategory !== "") s.category = wantedCategory
         stateFile.setText(JSON.stringify(s))
     }
 
@@ -297,6 +333,8 @@ PanelWindow {
                     main.panelX = s.panelX
                     main.panelY = s.panelY
                 }
+                if (typeof s.category === "string") main.wantedCategory = s.category
+                Qt.callLater(main.refreshCategories)
                 Qt.callLater(panel.place)
             } catch (e) {
                 console.warn("wallpaper picker: could not read saved settings:", e)
@@ -372,10 +410,41 @@ PanelWindow {
 
     FolderListModel {
         id: folderModel
-        folder: "file://" + main.wallpaperPath
+        folder: "file://" + main.wallpaperRoot
+                + (main.category === "" ? "" : "/" + encodeURIComponent(main.category))
         showDirs: false
         nameFilters: ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.gif", "*.mp4", "*.mkv", "*.webm", "*.mov"]
         sortField: FolderListModel.Name
+    }
+
+    FolderListModel {
+        id: rootModel
+        folder: "file://" + main.wallpaperRoot
+        showDirs: false
+        nameFilters: folderModel.nameFilters
+        onStatusChanged: Qt.callLater(main.refreshCategories)
+        onCountChanged: Qt.callLater(main.refreshCategories)
+    }
+
+    FolderListModel {
+        id: categoryModel
+        folder: "file://" + main.wallpaperRoot
+        showFiles: false
+        showDirs: true
+        showDotAndDotDot: false
+        sortField: FolderListModel.Name
+        onStatusChanged: Qt.callLater(main.refreshCategories)
+        onCountChanged: Qt.callLater(main.refreshCategories)
+    }
+
+    Timer {
+        id: switchTimer
+        interval: 80
+        repeat: true
+        onTriggered: if (folderModel.status === FolderListModel.Ready) {
+            stop()
+            list.switching = false
+        }
     }
 
     // Click on empty space: close the menu if it is open, otherwise quit.
@@ -442,7 +511,89 @@ PanelWindow {
             horizontalAlignment: Text.AlignHCenter
         }
     }
+    Item {
+        id: categoryBar
+        readonly property real gap: 34 * main.ui     // distance between lines
+        readonly property real angle: -90            // vertical, reads bottom to top
+        readonly property string font: "Bebas Neue"
+        readonly property int current: Math.max(0, main.categories.indexOf(main.category))
+        readonly property int maxShown: 4
+        readonly property int shown: Math.min(main.categories.length, maxShown)
+        property int first: 0       // index of the leftmost visible name
 
+        // Moves the visible window only when the selection leaves it
+        function follow() {
+            var f = first
+            if (current < f) f = current
+            else if (current >= f + maxShown) f = current - maxShown + 1
+            first = Math.max(0, Math.min(f, main.categories.length - shown))
+        }
+        onCurrentChanged: Qt.callLater(follow)
+        onShownChanged: Qt.callLater(follow)
+
+        visible: main.categories.length > 0
+        opacity: main.fade
+        z: 5
+        width: shown * gap + 100 * main.ui
+        height: 180 * main.ui
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 24 * main.ui
+
+        // Keeps clicks between names from closing the picker
+        MouseArea {
+            anchors.fill: parent
+            property real acc: 0
+            onWheel: wheel => {
+                acc += wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : wheel.angleDelta.x
+                while (Math.abs(acc) >= 120) {
+                    const dir = acc > 0 ? -1 : 1
+                    main.stepCategory(dir)
+                    acc += dir * 120
+                }
+            }
+        }
+
+        Repeater {
+            model: main.categories
+            delegate: Text {
+                id: cat
+                required property string modelData
+                required property int index
+                readonly property int slot: index - categoryBar.first   // position in the window
+                readonly property bool inView: slot >= 0 && slot < categoryBar.shown
+                readonly property bool selected: index === categoryBar.current
+
+                text: modelData === "" ? "Main" : modelData
+                width: 170 * main.ui
+                elide: Text.ElideRight
+                horizontalAlignment: Text.AlignLeft
+                x: categoryBar.width / 2 + (slot - (categoryBar.shown - 1) / 2) * categoryBar.gap
+                y: categoryBar.height - height / 2
+                transformOrigin: Item.Left      // rotate and scale from the start of the name
+                rotation: categoryBar.angle
+                scale: selected ? 1.25 : 1
+                opacity: !inView ? 0 : selected ? 1 : 0.6
+                visible: opacity > 0
+                color: "#ffffff"
+                style: Text.Raised
+                styleColor: "#cc000000"
+                font.family: categoryBar.font
+                font.pixelSize: 14 * main.ui
+                font.letterSpacing: 2 * main.ui
+
+                Behavior on x { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+                Behavior on scale { NumberAnimation { duration: 200 } }
+                Behavior on opacity { NumberAnimation { duration: 200 } }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: main.pickCategory(cat.modelData)
+                }
+            }
+        }
+    }
     ListView {
         id: list
 
@@ -476,7 +627,8 @@ PanelWindow {
         readonly property int sideCopies: nc > 0 ? Math.ceil(halfVisible / nc) + 1 : 0
         readonly property int reps: 2 * sideCopies + 1
         readonly property int midStart: sideCopies * nc
-        model: nc > 0 ? nc * reps : 0
+        property bool switching: false
+        model: !switching && nc > 0 ? nc * reps : 0
         // ---------------------------------------------------------------------
 
         // Launch animation (fade + subtle scale-up + small rise) combined with the global scale.
@@ -765,7 +917,7 @@ PanelWindow {
                         asynchronous: true
                         cache: true
                         smooth: true
-                        source: content.fileName !== "" ? "file://" + main.cachePath + content.fileName : ""
+                        source: content.fileName !== "" ? "file://" + main.cachePath + main.categoryDir + content.fileName : ""
                         sourceSize.width: (main.vertical ? list.laneCross : list.tileLen)
                                           * (main.vertical ? 1 : main.zoomScale) * Math.max(1, main.globalScale)
                         sourceSize.height: (main.vertical ? list.tileLen : list.laneCross)
@@ -803,7 +955,7 @@ PanelWindow {
                         anchors.fill: parent
                         z: 5
                         source: content.videoArmed
-                                ? "file://" + main.cachePath + content.fileName + ".preview.gif" : ""
+                                ? "file://" + main.cachePath + main.categoryDir + content.fileName + ".preview.gif" : ""
                         visible: status === AnimatedImage.Ready
                         playing: visible
                         fillMode: Image.PreserveAspectCrop
@@ -864,6 +1016,11 @@ PanelWindow {
             case Qt.Key_D:
                 dir = 1
                 break
+            case Qt.Key_Q:
+            case Qt.Key_E:
+                main.stepCategory(event.key === Qt.Key_Q ? -1 : 1)
+                event.accepted = true
+                return
             case Qt.Key_Return:
             case Qt.Key_Enter:
             case Qt.Key_Space:

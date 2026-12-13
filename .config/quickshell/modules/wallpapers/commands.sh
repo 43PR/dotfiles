@@ -34,7 +34,7 @@ case "${img,,}" in
     *.mp4|*.mkv|*.webm|*.mov)
         # grab the first frame (used for the awww transition and for theme.py)
         mkdir -p "$frames"
-        theme_img="$frames/$(basename "${img%.*}").png"
+        theme_img="$frames/$(basename "$(dirname "$img")")-$(basename "${img%.*}").png"
         if [[ ! -f "$theme_img" ]]; then
             ffmpeg -nostdin -loglevel error -y -i "$img" -frames:v 1 "$theme_img" \
                 2>>"$HOME/.cache/43pr/theme.log" || theme_img=""
@@ -63,7 +63,7 @@ case "${img,,}" in
         case "${img,,}" in
             *.gif)
                 mkdir -p "$frames"
-                theme_img="$frames/$(basename "${img%.*}").png"
+                theme_img="$frames/$(basename "$(dirname "$img")")-$(basename "${img%.*}").png"
                 if [[ ! -f "$theme_img" ]]; then
                     convert "${img}[0]" "$theme_img" 2>>"$HOME/.cache/43pr/theme.log" \
                         || theme_img="$img"   # fall back to the original on failure

@@ -23,7 +23,9 @@ mkdir -p "$cache_path"
 echo "Wallpaper path: $wallpaper_path"
 echo "Cache path: $cache_path"
 
-find "$wallpaper_path" -type f \( \
+root="${wallpaper_path%/}"
+
+find -L "$root" -maxdepth 2 -type f \( \
     -iname "*.jpg" -o \
     -iname "*.jpeg" -o \
     -iname "*.png" -o \
@@ -36,7 +38,9 @@ find "$wallpaper_path" -type f \( \
 \) | while read -r img; do
 
     filename=$(basename "$img")
-    out="$cache_path/$filename"
+    rel="${img#"$root"/}"              # pic.jpg or Anime/pic.jpg
+    out="${cache_path%/}/$rel"
+    mkdir -p "$(dirname "$out")"
 
     case "${filename,,}" in
         *.mp4|*.mkv|*.webm|*.mov)
