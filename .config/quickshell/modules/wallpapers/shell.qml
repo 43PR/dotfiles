@@ -1057,6 +1057,14 @@ PanelWindow {
                 main.stepCategory(event.key === Qt.Key_Q ? -1 : 1)
                 event.accepted = true
                 return
+            case Qt.Key_Tab:
+                main.stepCategory(1)
+                event.accepted = true
+                return
+            case Qt.Key_Backtab:
+                main.stepCategory(-1)
+                event.accepted = true
+                return
             case Qt.Key_Return:
             case Qt.Key_Enter:
             case Qt.Key_Space:

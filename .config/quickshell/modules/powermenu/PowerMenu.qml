@@ -18,18 +18,10 @@ Scope {
     property real winH: 0
     property real panelH: 0           // unscaled panel height, reported by the panel
 
-    // ---- per-icon size tweaks ----------------------------------------------
-    // Multiplier applied on top of the "Icon size" setting, one per action.
-    // 1.0 = the Icon size slider value; 0.9 = 10% smaller; 1.15 = 15% bigger.
-    property real shutdownIconScale: 1.1
-    property real rebootIconScale: 1.1
-    property real suspendIconScale: 0.8
-    property real logoutIconScale: 1.0
-    property real hibernateIconScale: 1.1
-    property real lockIconScale: 1.0
-
-    property real iconOffsetX: 1
-    property real logoutIconOffsetH: 1
+    // Per-icon tweaks live on each entry in `actions`:
+    //   iconScale   multiplier on the "Icon size" setting (default 1.0)
+    //   iconOffsetH horizontal nudge in the horizontal layout (default 0)
+    property real iconOffsetX: 1   // nudge in the vertical layout
 
     onShowingChanged: {
         if (showing) {
@@ -68,11 +60,11 @@ Scope {
     readonly property real menuUi: ui * th.settingsScale * settingsZoom
 
     // ---- settings window: position + zoom -----------------------------------
-    // The settings window is drawn inside a full-screen transparent layer
-    // surface (input is masked to the card itself), so it can be dragged freely
-    // without fighting the compositor. Position and zoom are saved in the state
-    // file. Drag the title bar to move, Shift + scroll to zoom, double-click the
-    // title bar to re-centre and reset the zoom.
+    // The settings window (PowerMenuSettings.qml) is drawn inside a full-screen
+    // transparent layer surface (input is masked to the card itself), so it can
+    // be dragged freely without fighting the compositor. Position and zoom are
+    // saved in the state file. Drag the title bar to move, Shift + scroll to
+    // zoom, double-click the title bar to re-centre and reset the zoom.
     //
     // Layer namespace of that surface. Blur / layer rules for the settings window
     // must target this name (use `ignorealpha`, because the surface is full-screen).
@@ -102,10 +94,10 @@ Scope {
         }
     }
     readonly property var numSpec: ({
-        menuSize:     { min: 70,  max: 260, def: 185, step: 5, unit: "%" },
+        menuSize:     { min: 70,  max: 260, def: 175, step: 5, unit: "%" },
         animMs:       { min: 0,   max: 500, def: 200, step: 10, unit: " ms" },
         tooltipScale: { min: 50,  max: 200, def: 80, step: 5,  unit: "%" },
-        cardWidth:    { min: 60,  max: 700, def: 275, step: 5, unit: "px" },
+        cardWidth:    { min: 60,  max: 700, def: 60,  step: 5, unit: "px" },
         itemHeight:   { min: 40,  max: 120, def: 52,  step: 4,  unit: "px" },
         itemWidth:    { min: 24,  max: 200, def: 52,  step: 4,  unit: "px" },
         itemSpacing:  { min: 0,   max: 24,  def: 24,  step: 2,  unit: "px" },
@@ -115,14 +107,14 @@ Scope {
         panelRadius:  { min: 0,   max: 40,  def: 40,  step: 2,  unit: "px" },
         itemRadius:   { min: 0,   max: 40,  def: 36,  step: 2,  unit: "px" },
         iconSize:     { min: 12,  max: 56,  def: 18,  step: 2,  unit: "px" },
-        labelSize:    { min: 9,   max: 22,  def: 11,  step: 1,  unit: "px" },
+        labelSize:    { min: 9,   max: 22,  def: 9,   step: 1,  unit: "px" },
         borderWidth:  { min: 0,   max: 4,   def: 1,   step: 1,  unit: "px" },
         inactiveBorderWidth: { min: 0, max: 4, def: 1, step: 1, unit: "px" },
 
         panelOpacity: { min: 0,   max: 100, def: 0,   step: 5,  unit: "%" },
-        itemOpacity:  { min: 0,   max: 100, def: 70,  step: 5,  unit: "%" },
-        hoverBoost:   { min: 0,   max: 40,  def: 40,  step: 2,  unit: "%" },
-        dimOpacity:   { min: 0,   max: 100, def: 40,  step: 5,  unit: "%" },
+        itemOpacity:  { min: 0,   max: 100, def: 30,  step: 5,  unit: "%" },
+        hoverBoost:   { min: 0,   max: 40,  def: 20,  step: 2,  unit: "%" },
+        dimOpacity:   { min: 0,   max: 100, def: 50,  step: 5,  unit: "%" },
 
         labelOpacity:          { min: 0, max: 100, def: 100, step: 5, unit: "%" },
         labelActiveOpacity:    { min: 0, max: 100, def: 100, step: 5, unit: "%" },
@@ -130,8 +122,8 @@ Scope {
         iconActiveOpacity:     { min: 0, max: 100, def: 100, step: 5, unit: "%" },
         borderOpacity:         { min: 0, max: 100, def: 100, step: 5, unit: "%" },
         inactiveBorderOpacity: { min: 0, max: 100, def: 15,  step: 5, unit: "%" },
-        keyHintOpacity:        { min: 0, max: 100, def: 100, step: 5, unit: "%" },
-        keyHintBgOpacity:      { min: 0, max: 100, def: 8,   step: 2, unit: "%" }
+        keyHintOpacity:        { min: 0, max: 100, def: 30,  step: 5, unit: "%" },
+        keyHintBgOpacity:      { min: 0, max: 100, def: 0,   step: 2, unit: "%" }
     })
     readonly property var numKeys: Object.keys(numSpec)
 
@@ -141,8 +133,6 @@ Scope {
         showIcons: true,
         showLabels: false,
         showKeyHints: false,
-        confirmDangerous: false,
-        wrapNav: true,
         hoverSelect: true,
         closeOnOutside: true,
         autoFit: true,
@@ -184,9 +174,7 @@ Scope {
         iconColor:           "accent2",
         iconActiveColor:     "accent2",
         keyHintColor:        "textDim",
-        keyHintBgColor:      "text",
-        pendingColor:        "highlight",
-        pendingBorderColor:  "text"
+        keyHintBgColor:      "text"
     })
     readonly property var colorKeys: Object.keys(colorDefaults)
     readonly property var posDefaults: ({ offsetX: -1280.0273437500005, offsetY: 448.54296875 })
@@ -229,8 +217,6 @@ Scope {
     property bool showIcons: boolDefaults.showIcons
     property bool showLabels: boolDefaults.showLabels
     property bool showKeyHints: boolDefaults.showKeyHints
-    property bool confirmDangerous: boolDefaults.confirmDangerous
-    property bool wrapNav: boolDefaults.wrapNav
     property bool hoverSelect: boolDefaults.hoverSelect
     property bool closeOnOutside: boolDefaults.closeOnOutside
     property bool autoFit: boolDefaults.autoFit
@@ -249,13 +235,10 @@ Scope {
     property string iconActiveColor: colorDefaults.iconActiveColor
     property string keyHintColor: colorDefaults.keyHintColor
     property string keyHintBgColor: colorDefaults.keyHintBgColor
-    property string pendingColor: colorDefaults.pendingColor
-    property string pendingBorderColor: colorDefaults.pendingBorderColor
 
     property bool settingsOpen: false
     property bool dragging: false
     property int currentIndex: 0
-    property string confirmName: ""
     property var hiddenNames: hiddenDefaults.slice()
 
     // ---- highlight colour ---------------------------------------------------
@@ -276,11 +259,15 @@ Scope {
 
     readonly property color cAccent: accentColorOf(accentSource)
 
+    // next / previous id in a [{id, ...}] list, wrapping around
+    function cycleId(list, current, dir) {
+        var n = list.length
+        var i = Math.max(0, list.findIndex(function (c) { return c.id === current }))
+        return list[((i + dir) % n + n) % n].id
+    }
+
     function cycleAccent(dir) {
-        var n = accentChoices.length
-        var i = accentChoices.findIndex(function (c) { return c.id === accentSource })
-        if (i < 0) i = 0
-        accentSource = accentChoices[((i + dir) % n + n) % n].id
+        accentSource = cycleId(accentChoices, accentSource, dir)
         saveState()
     }
 
@@ -306,10 +293,7 @@ Scope {
     }
 
     function cycleColor(key, dir) {
-        var n = colorChoices.length
-        var i = colorChoices.findIndex(function (c) { return c.id === root[key] })
-        if (i < 0) i = 0
-        root[key] = colorChoices[((i + dir) % n + n) % n].id
+        root[key] = cycleId(colorChoices, root[key], dir)
         saveState()
     }
 
@@ -335,7 +319,6 @@ Scope {
     // box around the icon glyph = icon size + 12px
     readonly property int iconBox: showIcons ? iconSize + 12 : 0
 
-    // colours derived from the theme + colour/opacity settings
     readonly property color panelColor: solid(themeColor(panelBgColor), panelOpacity)
     readonly property color itemColor: solid(themeColor(itemBgColor), itemOpacity)
     readonly property color itemHoverColor: solid(themeColor(itemBgActiveColor),
@@ -373,8 +356,6 @@ Scope {
 
     readonly property string statePath: Quickshell.env("HOME") + "/.config/quickshell/state/powermenu-state.json"
 
-    onCurrentIndexChanged: confirmName = ""
-
     // ---- actions ----------------------------------------------------------
     // `glyph` is a Nerd Font icon drawn in the chosen icon colour.
     //   shutdown  nf-md-power          U+F0425
@@ -383,12 +364,12 @@ Scope {
     //   logout    nf-md-logout         U+F0343
     //   hibernate nf-md-sleep          U+F04B2
     readonly property var actions: [
-        { name: "shutdown",  label: "Shut down", glyph: "\udb81\udc25", key: "s", danger: true,  cmd: ["systemctl", "poweroff"] },
-        { name: "reboot",    label: "Reboot",    glyph: "\uead2", key: "r", danger: true,  cmd: ["systemctl", "reboot"] },
-        { name: "suspend",   label: "Suspend",   glyph: "\uf186",       key: "z", danger: false, cmd: ["systemctl", "suspend"] },
-        { name: "lock",      label: "Lock",      glyph: "\uf456", key: "l", danger: false, cmd: ["qs", "ipc", "call", "lock", "lock"] },
-        { name: "logout",    label: "Log out",   glyph: "\udb80\udf43", key: "e", danger: true,  dispatch: "hl.dsp.exit()" },
-        { name: "hibernate", label: "Hibernate", glyph: "\udb82\udd01", key: "h", danger: false, cmd: ["systemctl", "hibernate"] }
+        { name: "shutdown",  label: "Shut down", glyph: "\udb81\udc25", key: "s", danger: true,  iconScale: 1.1, cmd: ["systemctl", "poweroff"] },
+        { name: "reboot",    label: "Reboot",    glyph: "\uead2",       key: "r", danger: true,  iconScale: 1.1, cmd: ["systemctl", "reboot"] },
+        { name: "suspend",   label: "Suspend",   glyph: "\uf186",       key: "z", danger: false, iconScale: 0.8, cmd: ["systemctl", "suspend"] },
+        { name: "lock",      label: "Lock",      glyph: "\uf456",       key: "l", danger: false, cmd: ["qs", "ipc", "call", "lock", "lock"] },
+        { name: "logout",    label: "Log out",   glyph: "\udb80\udf43", key: "e", danger: true,  iconOffsetH: 1, dispatch: "hl.dsp.exit()" },
+        { name: "hibernate", label: "Hibernate", glyph: "\udb82\udd01", key: "h", danger: false, iconScale: 1.1, cmd: ["systemctl", "hibernate"] }
     ]
 
     readonly property var visibleActions: actions.filter(function (a) {
@@ -417,20 +398,6 @@ Scope {
     readonly property var keybindActionKeys: actions.map(function (a) {
         return { keys: a.key.toUpperCase(), desc: a.label }
     })
-
-    // per-icon multiplier, looked up from the *IconScale properties at the top
-    function iconScaleOf(name) {
-        var v = root[name + "IconScale"]
-        return (typeof v === "number" && v > 0) ? v : 1.0
-    }
-    function iconOffsetHOf(name) {
-        var v = root[name + "IconOffsetH"]
-        return (typeof v === "number") ? v : 0
-    }
-    function iconOffsetOf(name) {
-        var v = root[name + "IconOffsetX"]
-        return (typeof v === "number") ? v : root.iconOffsetX
-    }
 
     // width of one cell when `p` is a Grid with several columns, else the full width
     function cellW(p) {
@@ -476,10 +443,6 @@ Scope {
         // so never fire real actions from it
         if (root.settingsOpen)
             return
-        if (root.confirmDangerous && a.danger && root.confirmName !== a.name) {
-            root.confirmName = a.name
-            return
-        }
         if (a.dispatch)
             Hyprland.dispatch(a.dispatch)
         else if (a.cmd)
@@ -490,47 +453,36 @@ Scope {
     function moveSelection(d) {
         var n = root.visibleActions.length
         if (n <= 0) return
-        var i = root.currentIndex + d
-        if (root.wrapNav)
-            i = (i % n + n) % n
-        else
-            i = Math.max(0, Math.min(n - 1, i))
-        root.currentIndex = i
+        root.currentIndex = ((root.currentIndex + d) % n + n) % n
     }
+
+    function stopDrags() { dragging = false; settingsDragging = false }
 
     function openMenu() {
         var mon = Hyprland.focusedMonitor
-        if (mon) {
-            var scr = Quickshell.screens.find(function (s) { return s.name === mon.name })
-            if (scr) root.targetScreen = scr
-        }
+        var scr = mon ? Quickshell.screens.find(function (s) { return s.name === mon.name }) : null
+        if (scr) targetScreen = scr
         currentIndex = 0
-        confirmName = ""
         settingsOpen = false
-        dragging = false
-        settingsDragging = false
+        stopDrags()
         showing = true   // onShowingChanged mounts the window
     }
 
     function closeMenu() {
         showing = false
         settingsOpen = false
-        dragging = false
-        settingsDragging = false
-        confirmName = ""
+        stopDrags()
     }
     function toggleMenu() { showing ? closeMenu() : openMenu() }
 
     function openSettings() {
         if (!showing) openMenu()
-        dragging = false
-        settingsDragging = false
+        stopDrags()
         settingsOpen = true
     }
     function closeSettings() {
         settingsOpen = false
-        dragging = false
-        settingsDragging = false
+        stopDrags()
     }
     function toggleSettings() { settingsOpen ? closeSettings() : openSettings() }
 
@@ -682,7 +634,7 @@ Scope {
 
     // ---- collapsed settings sections (saved in the state file) ----
     // Advanced groups start folded; anything the user toggles is remembered.
-    property var collapsedSections: ({ actions: true, active: true, general: true, colors: true, appearance: true, behavior: true, hints: true })
+    property var collapsedSections: ({ colors: true, actions: true, layout: true, hints: true, inactive: true, opacity: true, appearance: true })
     function isCollapsed(k) { return collapsedSections[k] === true }
     function toggleSection(k) {
         var o = Object.assign({}, collapsedSections)
@@ -761,6 +713,9 @@ Scope {
         }
     }
 
+    // ---- the settings window (lives in PowerMenuSettings.qml) ---------------
+    PowerMenuSettings { host: root }
+
     // ---- the menu window: only exists while mounted -----------------------
     LazyLoader {
         active: root.mounted
@@ -783,14 +738,8 @@ Scope {
 
             mask: Region { item: root.showing ? menuRoot : null }
 
-            onWidthChanged: {
-                root.winW = width
-                if (root.showing) root.setPosition(root.offsetX, root.offsetY)
-            }
-            onHeightChanged: {
-                root.winH = height
-                if (root.showing) root.setPosition(root.offsetX, root.offsetY)
-            }
+            onWidthChanged: { root.winW = width; root.reclamp() }
+            onHeightChanged: { root.winH = height; root.reclamp() }
 
             Component.onCompleted: {
                 menuRoot.forceActiveFocus()
@@ -919,10 +868,7 @@ Scope {
                     Behavior on opacity {
                         NumberAnimation { duration: root.animMs * 0.9; easing.type: Easing.OutCubic }
                     }
-                    onHeightChanged: {
-                        root.panelH = height
-                        if (root.showing) root.setPosition(root.offsetX, root.offsetY)
-                    }
+                    onHeightChanged: { root.panelH = height; root.reclamp() }
                     Component.onCompleted: root.panelH = height
 
                     // swallow clicks on the panel background (also right clicks)
@@ -1011,22 +957,17 @@ Scope {
                                     required property var modelData
                                     required property int index
                                     readonly property bool focused: index === root.currentIndex
-                                    readonly property bool pending: root.confirmName === modelData.name
                                     readonly property int count: root.visibleActions.length
 
                                     // "active" = selected, hovered or pressed; everything else is "inactive"
                                     readonly property bool active: entryArea.pressed || entryArea.containsMouse || entry.focused
 
-                                    readonly property color labelCol: entry.pending
-                                        ? root.themeColor(root.pendingColor)
-                                        : (entry.active
-                                            ? root.fade(root.themeColor(root.labelActiveColor), root.labelActiveOpacity)
-                                            : root.fade(root.themeColor(root.labelColor), root.labelOpacity))
-                                    readonly property color iconCol: entry.pending
-                                        ? root.themeColor(root.pendingColor)
-                                        : (entry.active
-                                            ? root.fade(root.themeColor(root.iconActiveColor), root.iconActiveOpacity)
-                                            : root.fade(root.themeColor(root.iconColor), root.iconOpacity))
+                                    readonly property color labelCol: entry.active
+                                        ? root.fade(root.themeColor(root.labelActiveColor), root.labelActiveOpacity)
+                                        : root.fade(root.themeColor(root.labelColor), root.labelOpacity)
+                                    readonly property color iconCol: entry.active
+                                        ? root.fade(root.themeColor(root.iconActiveColor), root.iconActiveOpacity)
+                                        : root.fade(root.themeColor(root.iconColor), root.iconOpacity)
 
                                     z: entryTip.shown ? 100 : (entry.active ? 10 : 0)
                                     width: root.horizontal
@@ -1034,18 +975,22 @@ Scope {
                                         : actionGrid.width
                                     height: root.itemHeight
                                     radius: root.itemRadius
-                                    scale: (root.hoverGrow && entry.active) ? 1.1 : 1.0
-                                    Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutBack } }
+                                    // 1.1 must stay in sync with growPad (0.05 = (scale - 1) / 2)
+                                    scale: !root.hoverGrow ? 1.0
+                                         : entryArea.pressed ? 1.04
+                                         : entry.active ? 1.1 : 1.0
+                                    Behavior on scale {
+                                        SpringAnimation { spring: 3.2; damping: 0.34; epsilon: 0.002 }
+                                    }
                                     color: entry.active
                                         ? root.itemHoverColor
                                         : root.itemColor
                                     border.width: entry.focused ? root.borderWidth : root.inactiveBorderWidth
-                                    border.color: entry.pending
-                                        ? root.themeColor(root.pendingBorderColor)
-                                        : (entry.focused
-                                            ? root.fade(root.themeColor(root.borderColor), root.borderOpacity)
-                                            : root.fade(root.themeColor(root.inactiveBorderColor), root.inactiveBorderOpacity))
-                                    Behavior on color { ColorAnimation { duration: 120 } }
+                                    border.color: entry.focused
+                                        ? root.fade(root.themeColor(root.borderColor), root.borderOpacity)
+                                        : root.fade(root.themeColor(root.inactiveBorderColor), root.inactiveBorderOpacity)
+                                    Behavior on color { ColorAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                                    Behavior on border.color { ColorAnimation { duration: 160; easing.type: Easing.OutCubic } }
 
                                     Item {
                                         id: eThumb
@@ -1060,11 +1005,11 @@ Scope {
                                         // Font icon, coloured by the icon colour settings
                                         Text {
                                             anchors.horizontalCenter: parent.horizontalCenter
-                                            anchors.horizontalCenterOffset: root.horizontal ? root.iconOffsetHOf(entry.modelData.name) : root.iconOffsetOf(entry.modelData.name)
+                                            anchors.horizontalCenterOffset: root.horizontal ? (entry.modelData.iconOffsetH ?? 0) : root.iconOffsetX
                                             anchors.verticalCenter: parent.verticalCenter
                                             text: entry.modelData.glyph
                                             font.family: "Symbols Nerd Font"
-                                            font.pixelSize: Math.round(root.iconSize * root.iconScaleOf(entry.modelData.name))
+                                            font.pixelSize: Math.round(root.iconSize * (entry.modelData.iconScale ?? 1))
                                             color: entry.iconCol
                                             Behavior on color { ColorAnimation { duration: 120 } }
                                         }
@@ -1073,7 +1018,7 @@ Scope {
                                     Text {
                                         id: eLabel
                                         visible: root.showLabels
-                                        text: entry.pending ? entry.modelData.label + "?" : entry.modelData.label
+                                        text: entry.modelData.label
                                         font.pixelSize: root.labelSize
                                         font.bold: true
                                         color: entry.labelCol
@@ -1144,686 +1089,7 @@ Scope {
         }
     }
 
-    // ---- settings window ----------------------------------------------------
-    // Look matches the wallpaper picker's settings menu: JetBrains Mono, the same text
-    // sizes, hub.json radius, and everything scaled by `u` (= root.menuUi, which
-    // includes the Shift+scroll zoom).
-    //
-    // The layer surface is full-screen and transparent; only `card` receives
-    // input (mask), and `card` is what gets positioned. That makes dragging
-    // jitter-free: the surface never moves, the card does. Position and zoom are
-    // persisted in the state file.
-    //
-    // The surface uses its own layer namespace (root.settingsNamespace). Because it
-    // is full-screen, a blur layer rule for it should use `ignorealpha`, otherwise
-    // the whole screen would be blurred.
-    //
-    // Sections: each section has a clickable header (chevron on the right) that
-    // folds its body. Fold state is stored in root.collapsedSections. Folded
-    // bodies are invisible, so Tab skips the controls inside them.
-    //
-    // Keyboard: every toggle, slider, colour picker and footer button is
-    // Tab-focusable (Qt's normal focus chain, in visual order). Tab / Shift+Tab or
-    // Up / Down move between controls, Left / Right (PgUp / PgDn for bigger
-    // steps, Home / End for min / max) adjust a focused slider or cycle a colour,
-    // Space / Enter flips a toggle or presses a button, and the page auto-scrolls
-    // to keep the focused control in view. Esc or C closes the window.
-    //
-    // Mouse: drag the title bar to move, Shift + scroll to zoom, double-click the
-    // title bar to re-centre and reset the zoom.
-    LazyLoader {
-        active: root.settingsOpen
-
-        PanelWindow {
-            id: settingsWin
-            screen: root.targetScreen
-
-            readonly property real u: root.menuUi
-
-            anchors { top: true; bottom: true; left: true; right: true }
-            color: "transparent"
-            exclusionMode: ExclusionMode.Ignore
-
-            WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.namespace: root.settingsNamespace
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
-
-            // only the card takes input; everything else falls through to the menu
-            mask: Region { item: card }
-
-            Item {
-                id: card
-                x: root.settingsEffX
-                y: root.settingsEffY
-                width: root.settingsWinW
-                height: root.settingsWinH
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: root.th.radius * settingsWin.u
-                    color: Theme.bg
-                    border.width: 1
-                    border.color: Theme.alpha(Theme.text, 0.12)
-                }
-
-                FocusScope {
-                    anchors.fill: parent
-                    focus: true
-                    Keys.onEscapePressed: root.closeSettings()
-
-                    // Fallback keys, only reached when the focused control did not
-                    // handle the key (or nothing is focused yet): scrolling and C.
-                    // Tab / Shift+Tab are deliberately NOT handled here so Qt's focus
-                    // chain moves between controls.
-                    Keys.onPressed: function (event) {
-                        var maxY = Math.max(0, flick.contentHeight - flick.height)
-                        var step = 48 * settingsWin.u
-                        var page = flick.height * 0.9
-                        var dy = 0
-
-                        switch (event.key) {
-                        case Qt.Key_Down:     dy = step;  break
-                        case Qt.Key_Up:       dy = -step; break
-                        case Qt.Key_PageDown: dy = page;  break
-                        case Qt.Key_PageUp:   dy = -page; break
-                        case Qt.Key_Home:     flick.contentY = 0;    event.accepted = true; return
-                        case Qt.Key_End:      flick.contentY = maxY; event.accepted = true; return
-                        case Qt.Key_C:        root.closeSettings();  event.accepted = true; return
-                        default: return   // Tab, Escape etc. are handled elsewhere
-                        }
-                        flick.contentY = Math.max(0, Math.min(maxY, flick.contentY + dy))
-                        event.accepted = true
-                    }
-
-                    // header (also the drag handle for the whole window)
-                    Item {
-                        id: head
-                        anchors.top: parent.top
-                        width: parent.width
-                        height: 52 * settingsWin.u
-
-                        // Drag area. Coordinates are taken in the (static) window
-                        // frame, so moving the card does not feed back into the drag.
-                        MouseArea {
-                            id: headDrag
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                            property real pressX: 0
-                            property real pressY: 0
-                            property real startX: 0
-                            property real startY: 0
-
-                            onPressed: mouse => {
-                                var p = headDrag.mapToItem(null, mouse.x, mouse.y)
-                                pressX = p.x
-                                pressY = p.y
-                                startX = root.settingsEffX
-                                startY = root.settingsEffY
-                                root.settingsDragging = true
-                            }
-                            onPositionChanged: mouse => {
-                                if (!root.settingsDragging) return
-                                var p = headDrag.mapToItem(null, mouse.x, mouse.y)
-                                root.setSettingsPos(startX + (p.x - pressX), startY + (p.y - pressY))
-                            }
-                            onReleased: {
-                                if (!root.settingsDragging) return
-                                root.settingsDragging = false
-                                root.saveState()
-                            }
-                            onCanceled: {
-                                if (!root.settingsDragging) return
-                                root.settingsDragging = false
-                                root.saveState()
-                            }
-                            onDoubleClicked: root.resetSettingsWindow()
-                        }
-
-                        Text {
-                            x: 20 * settingsWin.u; y: 8 * settingsWin.u
-                            text: "Power menu settings"
-                            font.family: root.th.fontFamily
-                            font.pixelSize: root.th.textSizeSection * settingsWin.u
-                            font.bold: true
-                            color: Theme.text
-                        }
-                        Text {
-                            x: 20 * settingsWin.u; y: 30 * settingsWin.u
-                            text: "Drag · Tab · Shift+scroll"
-                            font.family: root.th.fontFamily
-                            font.pixelSize: root.th.textSizeSmall * settingsWin.u
-                            color: Theme.textDim
-                        }
-                        Text {
-                            id: closeX
-                            anchors.right: parent.right
-                            anchors.rightMargin: 16 * settingsWin.u
-                            y: 8 * settingsWin.u
-                            width: 26 * settingsWin.u; height: 26 * settingsWin.u
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            text: "×"
-                            font.family: root.th.fontFamily
-                            font.pixelSize: 22 * settingsWin.u
-                            color: closeArea.containsMouse ? Theme.text : Theme.textDim
-                            MouseArea {
-                                id: closeArea
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                onClicked: root.closeSettings()
-                            }
-                        }
-                    }
-
-                    // Everything below the header scrolls (mouse wheel, drag,
-                    // or the scrollbar on the right edge).
-                    Flickable {
-                        id: flick
-                        anchors.top: head.bottom
-                        anchors.topMargin: 2 * settingsWin.u
-                        anchors.bottom: foot.top
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        contentWidth: width
-                        contentHeight: contentCol.height + 12 * settingsWin.u
-                        clip: true
-                        flickableDirection: Flickable.VerticalFlick
-                        boundsBehavior: Flickable.StopAtBounds
-
-                        Column {
-                            id: contentCol
-                            x: 20 * settingsWin.u
-                            width: flick.width - 48 * settingsWin.u
-
-                            // ---------------- GENERAL ----------------
-                            Item {
-                                width: contentCol.width; height: hdrGeneral.height
-                                CustomizationSettings.SectionHeader { id: hdrGeneral; host: root; text: "General" }
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.toggleSection("general") }
-                                Text {
-                                    anchors.right: parent.right; anchors.rightMargin: 4 * settingsWin.u
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "\uf077"; font.family: Theme.iconFont
-                                    font.pixelSize: root.th.textSizeBody * settingsWin.u
-                                    color: Theme.textDim
-                                    rotation: root.isCollapsed("general") ? 180 : 0
-                                    Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-                                }
-                            }
-                            Grid {
-                                visible: !root.isCollapsed("general")
-                                width: parent.width; columns: 2; columnSpacing: 18 * settingsWin.u
-                                CustomizationSettings.SliderRow { host: root; key: "menuSize"; label: "Scale" }
-                                CustomizationSettings.SliderRow { host: root; key: "animMs"; label: "Animation" }
-                                CustomizationSettings.SliderRow { host: root; key: "tooltipScale"; label: "Tooltip size"; enabled: root.showTooltips }
-                                CustomizationSettings.ToggleRow {
-                                    host: root
-                                    key: "showTooltips"
-                                    label: "Tooltips"
-                                    checked: root.showTooltips
-                                }
-                            }
-
-                            // ---------------- LAYOUT & CONTENT ----------------
-                            Item {
-                                width: contentCol.width; height: hdrLayout.height
-                                CustomizationSettings.SectionHeader { id: hdrLayout; host: root; text: "Layout & content" }
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.toggleSection("layout") }
-                                Text {
-                                    anchors.right: parent.right; anchors.rightMargin: 4 * settingsWin.u
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "\uf077"; font.family: Theme.iconFont
-                                    font.pixelSize: root.th.textSizeBody * settingsWin.u
-                                    color: Theme.textDim
-                                    rotation: root.isCollapsed("layout") ? 180 : 0
-                                    Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-                                }
-                            }
-                            Grid {
-                                visible: !root.isCollapsed("layout")
-                                width: parent.width; columns: 2; columnSpacing: 18 * settingsWin.u
-                                CustomizationSettings.ToggleRow { host: root; key: "horizontal"; label: "Horizontal"; checked: root.horizontal }
-                                CustomizationSettings.ToggleRow { host: root; key: "showIcons"; label: "Icons"; checked: root.showIcons }
-                                CustomizationSettings.ToggleRow { host: root; key: "showLabels"; label: "Labels"; checked: root.showLabels }
-                                CustomizationSettings.ToggleRow {
-                                    host: root
-                                    key: "showKeyHints"
-                                    label: "Key hints"
-                                    checked: root.showKeyHints
-                                    enabled: !root.horizontal
-                                }
-                                CustomizationSettings.ToggleRow { host: root; key: "autoFit"; label: "Auto fit"; checked: root.autoFit }
-                                CustomizationSettings.SliderRow { host: root; key: "itemWidth"; label: "Item width"; enabled: root.autoFit && root.horizontal }
-                                CustomizationSettings.SliderRow { host: root; key: "cardWidth"; label: "Width"; enabled: !(root.autoFit && root.horizontal) }
-                                CustomizationSettings.SliderRow { host: root; key: "itemHeight"; label: "Item height" }
-                                CustomizationSettings.SliderRow { host: root; key: "itemSpacing"; label: "Item spacing" }
-                                CustomizationSettings.SliderRow { host: root; key: "panelPadding"; label: "Panel padding" }
-                            }
-
-                            // ---------------- VISIBLE ACTIONS ----------------
-                            Item {
-                                width: contentCol.width; height: hdrActions.height
-                                CustomizationSettings.SectionHeader { id: hdrActions; host: root; text: "Visible actions" }
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.toggleSection("actions") }
-                                Text {
-                                    anchors.right: parent.right; anchors.rightMargin: 4 * settingsWin.u
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "\uf077"; font.family: Theme.iconFont
-                                    font.pixelSize: root.th.textSizeBody * settingsWin.u
-                                    color: Theme.textDim
-                                    rotation: root.isCollapsed("actions") ? 180 : 0
-                                    Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-                                }
-                            }
-                            Grid {
-                                visible: !root.isCollapsed("actions")
-                                width: parent.width; columns: 2; columnSpacing: 18 * settingsWin.u
-                                Repeater {
-                                    model: root.actions
-                                    delegate: CustomizationSettings.ToggleRow {
-                                        required property var modelData
-                                        host: root
-                                        label: modelData.label + " (" + modelData.key.toUpperCase() + ")"
-                                        checked: root.hiddenNames.indexOf(modelData.name) < 0
-                                        onToggled: root.toggleAction(modelData.name)
-                                    }
-                                }
-                            }
-
-                            // ---------------- APPEARANCE ----------------
-                            Item {
-                                width: contentCol.width; height: hdrAppearance.height
-                                CustomizationSettings.SectionHeader { id: hdrAppearance; host: root; text: "Appearance" }
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.toggleSection("appearance") }
-                                Text {
-                                    anchors.right: parent.right; anchors.rightMargin: 4 * settingsWin.u
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "\uf077"; font.family: Theme.iconFont
-                                    font.pixelSize: root.th.textSizeBody * settingsWin.u
-                                    color: Theme.textDim
-                                    rotation: root.isCollapsed("appearance") ? 180 : 0
-                                    Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-                                }
-                            }
-                            Grid {
-                                visible: !root.isCollapsed("appearance")
-                                width: parent.width; columns: 2; columnSpacing: 18 * settingsWin.u
-                                CustomizationSettings.SliderRow { host: root; key: "panelRadius"; label: "Panel roundness" }
-                                CustomizationSettings.SliderRow { host: root; key: "itemRadius"; label: "Item roundness" }
-                                CustomizationSettings.SliderRow { host: root; key: "iconSize"; label: "Icon size"; enabled: root.showIcons }
-                                CustomizationSettings.SliderRow { host: root; key: "labelSize"; label: "Label size"; enabled: root.showLabels }
-                                CustomizationSettings.SliderRow { host: root; key: "borderWidth"; label: "Active border" }
-                                CustomizationSettings.SliderRow { host: root; key: "inactiveBorderWidth"; label: "Inactive border" }
-                                CustomizationSettings.SliderRow { host: root; key: "panelOpacity"; label: "Panel opacity" }
-                                CustomizationSettings.SliderRow { host: root; key: "dimOpacity"; label: "Screen dim" }
-                            }
-
-                            // ---------------- BEHAVIOR ----------------
-                            Item {
-                                width: contentCol.width; height: hdrBehavior.height
-                                CustomizationSettings.SectionHeader { id: hdrBehavior; host: root; text: "Behavior" }
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.toggleSection("behavior") }
-                                Text {
-                                    anchors.right: parent.right; anchors.rightMargin: 4 * settingsWin.u
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "\uf077"; font.family: Theme.iconFont
-                                    font.pixelSize: root.th.textSizeBody * settingsWin.u
-                                    color: Theme.textDim
-                                    rotation: root.isCollapsed("behavior") ? 180 : 0
-                                    Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-                                }
-                            }
-                            Grid {
-                                visible: !root.isCollapsed("behavior")
-                                width: parent.width; columns: 2; columnSpacing: 18 * settingsWin.u
-                                CustomizationSettings.ToggleRow { host: root; key: "confirmDangerous"; label: "Confirm danger"; checked: root.confirmDangerous }
-                                CustomizationSettings.ToggleRow { host: root; key: "wrapNav"; label: "Wrap around"; checked: root.wrapNav }
-                                CustomizationSettings.ToggleRow { host: root; key: "hoverSelect"; label: "Hover selects"; checked: root.hoverSelect }
-                                CustomizationSettings.ToggleRow { host: root; key: "closeOnOutside"; label: "Click outside"; checked: root.closeOnOutside }
-                                CustomizationSettings.ToggleRow { host: root; key: "hoverGrow"; label: "Hover grow"; checked: root.hoverGrow }
-                            }
-
-                            // ---------------- COLORS ----------------
-                            Item {
-                                width: contentCol.width; height: hdrColors.height
-                                CustomizationSettings.SectionHeader { id: hdrColors; host: root; text: "Colors" }
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.toggleSection("colors") }
-                                Text {
-                                    anchors.right: parent.right; anchors.rightMargin: 4 * settingsWin.u
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "\uf077"; font.family: Theme.iconFont
-                                    font.pixelSize: root.th.textSizeBody * settingsWin.u
-                                    color: Theme.textDim
-                                    rotation: root.isCollapsed("colors") ? 180 : 0
-                                    Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-                                }
-                            }
-                            Item {
-                                id: acRow
-                                visible: !root.isCollapsed("colors")
-                                width: contentCol.width
-                                height: visible ? 50 * settingsWin.u : 0
-                                activeFocusOnTab: true
-
-                                onActiveFocusChanged: if (activeFocus) root.ensureVisible(acRow, 32 * settingsWin.u)
-
-                                Keys.onPressed: function (event) {
-                                    if (event.key === Qt.Key_Left) {
-                                        root.cycleAccent(-1)
-                                    } else if (event.key === Qt.Key_Right
-                                            || event.key === Qt.Key_Space
-                                            || event.key === Qt.Key_Return
-                                            || event.key === Qt.Key_Enter) {
-                                        root.cycleAccent(1)
-                                    } else if (event.key === Qt.Key_Down) {
-                                        root.focusStep(acRow, true)
-                                    } else if (event.key === Qt.Key_Up) {
-                                        root.focusStep(acRow, false)
-                                    } else {
-                                        return
-                                    }
-                                    event.accepted = true
-                                }
-
-                                Rectangle {
-                                    anchors.fill: parent
-                                    anchors.margins: -3 * settingsWin.u
-                                    radius: Math.min(8 * settingsWin.u, root.th.radius * settingsWin.u)
-                                    color: "transparent"
-                                    visible: acRow.activeFocus
-                                    border.width: Math.max(1, Math.round(settingsWin.u))
-                                    border.color: root.cAccent
-                                }
-
-                                Text {
-                                    y: 4 * settingsWin.u
-                                    text: "Highlight color"
-                                    font.family: root.th.fontFamily
-                                    font.pixelSize: root.th.textSizeGroup * settingsWin.u
-                                    font.bold: true
-                                    color: Theme.text
-                                }
-
-                                Row {
-                                    id: acSegs
-                                    y: 22 * settingsWin.u
-                                    width: parent.width
-                                    spacing: 6 * settingsWin.u
-
-                                    Repeater {
-                                        model: root.accentChoices
-                                        delegate: Rectangle {
-                                            id: seg
-                                            required property var modelData
-                                            readonly property bool picked: root.accentSource === modelData.id
-                                            width: (acSegs.width - 2 * acSegs.spacing) / 3
-                                            height: 24 * settingsWin.u
-                                            radius: Math.min(8 * settingsWin.u, root.th.radius * settingsWin.u)
-                                            color: seg.picked
-                                                ? Theme.alpha(root.accentColorOf(modelData.id), 0.18)
-                                                : (segArea.containsMouse ? Theme.alpha(Theme.text, 0.08) : "transparent")
-                                            border.width: 1
-                                            border.color: seg.picked
-                                                ? root.accentColorOf(modelData.id)
-                                                : Theme.alpha(Theme.text, 0.2)
-
-                                            // swatch of the Theme colour this choice maps to
-                                            Rectangle {
-                                                id: dot
-                                                anchors.left: parent.left
-                                                anchors.leftMargin: 8 * settingsWin.u
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                width: 10 * settingsWin.u
-                                                height: 10 * settingsWin.u
-                                                radius: width / 2
-                                                color: root.accentColorOf(seg.modelData.id)
-                                            }
-                                            Text {
-                                                anchors.left: dot.right
-                                                anchors.leftMargin: 6 * settingsWin.u
-                                                anchors.right: parent.right
-                                                anchors.rightMargin: 4 * settingsWin.u
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                elide: Text.ElideRight
-                                                text: seg.modelData.label
-                                                font.family: root.th.fontFamily
-                                                font.pixelSize: root.th.textSizeBody * settingsWin.u
-                                                font.bold: seg.picked
-                                                color: seg.picked ? Theme.text : Theme.textDim
-                                            }
-                                            MouseArea {
-                                                id: segArea
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                onClicked: {
-                                                    acRow.forceActiveFocus()
-                                                    root.accentSource = seg.modelData.id
-                                                    root.saveState()
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            Grid {
-                                visible: !root.isCollapsed("colors")
-                                width: parent.width; columns: 2; columnSpacing: 18 * settingsWin.u
-                                CustomizationSettings.ToggleRow { host: root; colorKey: "panelBgColor"; label: "Panel background" }
-                            }
-
-                            // ---------------- INACTIVE ITEMS (folded by default) ----------------
-                            Item {
-                                width: contentCol.width; height: hdrInactive.height
-                                CustomizationSettings.SectionHeader { id: hdrInactive; host: root; text: "Inactive items" }
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.toggleSection("inactive") }
-                                Text {
-                                    anchors.right: parent.right; anchors.rightMargin: 4 * settingsWin.u
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "\uf077"; font.family: Theme.iconFont
-                                    font.pixelSize: root.th.textSizeBody * settingsWin.u
-                                    color: Theme.textDim
-                                    rotation: root.isCollapsed("inactive") ? 180 : 0
-                                    Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-                                }
-                            }
-                            Grid {
-                                visible: !root.isCollapsed("inactive")
-                                width: parent.width; columns: 2; columnSpacing: 18 * settingsWin.u
-                                CustomizationSettings.ToggleRow { host: root; colorKey: "itemBgColor"; label: "Background" }
-                                CustomizationSettings.SliderRow { host: root; key: "itemOpacity"; label: "Background opacity" }
-                                CustomizationSettings.ToggleRow { host: root; colorKey: "labelColor"; label: "Label color"; enabled: root.showLabels }
-                                CustomizationSettings.SliderRow { host: root; key: "labelOpacity"; label: "Label opacity"; enabled: root.showLabels }
-                                CustomizationSettings.ToggleRow { host: root; colorKey: "iconColor"; label: "Icon color"; enabled: root.showIcons }
-                                CustomizationSettings.SliderRow { host: root; key: "iconOpacity"; label: "Icon opacity"; enabled: root.showIcons }
-                                CustomizationSettings.ToggleRow { host: root; colorKey: "inactiveBorderColor"; label: "Border color" }
-                                CustomizationSettings.SliderRow { host: root; key: "inactiveBorderOpacity"; label: "Border opacity" }
-                            }
-
-                            // ---------------- ACTIVE ITEMS (folded by default) ----------------
-                            Item {
-                                width: contentCol.width; height: hdrActive.height
-                                CustomizationSettings.SectionHeader { id: hdrActive; host: root; text: "Active items" }
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.toggleSection("active") }
-                                Text {
-                                    anchors.right: parent.right; anchors.rightMargin: 4 * settingsWin.u
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "\uf077"; font.family: Theme.iconFont
-                                    font.pixelSize: root.th.textSizeBody * settingsWin.u
-                                    color: Theme.textDim
-                                    rotation: root.isCollapsed("active") ? 180 : 0
-                                    Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-                                }
-                            }
-                            Grid {
-                                visible: !root.isCollapsed("active")
-                                width: parent.width; columns: 2; columnSpacing: 18 * settingsWin.u
-                                CustomizationSettings.ToggleRow { host: root; colorKey: "itemBgActiveColor"; label: "Background" }
-                                CustomizationSettings.SliderRow { host: root; key: "hoverBoost"; label: "Background boost" }
-                                CustomizationSettings.ToggleRow { host: root; colorKey: "labelActiveColor"; label: "Label color"; enabled: root.showLabels }
-                                CustomizationSettings.SliderRow { host: root; key: "labelActiveOpacity"; label: "Label opacity"; enabled: root.showLabels }
-                                CustomizationSettings.ToggleRow { host: root; colorKey: "iconActiveColor"; label: "Icon color"; enabled: root.showIcons }
-                                CustomizationSettings.SliderRow { host: root; key: "iconActiveOpacity"; label: "Icon opacity"; enabled: root.showIcons }
-                                CustomizationSettings.ToggleRow { host: root; colorKey: "borderColor"; label: "Border color" }
-                                CustomizationSettings.SliderRow { host: root; key: "borderOpacity"; label: "Border opacity" }
-                            }
-
-                            // ---------------- KEY HINTS & CONFIRM (folded by default) ----------------
-                            Item {
-                                width: contentCol.width; height: hdrHints.height
-                                CustomizationSettings.SectionHeader { id: hdrHints; host: root; text: "Key hints & confirm" }
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.toggleSection("hints") }
-                                Text {
-                                    anchors.right: parent.right; anchors.rightMargin: 4 * settingsWin.u
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "\uf077"; font.family: Theme.iconFont
-                                    font.pixelSize: root.th.textSizeBody * settingsWin.u
-                                    color: Theme.textDim
-                                    rotation: root.isCollapsed("hints") ? 180 : 0
-                                    Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-                                }
-                            }
-                            Grid {
-                                visible: !root.isCollapsed("hints")
-                                width: parent.width; columns: 2; columnSpacing: 18 * settingsWin.u
-                                CustomizationSettings.ToggleRow { host: root; colorKey: "keyHintColor"; label: "Hint text color"; enabled: !root.horizontal && root.showKeyHints }
-                                CustomizationSettings.SliderRow { host: root; key: "keyHintOpacity"; label: "Hint text opacity"; enabled: !root.horizontal && root.showKeyHints }
-                                CustomizationSettings.ToggleRow { host: root; colorKey: "keyHintBgColor"; label: "Hint badge color"; enabled: !root.horizontal && root.showKeyHints }
-                                CustomizationSettings.SliderRow { host: root; key: "keyHintBgOpacity"; label: "Hint badge opacity"; enabled: !root.horizontal && root.showKeyHints }
-                                CustomizationSettings.ToggleRow { host: root; colorKey: "pendingColor"; label: "Confirm text / icon" }
-                                CustomizationSettings.ToggleRow { host: root; colorKey: "pendingBorderColor"; label: "Confirm border" }
-                            }
-                        }
-                    }
-
-                    // The scrollbar sits outside the Flickable's content so it
-                    // doesn't scroll away with it.
-                    Rectangle {
-                        id: sbTrack
-                        visible: flick.contentHeight > flick.height
-                        x: flick.x + flick.width - 14 * settingsWin.u
-                        y: flick.y
-                        width: 4 * settingsWin.u
-                        height: flick.height
-                        radius: width / 2
-                        color: Theme.alpha(Theme.text, 0.08)
-                    }
-
-                    Rectangle {
-                        id: sbHandle
-                        visible: flick.contentHeight > flick.height
-                        x: flick.x + flick.width - 14 * settingsWin.u
-                        width: 4 * settingsWin.u
-                        radius: width / 2
-                        height: Math.max(24 * settingsWin.u, flick.height * flick.visibleArea.heightRatio)
-                        y: flick.y + flick.visibleArea.yPosition * flick.height
-                        color: Theme.text
-                        opacity: (sbArea.containsMouse || sbArea.pressed || flick.moving) ? 0.7 : 0.3
-                        Behavior on opacity { NumberAnimation { duration: 150 } }
-
-                        MouseArea {
-                            id: sbArea
-                            anchors.fill: parent
-                            anchors.margins: -5 * settingsWin.u
-                            hoverEnabled: true
-
-                            // Not using drag.target: dragging would overwrite the
-                            // handle's y binding and it would stop following the
-                            // wheel afterwards. Drive contentY instead.
-                            property real grabY: 0
-
-                            onPressed: mouse => {
-                                grabY = mapToItem(flick, mouse.x, mouse.y).y
-                                    - flick.visibleArea.yPosition * flick.height
-                            }
-                            onPositionChanged: mouse => {
-                                if (!pressed)
-                                    return
-                                var span = flick.height - sbHandle.height
-                                if (span <= 0)
-                                    return
-                                var ny = mapToItem(flick, mouse.x, mouse.y).y - grabY
-                                var r = Math.max(0, Math.min(1, ny / span))
-                                flick.contentY = r * (flick.contentHeight - flick.height)
-                            }
-                        }
-                    }
-
-                    // footer
-                    Item {
-                        id: foot
-                        anchors.bottom: parent.bottom
-                        width: parent.width
-                        height: 50 * settingsWin.u
-
-                        Rectangle {
-                            width: parent.width
-                            height: 1
-                            color: Theme.alpha(Theme.text, 0.08)
-                        }
-
-                        Row {
-                            x: 20 * settingsWin.u
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 8 * settingsWin.u
-
-                            CustomizationSettings.ActionButton {
-                                host: root
-                                label: "Reset all"
-                                enabled: root.modified
-                                onClicked: root.resetAll()
-                            }
-                            CustomizationSettings.ActionButton {
-                                host: root
-                                label: "Reset position"
-                                enabled: root.movedFromDefault
-                                onClicked: root.resetPosition()
-                            }
-                        }
-
-                        CustomizationSettings.ActionButton {
-                            host: root
-                            anchors.right: parent.right
-                            anchors.rightMargin: 20 * settingsWin.u
-                            anchors.verticalCenter: parent.verticalCenter
-                            label: "Done"
-                            primary: true
-                            onClicked: root.closeSettings()
-                        }
-                    }
-                }
-
-                // Shift + scroll = zoom the whole settings window. Sits above
-                // everything else in the card and only takes wheel events that
-                // carry Shift; plain scrolling is passed on to the Flickable,
-                // and clicks are never touched (no buttons accepted).
-                MouseArea {
-                    id: zoomArea
-                    anchors.fill: parent
-                    z: -1
-                    acceptedButtons: Qt.NoButton
-                    onWheel: wheel => {
-                        if (!(wheel.modifiers & Qt.ShiftModifier)) {
-                            wheel.accepted = false
-                            return
-                        }
-                        // some stacks turn Shift+wheel into a horizontal scroll
-                        var d = wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : wheel.angleDelta.x
-                        if (d !== 0)
-                            root.setSettingsZoom(root.settingsZoom + (d / 120) * root.zoomStep)
-                        wheel.accepted = true
-                    }
-                }
-            }
-        }
-    }
-
-    // ---- menu-only component -----------------------------------------------
-    // Lightweight hover hint drawn inside the host's own window (no extra
-    // popup surface). Appears after a short delay, only if `allowed`.
-    // The host should raise its own z while `shown` so the hint isn't covered
-    // by siblings. Used by the main menu only; always renders at 12px on screen.
-    // (Stays here because it depends on the menu's own scale, root.menuSize.)
+    // ---- tooltip ------------------------------------------------------------
     component Tip: Rectangle {
         id: tp
         property string text: ""

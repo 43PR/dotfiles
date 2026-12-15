@@ -11,6 +11,10 @@ import Quickshell.Hyprland
 Scope {
     id: root
 
+    // ---- user settings ----
+    // Max height of the notes list before it scrolls (px at 100% scale)
+    property int maxListHeight: 500
+
     // ---- lifecycle -------------------------------------------------------
     property bool showing: false      // logical "panel is open"
     property bool mounted: false      // window exists
@@ -51,7 +55,7 @@ Scope {
     //   When the notes no longer fit below the input box (panel dragged down),
     //   the notes that touch the bottom of the screen move into a new column
     //   beside the list (to the right if there is room, otherwise to the left).
-    property int maxCols: 4
+    property int maxCols: 1
     // true : the overflowing notes fill the next column in reverse order
     //        (5 notes: note 5 goes beside note 1, then note 4 goes beside note 2)
     // false: the overflowing notes keep their order
@@ -195,6 +199,7 @@ Scope {
     function addTodo(t) {
         t = t.trim()
         if (t === "" || todos.count >= root.maxItems) return false
+        if (root.searchText !== "") root.closeSearch()
         todos.insert(0, {
             heading: "",
             title: t,
@@ -255,11 +260,54 @@ Scope {
     property var categories: []       // ["Work", "Home", ...]
     property string activeCat: ""     // "" = All
 
+    // ---- search (Ctrl+F) ----
+    property bool searchOpen: false
+    property string searchText: ""
+
+    function closeSearch() {
+        root.searchOpen = false
+        root.searchText = ""
+    }
+
+    // true when the note passes both the category filter and the search text
+    function noteMatches(e) {
+        if (root.activeCat !== "" && e.category !== root.activeCat) return false
+        var q = root.searchText.trim().toLowerCase()
+        if (q === "") return true
+        return (e.heading || "").toLowerCase().indexOf(q) >= 0
+            || (e.title || "").toLowerCase().indexOf(q) >= 0
+            || (e.category || "").toLowerCase().indexOf(q) >= 0
+    }
+    // rectangles (in the item's own coordinates) covering every occurrence of q
+    // in a TextEdit / TextInput. Matches that wrap onto a second line are split in two.
+    function matchRects(item, q) {
+        var out = []
+        q = (q || "").trim().toLowerCase()
+        if (q === "" || !item || item.width <= 0) return out
+
+        // read these so the binding re-runs whenever the text layout changes
+        var dep = item.contentWidth + item.contentHeight + item.font.pixelSize
+
+        var s = item.text.toLowerCase()
+        var from = 0
+        var idx
+        while ((idx = s.indexOf(q, from)) >= 0 && out.length < 200) {
+            var a = item.positionToRectangle(idx)
+            var b = item.positionToRectangle(idx + q.length)
+            if (Math.abs(a.y - b.y) < 1) {
+                out.push({ x: a.x, y: a.y, w: Math.max(1, b.x - a.x), h: a.height })
+            } else {
+                out.push({ x: a.x, y: a.y, w: Math.max(1, item.width - a.x), h: a.height })
+                out.push({ x: 0, y: b.y, w: Math.max(1, b.x), h: b.height })
+            }
+            from = idx + q.length
+        }
+        return out
+    }
     function visibleCount() {
-        if (root.activeCat === "") return todos.count
         var c = 0
         for (var i = 0; i < todos.count; i++)
-            if (todos.get(i).category === root.activeCat) c++
+            if (root.noteMatches(todos.get(i))) c++
         return c
     }
 
@@ -705,6 +753,16 @@ Scope {
                 anchors.fill: parent
                 focus: true
                 Keys.onEscapePressed: root.closeMenu()
+                Keys.onPressed: function (e) {
+                    if ((e.modifiers & Qt.ControlModifier) && e.key === Qt.Key_F) {
+                        e.accepted = true
+                        root.searchOpen = true
+                        Qt.callLater(function () {
+                            searchIn.forceActiveFocus()
+                            searchIn.selectAll()
+                        })
+                    }
+                }
 
                 // ---- input panel (the part you drag) -----------------------
                 Rectangle {
@@ -726,6 +784,7 @@ Scope {
                     // Height of the input box plus the gap below it.
                     readonly property real chromeH: inputBox.height + panelCol.spacing + timerBox.height + panelCol.spacing
                                     + catBar.height + panelCol.spacing
+                                    + (searchBox.visible ? searchBox.height + panelCol.spacing : 0)
                     // Where the panel's top / left edge will be once margin animations settle.
                     readonly property real targetTop: root.topGap + root.offsetY
                     readonly property real targetX: root.winW - (root.sideGap - root.offsetX) - root.cardWidth
@@ -816,6 +875,7 @@ Scope {
                                             input.insert(input.cursorPosition, "\n")
                                         } else if (root.addTodo(input.text)) {
                                             input.text = ""
+                                            listBox.scrollY = 0
                                         }
                                     } else if (e.key === Qt.Key_Escape) {
                                         e.accepted = true
@@ -1110,6 +1170,79 @@ Scope {
                                 onClicked: catBar.confirmDel = false
                             }
                         }
+                        // ---- search bar (Ctrl+F) ----
+                        Rectangle {
+                            id: searchBox
+                            visible: root.searchOpen
+                            width: parent.width
+                            height: root.px(32)
+                            radius: root.px(12)
+                            color: Theme.bg
+                            border.width: searchIn.activeFocus ? 1 : 0
+                            border.color: Theme.accent
+
+                            onVisibleChanged: if (!visible) searchIn.text = ""
+
+                            TextInput {
+                                id: searchIn
+                                anchors.fill: parent
+                                anchors.leftMargin: root.px(14)
+                                anchors.rightMargin: root.px(34)
+                                verticalAlignment: TextInput.AlignVCenter
+                                font.pixelSize: root.fpx(11)
+                                color: Theme.text
+                                selectionColor: Theme.accent
+                                selectedTextColor: Theme.bg
+                                selectByMouse: true
+                                clip: true
+
+                                onTextChanged: root.searchText = text
+
+                                Keys.onPressed: function (e) {
+                                    if (e.key === Qt.Key_Escape) {
+                                        e.accepted = true
+                                        root.closeSearch()
+                                        input.forceActiveFocus()
+                                    } else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
+                                        e.accepted = true
+                                        input.forceActiveFocus()
+                                    }
+                                }
+
+                                Text {
+                                    visible: searchIn.text === "" && !searchIn.inputMethodComposing
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "Search…"
+                                    font.pixelSize: root.fpx(11)
+                                    color: Theme.textDim
+                                    opacity: 0.7
+                                }
+                            }
+
+                            // close search
+                            Item {
+                                width: root.px(22)
+                                height: width
+                                anchors.right: parent.right
+                                anchors.rightMargin: root.px(8)
+                                anchors.verticalCenter: parent.verticalCenter
+                                HoverHandler { cursorShape: Qt.PointingHandCursor }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "✕"
+                                    font.pixelSize: root.fpx(11)
+                                    color: sClose.containsMouse ? Theme.danger : Theme.textDim
+                                    opacity: sClose.containsMouse ? 1 : 0.6
+                                }
+                                MouseArea {
+                                    id: sClose
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    onClicked: { root.closeSearch(); input.forceActiveFocus() }
+                                }
+                            }
+                        }
                         Text {
                             visible: todos.count === 0
                             width: parent.width
@@ -1241,8 +1374,8 @@ Scope {
                     readonly property string layoutKey: [
                         panel.targetX, panel.targetTop, panel.chromeH,
                         root.winW, root.winH, root.cardWidth, root.rowHeight,
-                        root.ui, root.tx, root.maxCols, root.overflowReversed,
-                        todos.count, root.activeCat
+                        root.ui, root.tx, root.maxCols, root.overflowReversed, root.maxListHeight,
+                        todos.count, root.activeCat, root.searchText
                     ].join("|")
                     onLayoutKeyChanged: scheduleLayout()
 
@@ -1328,7 +1461,7 @@ Scope {
                         var vis = []      // model indices of the notes shown in this category
                         var hs = []       // their heights (same order as vis)
                         for (var i = 0; i < n; i++) {
-                            if (root.activeCat !== "" && todos.get(i).category !== root.activeCat) continue
+                            if (!root.noteMatches(todos.get(i))) continue
                             var it = rep.itemAt(i)
                             vis.push(i)
                             hs.push(it ? it.height : root.rowHeight)
@@ -1338,6 +1471,7 @@ Scope {
                         var hUnder = root.winH - panel.targetTop - panel.chromeH - root.topGap
                         var side = hUnder < root.rowHeight
                         var availH = Math.max(0, side ? root.winH - 2 * root.topGap : hUnder)
+                        availH = Math.min(availH, root.px(root.maxListHeight))
 
                         // how many columns fit on each side of the panel's left edge
                         var tx = panel.targetX
@@ -1392,7 +1526,20 @@ Scope {
                     Item { id: colRect1; x: listBox.colXs[1]; y: 0; width: root.cardWidth; height: Math.min(listBox.colHs[1], listBox.blockH) }
                     Item { id: colRect2; x: listBox.colXs[2]; y: 0; width: root.cardWidth; height: Math.min(listBox.colHs[2], listBox.blockH) }
                     Item { id: colRect3; x: listBox.colXs[3]; y: 0; width: root.cardWidth; height: Math.min(listBox.colHs[3], listBox.blockH) }
-
+                    // scroll position indicator
+                    Rectangle {
+                        visible: listBox.maxScroll > 0
+                        z: 5
+                        width: root.px(3)
+                        radius: width / 2
+                        color: Theme.alpha(Theme.text, 0.35)
+                        x: listBox.colXs[Math.max(0, listBox.nCols - 1)] + root.cardWidth - width - root.px(2)
+                        height: Math.max(root.px(24),
+                                         listBox.blockH * listBox.blockH / (listBox.blockH + listBox.maxScroll))
+                        y: listBox.maxScroll > 0
+                           ? (listBox.blockH - height) * listBox.scrollY / listBox.maxScroll
+                           : 0
+                    }
                     // Clipping window for all columns. It is very wide (so it never
                     // clips sideways) and as tall as the block (so overflow in the
                     // last column is clipped and can be scrolled).
@@ -1406,6 +1553,7 @@ Scope {
                         clip: true
 
                         WheelHandler {
+                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                             onWheel: event => {
                                 root.handleWheel(event)
                                 if (!event.accepted && listBox.maxScroll > 0) {
@@ -1554,6 +1702,19 @@ Scope {
                                             clip: true
 
                                             Component.onCompleted: titleEdit.text = entry.heading
+                                            Repeater {
+                                                model: root.matchRects(titleEdit, root.searchText)
+                                                delegate: Rectangle {
+                                                    required property var modelData
+                                                    x: modelData.x
+                                                    y: modelData.y
+                                                    width: modelData.w
+                                                    height: modelData.h
+                                                    radius: 2
+                                                    color: Theme.alpha(Theme.accent, 0.45)
+                                                    z: -1
+                                                }
+                                            }
                                             HoverHandler { cursorShape: Qt.IBeamCursor }
                                             onTextChanged: {
                                                 if (titleEdit.activeFocus)
@@ -1613,6 +1774,19 @@ Scope {
                                             textFormat: TextEdit.PlainText
 
                                             Component.onCompleted: edit.text = entry.title
+                                            Repeater {
+                                                model: root.matchRects(edit, root.searchText)
+                                                delegate: Rectangle {
+                                                    required property var modelData
+                                                    x: modelData.x
+                                                    y: modelData.y
+                                                    width: modelData.w
+                                                    height: modelData.h
+                                                    radius: 2
+                                                    color: Theme.alpha(Theme.accent, 0.45)
+                                                    z: -1
+                                                }
+                                            }
                                             HoverHandler { cursorShape: Qt.IBeamCursor }
                                             onTextChanged: {
                                                 if (edit.activeFocus)

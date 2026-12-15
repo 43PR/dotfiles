@@ -23,20 +23,23 @@ Item {
         width: 420, lines: 3, typingLines: 4, itemH: 44, iconSize: 24, radius: 10, inputH: 38, scale: 1, borderWidth: 1, dim: 0,
         inputAlpha: 0, iconAlpha: 1, iconColor: "accent", dragEnabled: true, syncOpacity: false, offX: 0, offY: 0,
         startMode: "apps", matching: "prefix", sortMode: "recent",
-        showWindows: true, showIcons: true, showTabs: false, centerInput: false,
+        showWindows: true, showIcons: true, showTabs: true, centerInput: false,
         hoverSelect: true, clickToExit: true, wrapNav: true, animate: true, placeholder: "",
         clipMax: 200, opacityMin: 20, opacityStep: 10,
         appsCols: 1, clipCols: 1, opacityCols: 1,
+        calcDecimals: 8, calcRounding: "round", calcSeparators: true, calcDegrees: false, calcAuto: true,
         opacityScript: "~/.config/hypr/scripts/opacity.sh"
     })
-    readonly property var startModes: ["apps", "clipboard", "opacity"]
-    readonly property var startModeLabels: ({ apps: "APPS", clipboard: "CLIPBOARD", opacity: "OPACITY" })
+    readonly property var startModes: ["apps", "clipboard", "opacity", "calc"]
+    readonly property var startModeLabels: ({ apps: "APPS", clipboard: "CLIPBOARD", opacity: "OPACITY", calc: "CALC" })
     readonly property var matchModes: ["prefix", "words", "contains", "fuzzy"]
     readonly property var matchLabels: ({ prefix: "PREFIX", words: "WORD START", contains: "CONTAINS", fuzzy: "FUZZY" })
     readonly property var sortModes: ["recent", "alpha", "none"]
     readonly property var iconColorModes: ["original", "accent"]
     readonly property var iconColorLabels: ({ original: "ORIGINAL", accent: "ACCENT" })
     readonly property var sortLabels: ({ recent: "LATEST OPENED", alpha: "A-Z", none: "DESKTOP ORDER" })
+    readonly property var roundModes: ["round", "floor", "ceil", "trunc"]
+    readonly property var roundLabels: ({ round: "NEAREST", floor: "DOWN", ceil: "UP", trunc: "TOWARD ZERO" })
 
     // values changed from their defaults (reassigned on every change so bindings update)
     property var s: ({})
@@ -557,7 +560,7 @@ Item {
                     LChoice {
                         label: "OPENS IN (WHEN NO MODE IS GIVEN)"
                         options: page.startModes; labels: page.startModeLabels
-                        maxCols: 3
+                        maxCols: 4
                         current: page.val("startMode")
                         onPicked: v => page.set("startMode", v)
                     }
@@ -618,6 +621,45 @@ Item {
                 }
             }
 
+            // ---------------- CALCULATOR ----------------
+            Column {
+                id: secCalc
+                width: parent.width; spacing: 6
+                topPadding: 2
+
+                SectionHeader { title: "CALCULATOR"; key: "calculator" }
+
+                Card {
+                    Cols {
+                        LSlider {
+                            label: "DECIMALS"
+                            from: 0; to: 12; step: 1; unit: ""
+                            value: page.val("calcDecimals")
+                            onMoved: v => page.set("calcDecimals", v)
+                        }
+                        CycleChoice {
+                            label: "ROUNDING"
+                            options: page.roundModes; labels: page.roundLabels
+                            current: page.val("calcRounding")
+                            onPicked: v => page.set("calcRounding", v)
+                        }
+                        ToggleRow {
+                            label: "THOUSANDS SEPARATORS"; checked: page.val("calcSeparators")
+                            onToggled: v => page.set("calcSeparators", v)
+                        }
+                        ToggleRow {
+                            label: "ANGLES IN DEGREES"; checked: page.val("calcDegrees")
+                            onToggled: v => page.set("calcDegrees", v)
+                        }
+                        ToggleRow {
+                            label: "OPEN ON NUMBER"; checked: page.val("calcAuto")
+                            onToggled: v => page.set("calcAuto", v)
+                        }
+                    }
+                    Note { text: "Trailing zeros are trimmed. The copied value never has separators, only the displayed one does." }
+                }
+            }
+
             // ---------------- CLIPBOARD ----------------
             Column {
                 id: secClip
@@ -675,6 +717,30 @@ Item {
                         }
                     }
                     Note { text: "Runs the opacity script with the chosen percentage. Script path: opacityScript in state/launcher-state.json." }
+                }
+            }
+
+            // ---------------- TIPS ----------------
+            Column {
+                id: secTips
+                width: parent.width; spacing: 6
+                topPadding: 2
+
+                SectionHeader { title: "TIPS"; key: "tips" }
+
+                Card {
+                    GroupLabel { text: "POSITION & SETTINGS" }
+                    Note { text: "Tab | Shift+Tab | Drag the launcher by its input bar to move it, double click to re-center. Right click the input bar or any app row to open these settings." }
+                    Divider {}     
+                    GroupLabel { text: "CLIPBOARD" }
+                    Note { text: "Del removes the selected entry, Ctrl+Shift+Del wipes the whole history. Right click on an entry also removes it." }
+                    Divider {}
+                    GroupLabel { text: "CALCULATOR" }
+                    Note { text: "Type a math expression in apps mode. Press Enter (or click it) to copy the result to the clipboard." }
+                    Note { text: "Functions: sqrt() sin() cos() tan() log() ln() abs(), constants pi and e. Angles are radians unless ANGLES IN DEGREES is on. Example: sqrt(16)+sin(pi/2)." }
+                    Note { text: "Percent: 50% = 0.5, 200*10% = 20. After + or - it is a percentage of the left side: 200+10% = 220, 200-10% = 180. With a number after it, % is modulo: 10%3 = 1." }
+                    Note { text: "Units: 10 km to mi, 5 kg in lb, 100 f to c, 2 h to min, 1.5 gb to mb. Covers length, weight, temperature (c f k), time and storage (kb mb gb tb are 1000-based, kib mib gib tib are 1024-based)." }
+                    Note { text: "History: pressing Enter on a result saves it. Type = to list saved calculations (=sqrt filters). Enter on one puts it back in the input, Del removes it, Ctrl+Shift+Del wipes all. Use ans in an expression for the last saved result, e.g. ans*2." }           
                 }
             }
         }

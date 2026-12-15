@@ -75,7 +75,7 @@ Item {
     property int rainPct: 0
     property int code: 0
     property bool isDay: true
-    property var hourly: []                   // [{ h, t, code, day }] (8 entries, 2 hours apart, first = current hour)
+    property var hourly: []              
     property real lat: 0
     property real lon: 0
     property string loc: ""
@@ -144,7 +144,7 @@ Item {
     function readCache() {
         try {
             const o = JSON.parse(cacheFile.text())
-            if (!o || typeof o.at !== "number" || !Array.isArray(o.hourly) || o.hourly.length === 0) return
+            if (!o || typeof o.at !== "number" || !Array.isArray(o.hourly) || o.hourly.length < 9) return
             if (Date.now() - o.at > 6 * 3600 * 1000) return
             daily = Array.isArray(o.daily) ? o.daily : []
             fetchedAt = daily.length ? o.at : 0
@@ -181,7 +181,7 @@ Item {
             if (String(h.time[i]).slice(0, 13) >= key) { i0 = i; break }
         }
         const out = []
-        for (let i = i0; i < h.time.length && out.length < 8; i += 2)
+        for (let i = i0; i < h.time.length && out.length < 9; i += 2)
             out.push({
                 h: parseInt(String(h.time[i]).slice(11, 13)),
                 t: h.temperature_2m[i],
@@ -201,7 +201,7 @@ Item {
             const hum = h.relative_humidity_2m.slice(i * 24, i * 24 + 24).filter(v => v !== null)
             return {
                 date: date,
-                temps: h.temperature_2m.slice(i * 24, i * 24 + 24).filter((v, n) => n % 3 === 0 && v !== null),
+                temps: h.temperature_2m.slice(i * 24, i * 24 + 25).filter((v, n) => n % 3 === 0 && v !== null),
                 code: d.weather_code[i],
                 max: d.temperature_2m_max[i],
                 min: d.temperature_2m_min[i],
@@ -872,10 +872,11 @@ Item {
                     Item {
                         id: chart
                         width: parent.width
-                        height: Math.max(cw.fs(12) + cw.px(48), wxView.height - topRow.height - dayStrip.height - wxCol.spacing * 2)
+                        height: Math.max(cw.fs(12) + cw.px(48) + cw.fs(10), wxView.height - topRow.height - dayStrip.height - wxCol.spacing * 2)
 
                         readonly property real topPad: cw.fs(12) + cw.px(8)
-                        readonly property real plotH: Math.max(cw.px(10), height - topPad - cw.px(6))
+                        readonly property real botPad: cw.fs(10) + cw.px(6)
+                        readonly property real plotH: Math.max(cw.px(10), height - topPad - botPad)
                         readonly property var goal: cw.sel && cw.sel.temps ? cw.sel.temps : cw.hourly.map(e => e.t)
                         property var fromVals: []
                         property var toVals: []
@@ -969,6 +970,20 @@ Item {
                                 font.bold: !cw.sel && index === 0
                                 color: !cw.sel && index === 0 ? Theme.text : Theme.textDim
                                 text: cw.fmtT(chart.vals[index] ?? 0)
+                            }
+                        }
+                        // time labels: left, center, right
+                        Repeater {
+                            model: chart.n > 1 ? [0, Math.floor((chart.n - 1) / 2), chart.n - 1] : []
+                            delegate: Lbl {
+                                required property int modelData
+                                readonly property int hr: cw.sel ? modelData * 3 : (cw.hourly[modelData]?.h ?? 0)
+                                sz: 10
+                                color: Theme.textDim
+                                elide: Text.ElideNone
+                                text: cw.clock24 ? cw.pad2(hr % 24) + ":00" : cw.hourLabel(hr % 24)
+                                x: (modelData + 0.5) * chart.colW - width / 2
+                                y: chart.height - height
                             }
                         }
                     }
