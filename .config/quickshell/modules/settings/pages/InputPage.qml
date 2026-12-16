@@ -60,9 +60,6 @@ Item {
         accent: "ACCENT", accent2: "ACCENT 2", custom: "CUSTOM", rainbow: "RAINBOW"
     })
 
-    // Keybind shown in the keyboard section (must match your Hyprland bind).
-    property string switchKeybind: "SUPER + X"
-
     readonly property string stateDir: Quickshell.env("HOME") + "/.config/quickshell/state"
 
     // Every option this page manages. Keys are "section.option" for nested tables.
@@ -272,8 +269,11 @@ Item {
                     settings: page.overrides,
                     cursor: page.cursorSaved ? { theme: page.cursorTheme, size: page.cursorSize, dotOnly: page.cursorDotOnly } : undefined
                 }, null, 2))
-                if (page.cursorSaved)
+                if (page.cursorSaved) {
                     cursorSh.setText("#!/bin/sh\nhyprctl setcursor \"" + page.effectiveCursorTheme + "\" " + page.cursorSize + "\n")
+                    cursorLua.setText("hl.env(\"XCURSOR_THEME\", \"" + page.effectiveCursorTheme + "\")\n"
+                                      + "hl.env(\"XCURSOR_SIZE\", \"" + page.cursorSize + "\")\n")
+                }
                 devicesLua.setText(page.luaFileText())
             } catch (error) {}
         }
@@ -352,6 +352,13 @@ Item {
     FileView {
         id: cursorSh
         path: page.stateDir + "/cursor.sh"
+        preload: false   // write-only
+    }
+
+    // Read by hyprland.lua at startup so every app (kitty, etc.) inherits the theme.
+    FileView {
+        id: cursorLua
+        path: page.stateDir + "/cursor.lua"
         preload: false   // write-only
     }
 
@@ -907,11 +914,6 @@ Item {
         }
     }
 
-    function cycleKbLayout() {
-        if (kbLayouts.length < 2) return
-        switchKbLayout((activeLayout + 1) % kbLayouts.length)
-    }
-
     // ---------- reset ----------
 
     Process {
@@ -935,7 +937,7 @@ Item {
         cursorSize = 24
         pReset.command = [
             "sh", "-c",
-            "rm -f '" + page.stateDir + "/devices.json' '" + page.stateDir + "/devices.lua' '" + page.stateDir + "/cursor.sh'; hyprctl reload"
+            "rm -f '" + page.stateDir + "/devices.json' '" + page.stateDir + "/devices.lua' '" + page.stateDir + "/cursor.sh' '" + page.stateDir + "/cursor.lua'; hyprctl reload"
         ]
         pReset.running = true
     }
@@ -1541,14 +1543,6 @@ Item {
                                 }
                             }
                         }
-                    }
-
-                    // Keybind hint. Clicking it also cycles to the next layout.
-                    SmallButton {
-                        visible: page.kbLayouts.length > 1
-                        width: 260
-                        label: "SWITCH LAYOUT  (" + page.switchKeybind + ")"
-                        onClicked: page.cycleKbLayout()
                     }
 
                     Divider {}

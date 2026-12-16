@@ -46,6 +46,7 @@ QtObject {
     property real trailLength: 0.5            // seconds until the tail fades out
     property real trailWidth: 8               // px, thickness at the head
     property real trailOpacity: 1.0           // 0.1..1, overall trail opacity
+    property bool trailHideFullscreen: true   // hide the trail while a window is fullscreen
 
     // ---- Background picture (rendered by BackgroundImage.qml) ----
     // All values are persisted to state/hub.json together with the other hub settings.
@@ -101,7 +102,8 @@ QtObject {
         "bgImageEnabled", "bgImagePath", "bgImageOpacity", "bgImageBlur",
         "bgImageFadeTop", "bgImageFadeBottom",
         "bgImageZoom", "bgImagePosX", "bgImagePosY",
-        "trailEnabled", "trailColorMode", "trailColorHex", "trailLength", "trailWidth", "trailOpacity"
+        "trailEnabled", "trailColorMode", "trailColorHex", "trailLength", "trailWidth", "trailOpacity",
+        "trailHideFullscreen"
     ]
     // Snapshot of the code defaults, taken before hub.json is read.
     property var _defaults: ({})
@@ -113,7 +115,7 @@ QtObject {
     // Not touched by RESET (same behaviour as before)
     readonly property var _resetSkip: [
         "bgImagePath", "trailEnabled", "trailColorMode", "trailColorHex",
-        "trailLength", "trailWidth", "trailOpacity"
+        "trailLength", "trailWidth", "trailOpacity", "trailHideFullscreen"
     ]
     function setHub(key, value) {
         if (hubKeys.indexOf(key) < 0) return
@@ -187,6 +189,7 @@ QtObject {
                 if (typeof s.trailLength === "number") root.trailLength = Math.max(0.1, Math.min(1.5, s.trailLength))
                 if (typeof s.trailWidth === "number") root.trailWidth = Math.max(2, Math.min(16, s.trailWidth))
                 if (typeof s.trailOpacity === "number") root.trailOpacity = Math.max(0.1, Math.min(1, s.trailOpacity))
+                if (typeof s.trailHideFullscreen === "boolean") root.trailHideFullscreen = s.trailHideFullscreen
             } catch (e) {
                 console.warn("Theme.qml: malformed hub.json: " + e)
             }

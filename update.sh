@@ -75,6 +75,7 @@ SKIP_PACKAGES=0
 SKIP_THEME=0
 RESTART_SHELL=0
 FORCE_LINK=0
+NO_SNAPSHOT=0
 
 for arg in "$@"; do
     case "$arg" in
@@ -82,6 +83,7 @@ for arg in "$@"; do
         --pull)          PULL=1 ;;
         --skip-packages) SKIP_PACKAGES=1 ;;
         --skip-theme)    SKIP_THEME=1 ;;
+        --no-snapshot)   NO_SNAPSHOT=1 ;;
         --restart-shell) RESTART_SHELL=1 ;;
         --force-link)    FORCE_LINK=1 ;;
         *)
@@ -127,7 +129,17 @@ backup() {   # backup <path> <subpath>
     mkdir -p "$BACKUP_DIR/$(dirname "$2")"
     mv "$1" "$BACKUP_DIR/$2"
 }
+# --------------------------------------------------
+# Snapshot (restore point for ./rollback.sh)
+# --------------------------------------------------
 
+if [[ "$DRY_RUN" -eq 0 && "$NO_SNAPSHOT" -eq 0 \
+      && -z "${DOTFILES_SNAPSHOT_DIR:-}" && -z "${DOTFILES_SKIP_SNAPSHOT:-}" \
+      && -f "$REPO_DIR/rollback.sh" ]]; then
+    # shellcheck source=rollback.sh
+    source "$REPO_DIR/rollback.sh"
+    snapshot_create pre-update || warning "Could not create a snapshot; continuing without one."
+fi
 # --------------------------------------------------
 # Pull (keeps local edits)
 # --------------------------------------------------
@@ -557,4 +569,5 @@ if [[ "${#UNKNOWN_PACKAGES[@]}" -gt 0 ]]; then
 fi
 
 printf '\n'
+[[ -n "${DOTFILES_SNAPSHOT_DIR:-}" ]] && info "Something broke? Undo this update with: $REPO_DIR/rollback.sh"
 success "Update complete."

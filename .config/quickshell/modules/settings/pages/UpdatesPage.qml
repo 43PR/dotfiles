@@ -28,7 +28,8 @@ Item {
     // the updaters reconcile that automatically).
     property int dotfilesBehind: -2
     property int dotfilesAhead: 0
-
+    // ---- Rollback: newest snapshot taken by an updater ("" = none) ----
+    property string lastSnapshot: ""
     // ---- Desktop updater script: "update.sh" | "update2.sh" ----
     property string updater: "update.sh"
 
@@ -48,7 +49,11 @@ Item {
         + "Personal files (fastfetch, cava, rofi config, themes...) are kept."
     readonly property string tipRunButton:
         ""
-
+    readonly property string tipRollback:
+        "Undo last update\n"
+        + "Restores the repo, your config files and links to how they were right before the last "
+        + "update ran, then regenerates the theme. Asks for confirmation first. "
+        + "Installed packages are not removed; they are listed afterwards."
     function countLabel(n) {
         if (n === -2) return "CHECKING…"
         if (n === -1) return "N/A"
@@ -117,12 +122,28 @@ Item {
         + "GIT_TERMINAL_PROMPT=0 timeout 20 git fetch --quiet >/dev/null 2>&1 || { echo -1; exit 0; }; "
         + "git rev-list --left-right --count 'HEAD...@{u}' 2>/dev/null || echo -1"
 
+
+
     // Both updaters pull on their own via --pull and reconcile a diverged repo
     // automatically (update.sh: your changes win; update2.sh: upstream wins,
     // your work is saved to a backup branch/stash).
     function desktopScript() {
         return repoResolve(updater) + "bash ./" + updater + " --pull --restart-shell"
     }
+
+
+    function rollbackScript() {
+        return repoResolve("rollback.sh") + "bash ./rollback.sh --restart-shell"
+    }
+
+    readonly property string snapshotCheckScript:
+        "base=\"${XDG_STATE_HOME:-$HOME/.local/state}/43pr-dotfiles/snapshots\"; "
+        + "for d in $(ls -1dr \"$base\"/[0-9]* 2>/dev/null); do "
+        + "[ \"$(cat \"$d/label\" 2>/dev/null)\" = pre-update ] && { basename \"$d\"; break; }; done"
+
+    // "2026-12-15_23-58-47" -> "2026-12-15 23:58:47"
+    readonly property string lastSnapshotLabel: lastSnapshot === "" ? "NONE YET"
+        : lastSnapshot.replace("_", " ").replace(/-(\d\d)-(\d\d)(-\d+)?$/, ":$1:$2")
 
     // ------------------------------------------------------------------
     // Tooltip (drawn inside the page, no Popup/overlay needed)
@@ -213,6 +234,13 @@ Item {
         }
     }
     Process {
+        id: snapshotCheck
+        command: ["sh", "-c", page.snapshotCheckScript]
+        stdout: StdioCollector {
+            onStreamFinished: page.lastSnapshot = text.trim()
+        }
+    }
+    Process {
         id: dotfilesCheck
         command: ["sh", "-c", page.dotfilesCheckScript]
         stdout: StdioCollector {
@@ -241,6 +269,7 @@ Item {
         pacmanCheck.running = true
         flatpakCheck.running = true
         dotfilesCheck.running = true
+        snapshotCheck.running = true
         helperDetect.running = true     // chains into aurCheck
     }
 
@@ -575,6 +604,25 @@ Item {
                         label: page.dotfilesBehind > 0 ? "UPDATE DESKTOP (" + page.dotfilesBehind + ")" : "UPDATE DESKTOP"
                         buttonEnabled: !runner.running
                         onClicked: page.run("Desktop setup update", page.desktopScript())
+                    }
+                    Column {
+                        width: parent.width; spacing: 8
+
+                        GroupLabel { text: "ROLLBACK" }
+
+                        UpdateRow {
+                            label: "LAST SNAPSHOT"
+                            detail: page.lastSnapshotLabel
+                            showButton: false
+                        }
+
+                        SmallButton {
+                            width: parent.width
+                            label: "UNDO LAST UPDATE"
+                            tip: page.tipRollback
+                            buttonEnabled: page.lastSnapshot !== "" && !runner.running
+                            onClicked: page.run("Rollback", page.rollbackScript())
+                        }
                     }
                 }
 

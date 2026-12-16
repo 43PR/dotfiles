@@ -36,7 +36,16 @@ end)
 
 ---- ENVIRONMENT VARIABLES ----
 
-hl.env("XCURSOR_SIZE", "14")
+hl.env("XCURSOR_SIZE", "24")
+-- Cursor theme/size saved by Quickshell (Settings > Input > Cursor).
+do
+    local f = os.getenv("HOME") .. "/.config/quickshell/state/cursor.lua"
+    local fh = io.open(f, "r")
+    if fh then
+        fh:close()
+        pcall(dofile, f)
+    end
+end
 hl.env("QT_QPA_PLATFORM", "wayland")
 hl.env("MOZ_ENABLE_WAYLAND", "1")
 

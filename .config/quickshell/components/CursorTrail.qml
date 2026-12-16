@@ -4,11 +4,14 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Quickshell.Hyprland
 
 Scope {
     id: root
 
+    property bool fullscreenActive: false
     readonly property bool active: Theme.trailEnabled
+                                   && !(Theme.trailHideFullscreen && fullscreenActive)
     property var points: []          // { x, y, t } in global layout coordinates
     signal repaint()
 
@@ -35,6 +38,33 @@ Scope {
     }
 
     onActiveChanged: if (!active) { points = []; frame.stop() }
+
+    // ---- fullscreen detection (active workspace has a fullscreen window) ----
+    Process {
+        id: fsCheck
+        command: ["hyprctl", "activeworkspace", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { root.fullscreenActive = JSON.parse(text).hasfullscreen === true }
+                catch (error) {}
+            }
+        }
+    }
+    Timer {
+        id: fsDebounce
+        interval: 50
+        onTriggered: if (!fsCheck.running) fsCheck.running = true
+    }
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            const n = event.name
+            if (n === "fullscreen" || n === "workspace" || n === "workspacev2"
+                    || n === "activewindow" || n === "closewindow" || n === "focusedmon")
+                fsDebounce.restart()
+        }
+    }
+    Component.onCompleted: fsDebounce.restart()
 
     // Only prints when the position changed, and polls slowly while the cursor is still.
     Process {
