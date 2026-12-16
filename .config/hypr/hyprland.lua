@@ -32,6 +32,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("~/.config/hypr/scripts/wallpaper-restore.sh")
     hl.exec_cmd("~/.config/hypr/scripts/live-wallpaper-pause.sh")
     hl.exec_cmd("QS_ICON_THEME=Papirus qs")
+    hl.exec_cmd("sleep 3 && ~/.config/quickshell/modules/wallpapers/reactive.sh auto")
 end)
 
 ---- ENVIRONMENT VARIABLES ----

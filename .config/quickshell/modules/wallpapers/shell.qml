@@ -40,11 +40,18 @@ PanelWindow {
         animDuration:       { min: 100,  max: 2000, def: 1000, step: 50,   dec: 0, mult: 1,   unit: " ms" },
         transitionDuration: { min: 0.2,  max: 3,    def: 1,    step: 0.1,  dec: 1, mult: 1,   unit: " s" },
         activeOpacity:      { min: 0.1,  max: 1,    def: 1.0,  step: 0.05, dec: 0, mult: 100, unit: "%" },
-        inactiveOpacity:    { min: 0,    max: 1,    def: 0.8,  step: 0.05, dec: 0, mult: 100, unit: "%" }
+        inactiveOpacity:    { min: 0,    max: 1,    def: 0.8,  step: 0.05, dec: 0, mult: 100, unit: "%" },
+        reactSensitivity:   { min: 0.2,  max: 4,    def: 1.0,  step: 0.1,  dec: 1, mult: 1,   unit: "×" },
+        reactSmoothing:     { min: 0,    max: 1,    def: 0.8,  step: 0.05, dec: 0, mult: 100, unit: "%" },
+        glowAmount:         { min: 0,    max: 1,    def: 0.2,  step: 0.05, dec: 0, mult: 100, unit: "%" },
+        shakeAmount:        { min: 0,    max: 1,    def: 0,    step: 0.05, dec: 0, mult: 100, unit: "%" },
+        bloomAmount:        { min: 0,    max: 1,    def: 0,    step: 0.05, dec: 0, mult: 100, unit: "%" },
+        pulseAmount:        { min: 0,    max: 1,    def: 0.4,  step: 0.05, dec: 0, mult: 100, unit: "%" },
+        dimAmount:          { min: 0,    max: 1,    def: 0.05, step: 0.05, dec: 0, mult: 100, unit: "%" }
     })
     readonly property var numKeys: Object.keys(numSpec)
 
-    readonly property var boolDefaults: ({ shadowEnabled: true })
+    readonly property var boolDefaults: ({ shadowEnabled: true, reactiveEnabled: false })
     readonly property var boolKeys: Object.keys(boolDefaults)
 
     // Wallpaper change transition (passed to commands.sh -> awww)
@@ -127,6 +134,16 @@ PanelWindow {
     property real transitionDuration: numSpec.transitionDuration.def   // seconds, awww transition length
     property bool shadowEnabled: boolDefaults.shadowEnabled
 
+    // Audio reactive wallpaper (rendered by reactive.qml, which reads settings.json)
+    property bool reactiveEnabled: boolDefaults.reactiveEnabled
+    property real reactSensitivity: numSpec.reactSensitivity.def
+    property real reactSmoothing: numSpec.reactSmoothing.def
+    property real glowAmount: numSpec.glowAmount.def
+    property real shakeAmount: numSpec.shakeAmount.def
+    property real bloomAmount: numSpec.bloomAmount.def
+    property real pulseAmount: numSpec.pulseAmount.def
+    property real dimAmount: numSpec.dimAmount.def
+
     // Not in the menu (yet)
     property int speed: 5000
     property color shadowColor: '#000000'
@@ -148,6 +165,7 @@ PanelWindow {
         property int radius: 10
 
         readonly property string fontFamily: "JetBrains Mono"
+        readonly property string iconFont: "Symbols Nerd Font"
         readonly property int animFast: 120
         readonly property int animMed: 220
         readonly property int textSizeSection: 15
@@ -213,6 +231,17 @@ PanelWindow {
     }
 
     // ---- Settings state / helpers ----------------------------------------
+    // ---- Folded menu sections (saved in settings.json as "collapsed": [...]) ----
+    property var collapsedSections: ({})
+    function isCollapsed(name) { return collapsedSections[name] === true }
+    function toggleSection(name) {
+        var c = Object.assign({}, collapsedSections)   // new object, so bindings update
+        if (c[name]) delete c[name]
+        else c[name] = true
+        collapsedSections = c
+        saveState()
+    }
+
     property bool settingsOpen: false
     function openSettings() { settingsOpen = true }
     function closeSettings() { settingsOpen = false }
@@ -270,7 +299,15 @@ PanelWindow {
         return parseFloat(q.toFixed(4))
     }
     function setNumber(key, v) { main[key] = snap(key, v) }
-    function toggleSetting(key) { main[key] = !main[key]; saveState() }
+    function toggleSetting(key) {
+        main[key] = !main[key]
+        saveState()
+        if (key === "reactiveEnabled") applyReactive()
+    }
+    function applyReactive() {
+        Quickshell.execDetached(["bash", Quickshell.shellPath("reactive.sh"),
+            main.reactiveEnabled ? "start" : "stop"])
+    }
 
     function fmtValue(key, v) {
         var s = numSpec[key]
@@ -291,6 +328,7 @@ PanelWindow {
         layoutMode = layoutDefault
         lanes = lanesDefault
         applyResizeLive()
+        applyReactive()
         saveState()
     }
 
@@ -307,6 +345,8 @@ PanelWindow {
         if (Math.abs(menuZoom - 1) > 1e-6) s.menuZoom = menuZoom
         if (panelX >= 0 && panelY >= 0) { s.panelX = panelX; s.panelY = panelY }
         if (wantedCategory !== "") s.category = wantedCategory
+        var folded = Object.keys(collapsedSections)
+        if (folded.length > 0) s.collapsed = folded
         stateFile.setText(JSON.stringify(s))
     }
 
@@ -335,6 +375,11 @@ PanelWindow {
                     main.panelY = s.panelY
                 }
                 if (typeof s.category === "string") main.wantedCategory = s.category
+                if (Array.isArray(s.collapsed)) {
+                    var folded = {}
+                    s.collapsed.forEach(k => { if (typeof k === "string") folded[k] = true })
+                    main.collapsedSections = folded
+                }
                 Qt.callLater(main.refreshCategories)
                 Qt.callLater(panel.place)
             } catch (e) {
@@ -1241,62 +1286,92 @@ PanelWindow {
                     x: 20 * panel.u
                     width: flick.width - 40 * panel.u
 
-                    SectionHeader { text: "Layout" }
-                    ChoiceRow {
-                        label: "Layout direction"
-                        options: main.layoutModes
-                        current: main.layoutMode
-                        onPicked: v => { main.layoutMode = v; main.saveState() }
+                    FoldHeader { section: "layout"; title: "Layout" }
+                    SectionBody {
+                        section: "layout"
+                        ChoiceRow {
+                            label: "Layout direction"
+                            options: main.layoutModes
+                            current: main.layoutMode
+                            onPicked: v => { main.layoutMode = v; main.saveState() }
+                        }
+                        ChoiceRow {
+                            label: main.vertical ? "Columns" : "Rows"
+                            options: ["1", "2"]
+                            current: String(main.lanes)
+                            onPicked: v => { main.lanes = parseInt(v); main.saveState() }
+                        }
+                        SliderRow { key: "globalScale"; label: "Scale" }
+                        SliderRow { key: "tileCount"; label: "Tiles on screen" }
+                        SliderRow { key: "tileWidth"; label: "Tile width" }
+                        SliderRow { key: "tileHeight"; label: "Tile height" }
+                        SliderRow { key: "baseSpacing"; label: "Gap between tiles" }
+                        SliderRow { key: "zoomScale"; label: "Center tile size" }
+                        SliderRow { key: "edgeScale"; label: "Edge tile size" }
+                        SliderRow { key: "sizeCurve"; label: "Size falloff curve" }
                     }
-                    ChoiceRow {
-                        label: main.vertical ? "Columns" : "Rows"
-                        options: ["1", "2"]
-                        current: String(main.lanes)
-                        onPicked: v => { main.lanes = parseInt(v); main.saveState() }
+
+                    FoldHeader { section: "edges"; title: "Edges" }
+                    SectionBody {
+                        section: "edges"
+                        SliderRow { key: "edgeSpacing"; label: "Edge pull-in" }
+                        SliderRow { key: "edgeCurve"; label: "Edge curve" }
                     }
-                    SliderRow { key: "globalScale"; label: "Scale" }
-                    SliderRow { key: "tileCount"; label: "Tiles on screen" }
-                    SliderRow { key: "tileWidth"; label: "Tile width" }
-                    SliderRow { key: "tileHeight"; label: "Tile height" }
-                    SliderRow { key: "baseSpacing"; label: "Gap between tiles" }
-                    SliderRow { key: "zoomScale"; label: "Center tile size" }
-                    SliderRow { key: "edgeScale"; label: "Edge tile size" }
-                    SliderRow { key: "sizeCurve"; label: "Size falloff curve" }
 
-
-                    SectionHeader { text: "Edges" }
-                    SliderRow { key: "edgeSpacing"; label: "Edge pull-in" }
-                    SliderRow { key: "edgeCurve"; label: "Edge curve" }
-
-                    SectionHeader { text: "3D" }
-                    SliderRow { key: "tiltAngle"; label: "Tilt at the edges" }
-                    SliderRow { key: "tiltDepth"; label: "Perspective depth" }
-                    SliderRow { key: "tiltCurve"; label: "Tilt curve" }
-
-                    SectionHeader { text: "Style" }
-                    SliderRow { key: "skewFactor"; label: "Skew" }
-                    SliderRow { key: "parallax"; label: "Parallax" }
-                    SliderRow { key: "activeOpacity"; label: "Selected tile opacity" }
-                    SliderRow { key: "inactiveOpacity"; label: "Other tiles opacity" }
-                    ToggleRow { key: "shadowEnabled"; label: "Shadow" }
-                    SliderRow { key: "shadowOpacity"; label: "Shadow opacity"; enabled: main.shadowEnabled }
-
-                    SectionHeader { text: "Behavior" }
-                    SliderRow { key: "animDuration"; label: "Scroll animation" }
-
-                    SectionHeader { text: "Wallpaper change" }
-                    ChoiceRow {
-                        label: "Transition"
-                        options: main.transitions
-                        current: main.transition
-                        onPicked: v => { main.transition = v; main.saveState() }
+                    FoldHeader { section: "tilt3d"; title: "3D" }
+                    SectionBody {
+                        section: "tilt3d"
+                        SliderRow { key: "tiltAngle"; label: "Tilt at the edges" }
+                        SliderRow { key: "tiltDepth"; label: "Perspective depth" }
+                        SliderRow { key: "tiltCurve"; label: "Tilt curve" }
                     }
-                    SliderRow { key: "transitionDuration"; label: "Transition duration" }
-                    ChoiceRow {
-                        label: "Fit mode"
-                        options: main.resizeModes
-                        current: main.resize
-                        onPicked: v => { main.resize = v; main.saveState(); main.applyResizeLive() }
+
+                    FoldHeader { section: "style"; title: "Style" }
+                    SectionBody {
+                        section: "style"
+                        SliderRow { key: "skewFactor"; label: "Skew" }
+                        SliderRow { key: "parallax"; label: "Parallax" }
+                        SliderRow { key: "activeOpacity"; label: "Selected tile opacity" }
+                        SliderRow { key: "inactiveOpacity"; label: "Other tiles opacity" }
+                        ToggleRow { key: "shadowEnabled"; label: "Shadow" }
+                        SliderRow { key: "shadowOpacity"; label: "Shadow opacity"; enabled: main.shadowEnabled }
+                    }
+
+                    FoldHeader { section: "behavior"; title: "Behavior" }
+                    SectionBody {
+                        section: "behavior"
+                        SliderRow { key: "animDuration"; label: "Scroll animation" }
+                    }
+
+                    FoldHeader { section: "audio"; title: "Audio reactive" }
+                    SectionBody {
+                        section: "audio"
+                        ToggleRow { key: "reactiveEnabled"; label: "Audio reactive wallpaper" }
+                        SliderRow { key: "reactSensitivity"; label: "Sensitivity"; enabled: main.reactiveEnabled }
+                        SliderRow { key: "reactSmoothing"; label: "Smoothing"; enabled: main.reactiveEnabled }
+                        SliderRow { key: "glowAmount"; label: "Glow"; enabled: main.reactiveEnabled }
+                        SliderRow { key: "shakeAmount"; label: "Shake"; enabled: main.reactiveEnabled }
+                        SliderRow { key: "bloomAmount"; label: "Bloom"; enabled: main.reactiveEnabled }
+                        SliderRow { key: "pulseAmount"; label: "Pulse"; enabled: main.reactiveEnabled }
+                        SliderRow { key: "dimAmount"; label: "Dim"; enabled: main.reactiveEnabled }
+                    }
+
+                    FoldHeader { section: "change"; title: "Wallpaper change" }
+                    SectionBody {
+                        section: "change"
+                        ChoiceRow {
+                            label: "Transition"
+                            options: main.transitions
+                            current: main.transition
+                            onPicked: v => { main.transition = v; main.saveState() }
+                        }
+                        SliderRow { key: "transitionDuration"; label: "Transition duration" }
+                        ChoiceRow {
+                            label: "Fit mode"
+                            options: main.resizeModes
+                            current: main.resize
+                            onPicked: v => { main.resize = v; main.saveState(); main.applyResizeLive() }
+                        }
                     }
                 }
             }
@@ -1435,6 +1510,86 @@ PanelWindow {
                 ab.clicked()
             }
         }
+    }
+
+    // Clickable section header with a fold chevron. `section` is the key in collapsedSections.
+    // Keyboard: Space / Enter toggles, Left folds, Right unfolds, Up / Down move focus.
+    component FoldHeader: Item {
+        id: fh
+        property var host: main
+        property string section: ""
+        property string title: ""
+        readonly property real u: host.menuUi
+        readonly property QtObject th: host.th
+        readonly property bool collapsed: host.isCollapsed(section)
+
+        activeFocusOnTab: true
+        width: parent?.width ?? 0
+        height: 32 * u
+
+        onActiveFocusChanged: if (activeFocus) fh.host.ensureVisible(fh, 32 * u)
+
+        Keys.onPressed: function (event) {
+            switch (event.key) {
+            case Qt.Key_Space:
+            case Qt.Key_Return:
+            case Qt.Key_Enter:
+                fh.host.toggleSection(fh.section); break
+            case Qt.Key_Left:
+                if (!fh.collapsed) fh.host.toggleSection(fh.section); break
+            case Qt.Key_Right:
+                if (fh.collapsed) fh.host.toggleSection(fh.section); break
+            case Qt.Key_Down: fh.host.focusStep(fh, true);  break
+            case Qt.Key_Up:   fh.host.focusStep(fh, false); break
+            default: return
+            }
+            event.accepted = true
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.topMargin: 4 * fh.u
+            anchors.leftMargin: -8 * fh.u
+            anchors.rightMargin: -8 * fh.u
+            radius: Math.min(8 * fh.u, fh.th.radius * fh.u)
+            color: "transparent"
+            visible: fh.activeFocus
+            border.width: Math.max(1, Math.round(fh.u))
+            border.color: fh.th.accent
+        }
+
+        SectionHeader { host: fh.host; text: fh.title }
+
+        Text {
+            anchors.right: parent.right
+            anchors.rightMargin: 4 * fh.u
+            anchors.verticalCenter: parent.verticalCenter
+            text: "\uf077"
+            font.family: fh.th.iconFont
+            font.pixelSize: fh.th.textSizeBody * fh.u
+            color: fh.th.textDim
+            rotation: fh.collapsed ? 180 : 0
+            Behavior on rotation { NumberAnimation { duration: fh.th.animFast; easing.type: Easing.OutQuad } }
+        }
+
+        MouseArea {
+            id: foldArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                fh.forceActiveFocus()
+                fh.host.toggleSection(fh.section)
+            }
+        }
+    }
+
+    // Wrapper for a section's controls: takes no space while folded.
+    component SectionBody: Column {
+        property var host: main
+        property string section: ""
+        visible: !host.isCollapsed(section)
+        width: parent?.width ?? 0
     }
 
     component SectionHeader: Item {
