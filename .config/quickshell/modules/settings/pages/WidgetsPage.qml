@@ -63,12 +63,22 @@ Item {
     })
     readonly property var clockDefaults: ({
         showSeconds: true, use24h: true, showAmPm: false, showDate: false, bold: false,
-        clickToHide: false, onTop: true, showOnStartup: false, pinToWorkspace: false,
+        clickToHide: false, onTop: false, showOnStartup: false, pinToWorkspace: false,
         hourSize: 56, minuteSize: 72, secondsSize: 56, dateSize: 18, letterSpacing: 0, lineSpacing: 4, padding: 20,
         cardRadius: 24, bgOpacity: 0, borderOpacity: 0, borderWidth: 1,
         dateFormat: "short", dateOrder: "md", fontFamily: "",
         vertical: true, vertSpacing: -10, hourOpacity: 40, minuteOpacity: 60, secondsOpacity: 40, dateOpacity: 100,
         bgColor: "bg", borderColor: "accent2", hourColor: "text", minuteColor: "text", secondsColor: "text", dateColor: "textDim"
+    })
+    readonly property var vizDefaults: ({
+        style: "ring", vizRotation: 0, mirror: false, roundCaps: true,
+        ringInnerBars: true, innerBarSize: 90,
+        clickToHide: false, onTop: false, showOnStartup: false, pinToWorkspace: false,
+        vizWidth: 680, vizHeight: 100, ringSize: 500, ringInner: 45,
+        barCount: 56, barSpacing: 11, barFps: 30, sensitivity: 100,
+        lineWidth: 1, fillOpacity: 25,
+        padding: 16, cardRadius: 24, vizOpacity: 70, bgOpacity: 0, borderOpacity: 0, borderWidth: 1,
+        vizColor: "accent2", bgColor: "bg", borderColor: "accent2"
     })
     readonly property var shotDefaults: ({
         uiScale: 85, osdWidth: 320, osdHeight: 70, radius: 20, thumbSize: 60, imageRadius: 20,
@@ -216,6 +226,52 @@ Item {
         { k: "hourColor", l: "HOUR" }, { k: "minuteColor", l: "MINUTES" },
         { k: "secondsColor", l: "SECONDS / AM PM" }, { k: "dateColor", l: "DATE", dep: "showDate" }
     ]
+    readonly property var vizToggles: [
+        { k: "mirror", l: "MIRROR" }, { k: "roundCaps", l: "ROUND ENDS" },
+        { k: "clickToHide", l: "CLICK TO HIDE" }, { k: "onTop", l: "ABOVE WINDOWS" },
+        { k: "showOnStartup", l: "SHOW ON STARTUP" }, { k: "pinToWorkspace", l: "PIN TO WORKSPACE" }
+    ]
+    // shown for ring
+    readonly property var vizRingToggles: [
+        { k: "ringInnerBars", l: "INNER BARS" }
+    ]
+    // shown for bars + wave
+    readonly property var vizRectSliders: [
+        { k: "vizWidth", l: "WIDTH", min: 60, max: 1400, step: 10, unit: " px" },
+        { k: "vizHeight", l: "HEIGHT", min: 20, max: 600, step: 5, unit: " px" }
+    ]
+    // shown for ring
+    readonly property var vizRingSliders: [
+        { k: "ringSize", l: "DIAMETER", min: 80, max: 800, step: 10, unit: " px" },
+        { k: "ringInner", l: "INNER RADIUS", min: 10, max: 90, step: 1, unit: "%" },
+        { k: "innerBarSize", l: "INNER BAR LENGTH", min: 10, max: 90, step: 1, unit: "%", dep: "ringInnerBars" }
+    ]
+    // shown for bars + ring
+    readonly property var vizBarSliders: [
+        { k: "barSpacing", l: "BAR SPACING", min: 0, max: 30, step: 1, unit: " px" }
+    ]
+    // shown for wave
+    readonly property var vizWaveSliders: [
+        { k: "lineWidth", l: "LINE THICKNESS", min: 1, max: 12, step: 1, unit: " px" },
+        { k: "fillOpacity", l: "FILL", min: 0, max: 100, step: 5, unit: "%" }
+    ]
+    readonly property var vizCommonSliders: [
+        { k: "barCount", l: "BARS / POINTS", min: 4, max: 128, step: 2, unit: "" },
+        { k: "sensitivity", l: "SENSITIVITY", min: 20, max: 300, step: 10, unit: "%" },
+        { k: "barFps", l: "FRAME RATE", min: 5, max: 144, step: 5, unit: " fps" },
+        { k: "padding", l: "PADDING", min: 0, max: 80, step: 2, unit: " px" },
+        { k: "cardRadius", l: "CORNER RADIUS", min: 0, max: 80, step: 2, unit: " px" },
+        { k: "borderWidth", l: "BORDER WIDTH", min: 0, max: 4, step: 1, unit: " px" }
+    ]
+    readonly property var vizOpacitySliders: [
+        { k: "vizOpacity", l: "VISUALIZER", min: 0, max: 100, step: 5, unit: "%" },
+        { k: "bgOpacity", l: "BACKGROUND", min: 0, max: 100, step: 5, unit: "%" },
+        { k: "borderOpacity", l: "BORDER", min: 0, max: 100, step: 1, unit: "%", dep: "borderWidth" }
+    ]
+    readonly property var vizColors: [
+        { k: "vizColor", l: "VISUALIZER" }, { k: "bgColor", l: "BACKGROUND" },
+        { k: "borderColor", l: "BORDER", dep: "borderWidth" }
+    ]
     // Clock font choices (exact family names, see: fc-list : family | sort -u).
     // "" = follow the global font. Add or remove entries as you like.
     // all fonts we would like to offer; only the installed ones are shown
@@ -297,6 +353,7 @@ Item {
     Store { id: media; path: page.stateDir + "/mediaosd-state.json";  defaults: page.mediaDefaults }
     Store { id: lyrics; path: page.stateDir + "/lyricsosd-state.json"; defaults: page.lyricsDefaults }
     Store { id: clock; path: page.stateDir + "/clockosd-state.json"; defaults: page.clockDefaults }
+    Store { id: viz; path: page.stateDir + "/visualizerosd-state.json"; defaults: page.vizDefaults }
     Store { id: shot; path: page.stateDir + "/screenshotosd-state.json"; defaults: page.shotDefaults }
     Store { id: notif; path: page.stateDir + "/notifications-state.json"; defaults: page.notifDefaults }
 
@@ -325,6 +382,7 @@ Item {
     property bool mediaPreviewOn: false     // media and lyrics are independent pins
     property bool lyricsPreviewOn: false
     property bool clockPreviewOn: false
+    property bool vizPreviewOn: false
     function stopPreview() {
         if (previewing === "") return
         const t = previewing.split(":")[0]
@@ -332,12 +390,14 @@ Item {
         Quickshell.execDetached(["qs", "ipc", "call", t, "previewOff"])
     }
     function togglePreview(target, kind) {
-        if (target === "mediaosd" || target === "lyrics" || target === "clock") {
+        if (target === "mediaosd" || target === "lyrics" || target === "clock" || target === "visualizer") {
             const on = target === "mediaosd" ? !mediaPreviewOn
-                     : target === "lyrics" ? !lyricsPreviewOn : !clockPreviewOn
+                     : target === "lyrics" ? !lyricsPreviewOn
+                     : target === "clock" ? !clockPreviewOn : !vizPreviewOn
             if (target === "mediaosd") mediaPreviewOn = on
             else if (target === "lyrics") lyricsPreviewOn = on
-            else clockPreviewOn = on
+            else if (target === "clock") clockPreviewOn = on
+            else vizPreviewOn = on
             Quickshell.execDetached(on ? ["qs", "ipc", "call", target, "preview", kind]
                                        : ["qs", "ipc", "call", target, "previewOff"])
             return
@@ -943,6 +1003,67 @@ Item {
                             width: parent.cellWidth; label: "RESET ALL"
                             buttonEnabled: clock.modified
                             onClicked: clock.resetAll()
+                        }
+                    }
+                }
+            }
+            // ---------------- VISUALIZER ----------------
+            Column {
+                id: secViz
+                width: parent.width; spacing: 6
+                topPadding: 2
+
+                SectionHeader { title: "VISUALIZER"; key: "visualizer" }
+
+                Card {
+                    SmallButton {
+                        width: parent.width
+                        label: page.vizPreviewOn ? "■ STOP PREVIEW" : "▶ PREVIEW"
+                        current: page.vizPreviewOn
+                        onClicked: page.togglePreview("visualizer", "viz")
+                    }
+
+                    Note { text: "Audio visualizer (needs cava). Drag it to move it, right-click for these settings. Toggle it with: qs ipc call visualizer toggle" }
+
+                    GroupLabel { text: "STYLE" }
+                    CycleChoice {
+                        width: parent.width
+                        label: "STYLE"
+                        options: ["bars", "wave", "ring"]
+                        labels: ({ bars: "BARS", wave: "WAVE", ring: "RING" })
+                        current: viz.val("style")
+                        onPicked: v => viz.set("style", v)
+                    }
+                    ToggleGrid { store: viz; specs: page.vizToggles }
+
+                    Divider {}
+                    GroupLabel { text: "SIZE & SHAPE" }
+                    SliderGrid { visible: viz.val("style") !== "ring"; store: viz; specs: page.vizRectSliders }
+                    ToggleGrid { visible: viz.val("style") === "ring"; store: viz; specs: page.vizRingToggles }
+                    SliderGrid { visible: viz.val("style") === "ring"; store: viz; specs: page.vizRingSliders }
+                    SliderGrid { visible: viz.val("style") !== "wave"; store: viz; specs: page.vizBarSliders }
+                    SliderGrid { visible: viz.val("style") === "wave"; store: viz; specs: page.vizWaveSliders }
+                    SliderGrid { store: viz; specs: page.vizCommonSliders }
+
+                    Divider {}
+                    SubHeader { title: "OPACITY"; key: "vizOpacity" }
+                    SliderGrid { visible: !page.isCollapsed("vizOpacity"); store: viz; specs: page.vizOpacitySliders }
+
+                    Divider {}
+                    SubHeader { title: "COLORS"; key: "vizColors" }
+                    ColorGrid { visible: !page.isCollapsed("vizColors"); store: viz; specs: page.vizColors }
+
+                    Divider {}
+                    Cols {
+                        cols: 2
+                        SmallButton {
+                            width: parent.cellWidth; label: "RESET POSITION"
+                            onClicked: viz.setMany({ offsetX: 0, offsetY: 0, vizRotation: 0 })
+                        }
+                        SmallButton {
+                            width: parent.cellWidth; label: "RESET ALL"
+                            buttonEnabled: viz.modified
+                            onClicked: viz.resetAll()
                         }
                     }
                 }

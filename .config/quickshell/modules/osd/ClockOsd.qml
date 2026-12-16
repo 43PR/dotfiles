@@ -37,7 +37,7 @@ Scope {
 
     // ---- behaviour --------------------------------------------------------------
     property bool clickToHide: false
-    property bool onTop: true            // above windows (off = below windows, desktop style)
+    property bool onTop: false           // above windows (off = below windows, desktop style)
     property bool showOnStartup: false
     property bool pinToWorkspace: false  // pin button turns the card into a real window
 

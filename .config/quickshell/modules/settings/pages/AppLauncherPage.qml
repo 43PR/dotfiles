@@ -35,10 +35,10 @@ Item {
     readonly property var startModeLabels: ({ apps: "APPS", clipboard: "CLIPBOARD", opacity: "OPACITY", calc: "CALC" })
     readonly property var matchModes: ["prefix", "words", "contains", "fuzzy"]
     readonly property var matchLabels: ({ prefix: "PREFIX", words: "WORD START", contains: "CONTAINS", fuzzy: "FUZZY" })
-    readonly property var sortModes: ["recent", "alpha", "none"]
+    readonly property var sortModes: ["recent", "frequent", "alpha", "none"]
     readonly property var iconColorModes: ["original", "accent"]
     readonly property var iconColorLabels: ({ original: "ORIGINAL", accent: "ACCENT" })
-    readonly property var sortLabels: ({ recent: "LATEST OPENED", alpha: "A-Z", none: "DESKTOP ORDER" })
+    readonly property var sortLabels: ({ recent: "LATEST OPENED", frequent: "MOST OPENED", alpha: "A-Z", none: "DESKTOP ORDER" })
     readonly property var roundModes: ["round", "floor", "ceil", "trunc"]
     readonly property var roundLabels: ({ round: "NEAREST", floor: "DOWN", ceil: "UP", trunc: "TOWARD ZERO" })
 

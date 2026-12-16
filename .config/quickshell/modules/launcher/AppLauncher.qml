@@ -416,6 +416,11 @@ Scope {
             return out.sort((x, y) => x.g - y.g || x.r - y.r
                 || (history[y.payload.id] ?? 0) - (history[x.payload.id] ?? 0)
                 || (x.lower < y.lower ? -1 : x.lower > y.lower ? 1 : 0));
+        if (cfg.sortMode === "frequent")
+            return out.sort((x, y) => x.g - y.g || x.r - y.r
+                || (counts[y.payload.id] ?? 0) - (counts[x.payload.id] ?? 0)
+                || (history[y.payload.id] ?? 0) - (history[x.payload.id] ?? 0)
+                || (x.lower < y.lower ? -1 : x.lower > y.lower ? 1 : 0));
         if (cfg.sortMode === "none") return out.sort((x, y) => x.g - y.g || x.r - y.r);
         return out.sort((x, y) => x.g - y.g || x.r - y.r || (x.lower < y.lower ? -1 : x.lower > y.lower ? 1 : 0));
     }
@@ -433,6 +438,13 @@ Scope {
         id: histFile
         path: Quickshell.env("HOME") + "/.config/quickshell/state/launcher-history.json"; printErrors: false
         onLoaded: { try { root.history = JSON.parse(text()); } catch (e) {} }
+    }
+    // how many times each app was opened (id -> count)
+    property var counts: ({})
+    FileView {
+        id: countsFile
+        path: Quickshell.env("HOME") + "/.config/quickshell/state/launcher-counts.json"; printErrors: false
+        onLoaded: { try { root.counts = JSON.parse(text()); } catch (e) {} }
     }
     property var clipItems: []
     property bool clipOk: true
@@ -510,6 +522,10 @@ Scope {
             h[it.payload.id] = Date.now();
             history = h;
             histFile.setText(JSON.stringify(h));
+            const cn = Object.assign({}, counts);
+            cn[it.payload.id] = (cn[it.payload.id] ?? 0) + 1;
+            counts = cn;
+            countsFile.setText(JSON.stringify(cn));
             if (it.payload.runInTerminal) {
                 // Terminal=true apps (btop, htop, ncdu...) need a terminal to run in
                 Quickshell.execDetached(["sh", "-c",

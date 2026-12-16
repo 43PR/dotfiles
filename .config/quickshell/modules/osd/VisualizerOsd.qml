@@ -1,0 +1,647 @@
+import qs.modules.osd
+import qs.components
+import Quickshell
+import Quickshell.Wayland
+import Quickshell.Hyprland
+import Quickshell.Io
+import QtQuick
+
+// Audio visualizer card: three styles (bars, wave, ring). Same structure as ClockOsd.qml.
+// Audio data comes from cava (same setup as MediaOsd.qml, separate config file).
+//
+//   qs ipc call visualizer toggle      (also: show / hide / pin)
+//
+// Card: drag to move, click to hide (optional), right-click opens the Widgets page.
+// Look is edited from the Widgets page, which writes
+//   ~/.config/quickshell/state/visualizerosd-state.json
+//
+// Hook-up: add `VisualizerOsd {}` to shell.qml next to `ClockOsd {}`.
+Scope {
+    id: root
+
+    // ---- style -------------------------------------------------------------------
+    property string style: "ring"        // bars | wave | ring
+    property bool mirror: false          // bars/wave: grow from the centre line, ring: left/right symmetric
+    property bool roundCaps: true        // rounded bar ends
+    property real vizRotation: 0         // degrees, set with the rotate button
+    property bool rotating: false
+
+    // ---- behaviour ---------------------------------------------------------------
+    property bool clickToHide: false
+    property bool onTop: false           // false = below windows (desktop style)
+    property bool showOnStartup: false
+    property bool pinToWorkspace: false
+
+    // ---- look --------------------------------------------------------------------
+    property int vizWidth: 680           // bars / wave
+    property int vizHeight: 100          // bars / wave
+    property int ringSize: 500           // ring diameter
+    property int ringInner: 45           // ring: inner radius in % of the outer radius
+    property bool ringInnerBars: true    // ring: second set of bars pointing inward
+    property int innerBarSize: 90        // ring: inner bar max length, % of the inner radius
+    property int barCount: 56
+    property int barSpacing: 11          // bars / ring
+    property int barFps: 30
+    property int sensitivity: 100
+    property int lineWidth: 1            // wave line thickness
+    property int fillOpacity: 25         // wave fill (0 = no fill)
+    property int padding: 16
+    property int cardRadius: 24
+    property int vizOpacity: 70
+    property int bgOpacity: 0
+    property int borderOpacity: 0
+    property int borderWidth: 1
+
+    property string vizColor: "accent2"
+    property string bgColor: "bg"
+    property string borderColor: "accent2"
+
+    // ---- position (drag offset from the screen centre) ---------------------------
+    property real offsetX: 0
+    property real offsetY: 0
+    property bool dragging: false
+    property real winW: 0
+    property real winH: 0
+    readonly property int keepVisible: 40
+
+    // ---- state -------------------------------------------------------------------
+    property bool shown: false
+    property bool wasShown: false
+    property bool initDone: false
+    property bool pinned: false
+    property bool previewing: false
+    property bool windowPinned: false
+    property real cardW: 200
+    property real cardH: 100
+    property Item windowHost: null
+    readonly property bool pinnedHere: pinned || windowPinned
+
+    onPinToWorkspaceChanged: { pinned = false; windowPinned = false }
+
+    function togglePinned() {
+        if (windowPinned) {
+            windowPinned = false
+            if (previewing) shown = wasShown
+        } else if (pinToWorkspace) {
+            windowPinned = true
+        } else {
+            pinned = !pinned
+            if (!pinned && previewing) shown = wasShown
+        }
+    }
+
+    readonly property var colorChoices: ["text", "textDim", "accent", "accent2", "bg", "black", "white"]
+    readonly property var styleChoices: ["bars", "wave", "ring"]
+
+    function themeColor(id) {
+        switch (id) {
+        case "text":    return Theme.text
+        case "textDim": return Theme.textDim
+        case "accent":  return Theme.accent
+        case "accent2": return Theme.accent2 !== undefined ? Theme.accent2 : Theme.accent
+        case "bg":      return Theme.bg
+        case "black":   return Qt.rgba(0, 0, 0, 1)
+        case "white":   return Qt.rgba(1, 1, 1, 1)
+        }
+        return Theme.text
+    }
+    function solid(c, pct) { return Qt.rgba(c.r, c.g, c.b, Math.max(0, Math.min(1, pct / 100))) }
+    function fade(c, pct) { return Qt.rgba(c.r, c.g, c.b, c.a * Math.max(0, Math.min(1, pct / 100))) }
+    // CSS colour string for the canvas
+    function css(c, a) {
+        return "rgba(" + Math.round(c.r * 255) + "," + Math.round(c.g * 255) + ","
+               + Math.round(c.b * 255) + "," + (c.a * Math.max(0, Math.min(1, a))) + ")"
+    }
+
+    // smooth curve through points (quadratic through the midpoints)
+    function traceCurve(ctx, pts, first) {
+        if (pts.length < 2) return
+        if (first) ctx.moveTo(pts[0].x, pts[0].y); else ctx.lineTo(pts[0].x, pts[0].y)
+        for (var i = 1; i < pts.length - 1; i++) {
+            var mx = (pts[i].x + pts[i + 1].x) / 2
+            var my = (pts[i].y + pts[i + 1].y) / 2
+            ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my)
+        }
+        var last = pts[pts.length - 1]
+        ctx.lineTo(last.x, last.y)
+    }
+
+    // ---- saved settings (written by the Widgets page) ----------------------------
+    readonly property var numSpec: ({
+        vizWidth:      { min: 60, max: 1400, def: 680 },
+        vizHeight:     { min: 20, max: 600,  def: 100 },
+        ringSize:      { min: 80, max: 800,  def: 500 },
+        ringInner:     { min: 10, max: 90,   def: 45 },
+        innerBarSize:  { min: 10, max: 90,   def: 90 },
+        barCount:      { min: 4,  max: 128,  def: 56 },
+        barSpacing:    { min: 0,  max: 30,   def: 11 },
+        barFps:        { min: 5,  max: 144,  def: 30 },
+        sensitivity:   { min: 20, max: 300,  def: 100 },
+        lineWidth:     { min: 1,  max: 12,   def: 1 },
+        fillOpacity:   { min: 0,  max: 100,  def: 25 },
+        padding:       { min: 0,  max: 80,   def: 16 },
+        cardRadius:    { min: 0,  max: 80,   def: 24 },
+        vizOpacity:    { min: 0,  max: 100,  def: 70 },
+        bgOpacity:     { min: 0,  max: 100,  def: 0 },
+        borderOpacity: { min: 0,  max: 100,  def: 0 },
+        borderWidth:   { min: 0,  max: 4,    def: 1 }
+    })
+    readonly property var boolKeys: ["mirror", "roundCaps", "ringInnerBars", "clickToHide", "onTop", "showOnStartup", "pinToWorkspace"]
+    readonly property var colorKeys: ["vizColor", "bgColor", "borderColor"]
+
+    FileView {
+        id: stateFile
+        path: Quickshell.env("HOME") + "/.config/quickshell/state/visualizerosd-state.json"
+        printErrors: false
+        watchChanges: true
+        onFileChanged: { if (!root.dragging && !root.rotating) reload() }
+
+        onLoaded: {
+            try {
+                var s = JSON.parse(stateFile.text())
+                if (typeof s.offsetX === "number") root.offsetX = s.offsetX
+                if (typeof s.offsetY === "number") root.offsetY = s.offsetY
+                Object.keys(root.numSpec).forEach(function (k) {
+                    if (typeof s[k] === "number")
+                        root[k] = Math.max(root.numSpec[k].min, Math.min(root.numSpec[k].max, Math.round(s[k])))
+                })
+                root.boolKeys.forEach(function (k) { if (typeof s[k] === "boolean") root[k] = s[k] })
+                root.colorKeys.forEach(function (k) {
+                    if (typeof s[k] === "string" && root.colorChoices.indexOf(s[k]) >= 0) root[k] = s[k]
+                })
+                if (typeof s.style === "string" && root.styleChoices.indexOf(s.style) >= 0) root.style = s.style
+                if (typeof s.vizRotation === "number") root.vizRotation = s.vizRotation
+            } catch (e) {
+                console.warn("visualizerosd: could not read saved state:", e)
+            }
+            if (!root.initDone) {
+                root.initDone = true
+                if (root.showOnStartup) root.shown = true
+            }
+        }
+    }
+
+    // ---- dragging ----------------------------------------------------------------
+    function setPosition(x, y, w, h) {
+        var nx = x, ny = y
+        if (winW > 0 && winH > 0) {
+            nx = Math.max(keepVisible - winW / 2 - w / 2, Math.min(winW / 2 - keepVisible + w / 2, x))
+            ny = Math.max(keepVisible - winH / 2 - h / 2, Math.min(winH / 2 - keepVisible + h / 2, y))
+        }
+        offsetX = nx; offsetY = ny
+    }
+
+    function savePosition() {
+        var s = {}
+        try { s = JSON.parse(stateFile.text()) } catch (e) {}
+        s.offsetX = Math.round(offsetX)
+        s.offsetY = Math.round(offsetY)
+        s.vizRotation = Math.round(vizRotation * 10) / 10
+        stateFile.setText(JSON.stringify(s, null, 2))
+    }
+
+    function openSettings() {
+        Quickshell.execDetached(["qs", "ipc", "call", "settings", "widgets"])
+    }
+
+    onShownChanged: {
+        if (!shown) {
+            pinned = false; windowPinned = false; dragging = false; rotating = false; previewing = false
+            levels = []
+        }
+    }
+
+    // ---- IPC ---------------------------------------------------------------------
+    IpcHandler {
+        target: "visualizer"
+        function toggle(): void { root.shown = !root.shown }
+        function show(): void { root.shown = true }
+        function hide(): void { root.shown = false }
+        function pin(): void { if (root.shown) root.togglePinned() }
+        function preview(kind: string): void {
+            if (!root.previewing) root.wasShown = root.shown
+            root.shown = true
+            root.previewing = true
+            if (root.pinToWorkspace) root.windowPinned = true
+            else root.pinned = true
+        }
+        function previewOff(): void {
+            root.windowPinned = false
+            root.pinned = false
+            root.previewing = false
+            root.shown = root.wasShown
+        }
+    }
+
+    // ---- audio levels (cava) -----------------------------------------------------
+    property var levels: []              // 0-100 per bar
+    property bool cavaPaused: false
+
+    Timer { id: cavaResume; interval: 350; onTriggered: root.cavaPaused = false }
+
+    function restartCava() {
+        if (cavaProcess.running) { cavaPaused = true; cavaResume.restart() }
+    }
+    onBarCountChanged: restartCava()
+    onBarFpsChanged: restartCava()
+
+    Process {
+        id: cavaProcess
+        running: root.shown && !root.cavaPaused
+
+        command: [
+            "sh", "-c",
+            "printf '%s\\n' " +
+            "'[general]' 'bars = " + root.barCount + "' 'framerate = " + root.barFps + "' " +
+            "'[input]' 'method = pipewire' " +
+            "'[output]' 'method = raw' 'raw_target = /dev/stdout' " +
+            "'data_format = ascii' 'ascii_max_range = 100' " +
+            "'bar_delimiter = 59' 'frame_delimiter = 10' " +
+            "> /tmp/quickshell-cava-viz.conf && exec cava -p /tmp/quickshell-cava-viz.conf"
+        ]
+
+        stdout: SplitParser {
+            onRead: data => {
+                var parts = data.split(";"), n = root.barCount, out = new Array(n)
+                for (var i = 0; i < n; i++) out[i] = parseInt(parts[i]) || 0
+                root.levels = out
+            }
+        }
+    }
+
+    // ---- overlay window: only exists while shown ---------------------------------
+    LazyLoader {
+        active: root.shown
+
+        PanelWindow {
+            id: win
+
+            anchors { top: true; bottom: true; left: true; right: true }
+            color: "transparent"
+            exclusionMode: ExclusionMode.Ignore
+
+            WlrLayershell.layer: root.onTop ? WlrLayer.Top : WlrLayer.Bottom
+            WlrLayershell.namespace: "visualizerosd"
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+            mask: Region {
+                Region { item: root.windowPinned ? null : card }
+                Region { item: (root.dragging || root.rotating) ? scene : null }
+            }
+
+            onWidthChanged: root.winW = width
+            onHeightChanged: root.winH = height
+            Component.onCompleted: { root.winW = width; root.winH = height }
+
+            Binding { target: root; property: "cardW"; value: card.width }
+            Binding { target: root; property: "cardH"; value: card.height }
+
+            Item {
+                id: scene
+                anchors.fill: parent
+
+                Rectangle {
+                    id: card
+                    parent: root.windowPinned && root.windowHost ? root.windowHost : scene
+
+                    readonly property real contentW: root.style === "ring" ? root.ringSize : root.vizWidth
+                    readonly property real contentH: root.style === "ring" ? root.ringSize : root.vizHeight
+
+                    width: contentW + root.padding * 2
+                    height: contentH + root.padding * 2
+                    x: root.windowPinned ? 0 : (scene.width - width) / 2 + root.offsetX
+                    y: root.windowPinned ? 0 : (scene.height - height) / 2 + root.offsetY
+                    radius: root.cardRadius
+                    color: root.solid(root.themeColor(root.bgColor), root.bgOpacity)
+                    border.width: root.borderWidth
+                    border.color: root.fade(root.themeColor(root.borderColor), root.borderOpacity)
+
+                    HoverHandler { id: cardHover }
+
+                    // drag to move, click to hide (optional), right-click opens settings
+                    MouseArea {
+                        id: da
+                        anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+
+                        property real pressX: 0; property real pressY: 0
+                        property real startX: 0; property real startY: 0
+                        property bool moved: false
+
+                        function finish() {
+                            if (!root.dragging) return
+                            root.dragging = false
+                            if (moved) root.savePosition()
+                        }
+
+                        onPressed: mouse => {
+                            if (mouse.button === Qt.RightButton) {
+                                root.openSettings()
+                                return
+                            }
+                            if (root.windowPinned) {
+                                var w = da.Window.window
+                                if (w) w.startSystemMove()
+                                return
+                            }
+                            var p = da.mapToItem(scene, mouse.x, mouse.y)
+                            pressX = p.x; pressY = p.y
+                            startX = root.offsetX; startY = root.offsetY
+                            moved = false
+                            root.dragging = true
+                        }
+                        onPositionChanged: mouse => {
+                            if (!root.dragging) return
+                            var p = da.mapToItem(scene, mouse.x, mouse.y)
+                            var dx = p.x - pressX, dy = p.y - pressY
+                            if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return
+                            moved = true
+                            root.setPosition(startX + dx, startY + dy, card.width, card.height)
+                        }
+                        onReleased: mouse => {
+                            var wasClick = !moved && mouse.button === Qt.LeftButton
+                            finish()
+                            if (wasClick && root.clickToHide && !root.pinnedHere) root.shown = false
+                        }
+                        onCanceled: finish()
+                    }
+
+                    // ---- the visualizer: one canvas, three styles ----
+                    Canvas {
+                        id: canvas
+                        anchors.centerIn: parent
+                        width: card.contentW
+                        height: card.contentH
+                        rotation: root.vizRotation
+
+                        // anything that changes the picture goes in here
+                        readonly property string paintKey: [
+                            root.style, root.barCount, root.barSpacing, root.lineWidth, root.fillOpacity,
+                            root.sensitivity, root.mirror, root.roundCaps, root.ringInner,
+                            root.ringInnerBars, root.innerBarSize,
+                            root.css(root.themeColor(root.vizColor), root.vizOpacity / 100),
+                            width, height
+                        ].join("|")
+                        onPaintKeyChanged: requestPaint()
+
+                        Connections {
+                            target: root
+                            function onLevelsChanged() { canvas.requestPaint() }
+                        }
+
+                        onPaint: {
+                            var ctx = getContext("2d")
+                            ctx.clearRect(0, 0, width, height)
+                            var n = root.barCount
+                            if (n < 2 || width < 2 || height < 2) return
+
+                            var W = width, H = height
+                            var k = root.sensitivity / 100
+                            var lv = root.levels
+                            var round = root.roundCaps
+                            var base = root.themeColor(root.vizColor)
+                            var col = root.css(base, root.vizOpacity / 100)
+                            var fillCol = root.css(base, root.vizOpacity / 100 * root.fillOpacity / 100)
+
+                            function lvl(i) { return Math.max(0, Math.min(1, (lv[i] || 0) / 100 * k)) }
+
+                            ctx.strokeStyle = col
+                            ctx.fillStyle = fillCol
+                            ctx.lineCap = round ? "round" : "butt"
+                            ctx.lineJoin = "round"
+
+                            if (root.style === "bars") {
+                                var gap = root.barSpacing
+                                var bw = Math.max(1, (W - gap * (n - 1)) / n)
+                                var cap = round ? bw / 2 : 0
+                                ctx.lineWidth = bw
+                                ctx.beginPath()
+                                for (var i = 0; i < n; i++) {
+                                    var x = i * (bw + gap) + bw / 2
+                                    var vis = Math.min(H, Math.max(round ? bw : 2, lvl(i) * H))
+                                    var len = Math.max(0.01, vis - 2 * cap)
+                                    var yTop, yBot
+                                    if (root.mirror) { yTop = H / 2 - len / 2; yBot = H / 2 + len / 2 }
+                                    else { yBot = H - cap; yTop = yBot - len }
+                                    ctx.moveTo(x, yTop)
+                                    ctx.lineTo(x, yBot)
+                                }
+                                ctx.stroke()
+
+                            } else if (root.style === "wave") {
+                                var pad = root.lineWidth / 2
+                                var step = W / (n - 1)
+                                var up = [], dn = []
+                                for (var j = 0; j < n; j++) {
+                                    var l = lvl(j)
+                                    var px = j * step
+                                    if (root.mirror) {
+                                        var hh = l * (H / 2 - pad)
+                                        up.push({ x: px, y: H / 2 - hh })
+                                        dn.push({ x: px, y: H / 2 + hh })
+                                    } else {
+                                        up.push({ x: px, y: H - pad - l * (H - 2 * pad) })
+                                    }
+                                }
+                                if (root.fillOpacity > 0) {
+                                    ctx.beginPath()
+                                    root.traceCurve(ctx, up, true)
+                                    if (root.mirror) root.traceCurve(ctx, dn.slice().reverse(), false)
+                                    else { ctx.lineTo(W, H); ctx.lineTo(0, H) }
+                                    ctx.closePath()
+                                    ctx.fill()
+                                }
+                                ctx.lineWidth = root.lineWidth
+                                ctx.beginPath()
+                                root.traceCurve(ctx, up, true)
+                                ctx.stroke()
+                                if (root.mirror) {
+                                    ctx.beginPath()
+                                    root.traceCurve(ctx, dn, true)
+                                    ctx.stroke()
+                                }
+
+                            } else {
+                                // ring: bars pointing outward from an inner circle
+                                var cx = W / 2, cy = H / 2
+                                var R = Math.min(W, H) / 2
+                                var r0 = R * root.ringInner / 100
+                                var avail = R - r0
+                                var bwr = Math.max(1, 2 * Math.PI * r0 / n - root.barSpacing)
+                                var capR = round ? bwr / 2 : 0
+                                ctx.lineWidth = bwr
+                                ctx.beginPath()
+                                for (var m = 0; m < n; m++) {
+                                    var t = m / n
+                                    var sym = t < 0.5 ? t * 2 : (1 - t) * 2
+                                    var li = Math.min(n - 1, Math.round(sym * (n - 1)))
+                                    var rv = Math.min(avail, Math.max(round ? bwr : 2, lvl(li) * avail))
+                                    var ang = -Math.PI / 2 + t * 2 * Math.PI
+                                    var rs = r0 + capR
+                                    var re = Math.max(rs + 0.01, r0 + rv - capR)
+                                    ctx.moveTo(cx + Math.cos(ang) * rs, cy + Math.sin(ang) * rs)
+                                    ctx.lineTo(cx + Math.cos(ang) * re, cy + Math.sin(ang) * re)
+                                }
+                                ctx.stroke()
+
+                                // inner bars: start just inside the inner circle, point toward the centre
+                                if (root.ringInnerBars) {
+                                    var baseIn = Math.max(2, r0 - root.barSpacing)
+                                    var availIn = baseIn * root.innerBarSize / 100
+                                    // width is sized for the tip so neighbouring bars never overlap
+                                    var bwi = Math.max(1, 2 * Math.PI * (baseIn - availIn) / n - root.barSpacing)
+                                    var capI = round ? bwi / 2 : 0
+                                    ctx.lineWidth = bwi
+                                    ctx.beginPath()
+                                    for (var q = 0; q < n; q++) {
+                                        var tq = q / n
+                                        var symq = tq < 0.5 ? tq * 2 : (1 - tq) * 2
+                                        var lq = Math.min(n - 1, Math.round(symq * (n - 1)))
+                                        var rq = Math.min(availIn, Math.max(round ? bwi : 2, lvl(lq) * availIn))
+                                        var aq = -Math.PI / 2 + tq * 2 * Math.PI
+                                        var rs2 = baseIn - capI
+                                        var re2 = Math.min(rs2 - 0.01, baseIn - rq + capI)
+                                        ctx.moveTo(cx + Math.cos(aq) * rs2, cy + Math.sin(aq) * rs2)
+                                        ctx.lineTo(cx + Math.cos(aq) * re2, cy + Math.sin(aq) * re2)
+                                    }
+                                    ctx.stroke()
+                                }
+                            }
+                        }
+                    }
+
+                    // rotate button (top left): hold it and move the cursor around the card centre
+                    Rectangle {
+                        z: 10
+                        anchors { top: parent.top; left: parent.left; margins: 6 }
+                        width: 22; height: 22; radius: 7
+                        color: root.rotating ? Theme.alpha(Theme.accent, 0.18)
+                             : rotArea.containsMouse ? Theme.alpha(Theme.text, 0.12)
+                             : "transparent"
+                        opacity: (cardHover.hovered || root.rotating)
+                                 ? (rotArea.containsMouse || root.rotating ? 1 : 0.6) : 0
+                        visible: opacity > 0
+                        Behavior on opacity { NumberAnimation { duration: 120 } }
+                        Behavior on color { ColorAnimation { duration: 120 } }
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "\uDB81\uDC67"
+                            font.family: "Symbols Nerd Font"
+                            font.pixelSize: 14
+                            font.bold: true
+                            color: root.rotating ? Theme.accent : (rotArea.containsMouse ? Theme.text : Theme.textDim)
+                        }
+
+                        MouseArea {
+                            id: rotArea
+                            property real startAngle: 0
+                            property real startRot: 0
+
+                            // cursor angle around the card centre, in degrees
+                            function angleAt(mouse) {
+                                var p = rotArea.mapToItem(card, mouse.x, mouse.y)
+                                return Math.atan2(p.y - card.height / 2, p.x - card.width / 2) * 180 / Math.PI
+                            }
+
+                            anchors.fill: parent
+                            anchors.margins: -3
+                            hoverEnabled: true
+                            preventStealing: true
+                            cursorShape: root.rotating ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+
+                            onPressed: mouse => {
+                                startAngle = angleAt(mouse)
+                                startRot = root.vizRotation
+                                root.rotating = true
+                            }
+                            onPositionChanged: mouse => {
+                                if (!root.rotating) return
+                                var r = startRot + (angleAt(mouse) - startAngle)
+                                root.vizRotation = (((r + 180) % 360) + 360) % 360 - 180
+                            }
+                            onReleased: { root.rotating = false; root.savePosition() }
+                            onCanceled: { root.rotating = false; root.savePosition() }
+                            onDoubleClicked: { root.vizRotation = 0; root.savePosition() }
+                        }
+                    }
+
+                    // pin button (top right), declared last so it sits above the drag area
+                    Rectangle {
+                        z: 10
+                        anchors { top: parent.top; right: parent.right; margins: 6 }
+                        width: 22; height: 22; radius: 7
+                        color: root.pinnedHere ? Theme.alpha(Theme.accent, 0.18)
+                             : pinArea.containsMouse ? Theme.alpha(Theme.text, 0.12)
+                             : "transparent"
+                        opacity: cardHover.hovered ? (pinArea.containsMouse ? 1 : 0.6) : 0
+                        visible: opacity > 0
+                        Behavior on opacity { NumberAnimation { duration: 120 } }
+                        Behavior on color { ColorAnimation { duration: 120 } }
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "\uDB81\uDC03"
+                            font.family: "Symbols Nerd Font"
+                            font.pixelSize: 14
+                            font.bold: true
+                            color: root.pinnedHere ? Theme.accent : (pinArea.containsMouse ? Theme.text : Theme.textDim)
+                        }
+
+                        MouseArea {
+                            id: pinArea
+                            anchors.fill: parent
+                            anchors.margins: -3
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.togglePinned()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- pinned to a workspace: a real window that holds the card ----------------
+    LazyLoader {
+        active: root.shown && root.windowPinned
+
+        FloatingWindow {
+            title: "visualizerosd"
+            color: "transparent"
+            implicitWidth: Math.ceil(root.cardW)
+            implicitHeight: Math.ceil(root.cardH)
+            minimumSize: Qt.size(implicitWidth, implicitHeight)
+            maximumSize: Qt.size(implicitWidth, implicitHeight)
+            onClosed: { root.windowPinned = false; if (root.previewing) root.shown = root.wasShown }
+
+            function pickScreen() {
+                var want = Hyprland.focusedMonitor?.name
+                for (var i = 0; i < Quickshell.screens.length; i++)
+                    if (Quickshell.screens[i].name === want) return Quickshell.screens[i]
+                return Quickshell.screens[0]
+            }
+            Timer {
+                interval: 200
+                running: true
+                onTriggered: {
+                    var scr = pickScreen()
+                    var x = Math.round(scr.x + scr.width / 2 + root.offsetX - root.cardW / 2)
+                    var y = Math.round(scr.y + scr.height / 2 + root.offsetY - root.cardH / 2)
+                    placeProc.command = ["hyprctl", "dispatch", "movewindowpixel",
+                                         "exact " + x + " " + y + ",title:^visualizerosd$"]
+                    placeProc.running = true
+                }
+            }
+            Process { id: placeProc }
+
+            Item {
+                id: pinHost
+                anchors.fill: parent
+                Component.onCompleted: root.windowHost = pinHost
+                Component.onDestruction: root.windowHost = null
+            }
+        }
+    }
+}
