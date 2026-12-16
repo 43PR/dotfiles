@@ -366,7 +366,7 @@ Scope {
     readonly property var actions: [
         { name: "shutdown",  label: "Shut down", glyph: "\udb81\udc25", key: "s", danger: true,  iconScale: 1.1, cmd: ["systemctl", "poweroff"] },
         { name: "reboot",    label: "Reboot",    glyph: "\uead2",       key: "r", danger: true,  iconScale: 1.1, cmd: ["systemctl", "reboot"] },
-        { name: "suspend",   label: "Suspend",   glyph: "\uf186",       key: "z", danger: false, iconScale: 0.8, cmd: ["systemctl", "suspend"] },
+        { name: "suspend",   label: "Suspend",   glyph: "\uf186",       key: "z", danger: false, iconScale: 1, cmd: ["systemctl", "suspend"] },
         { name: "lock",      label: "Lock",      glyph: "\uf456",       key: "l", danger: false, cmd: ["qs", "ipc", "call", "lock", "lock"] },
         { name: "logout",    label: "Log out",   glyph: "\udb80\udf43", key: "e", danger: true,  iconOffsetH: 1, dispatch: "hl.dsp.exit()" },
         { name: "hibernate", label: "Hibernate", glyph: "\udb82\udd01", key: "h", danger: false, iconScale: 1.1, cmd: ["systemctl", "hibernate"] }
@@ -1008,7 +1008,7 @@ Scope {
                                             anchors.horizontalCenterOffset: root.horizontal ? (entry.modelData.iconOffsetH ?? 0) : root.iconOffsetX
                                             anchors.verticalCenter: parent.verticalCenter
                                             text: entry.modelData.glyph
-                                            font.family: "Symbols Nerd Font"
+                                            font.family: Theme.iconFont
                                             font.pixelSize: Math.round(root.iconSize * (entry.modelData.iconScale ?? 1))
                                             color: entry.iconCol
                                             Behavior on color { ColorAnimation { duration: 120 } }

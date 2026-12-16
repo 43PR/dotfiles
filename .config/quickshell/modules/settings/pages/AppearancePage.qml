@@ -81,6 +81,70 @@ Item {
     // Profiles the system can't provide are shown dimmed instead of hidden
     readonly property var unavailableProfiles: profileOptions.filter(p => availableProfiles.indexOf(p) < 0)
 
+    // ---- Installable fonts (Arch repos / AUR) ----
+    // family = exact font family name (what fc-list prints, and what Theme.fontFamily needs)
+    property string installTerminal: "kitty"   // must accept "-e"
+
+    readonly property var fontCatalog: [
+        { label: "FIRA CODE",        pkg: "ttf-fira-code",          family: "Fira Code" },
+        { label: "CASCADIA CODE",    pkg: "ttf-cascadia-code",      family: "Cascadia Code" },
+        { label: "HACK",             pkg: "ttf-hack",               family: "Hack" },
+        { label: "SOURCE CODE PRO",  pkg: "adobe-source-code-pro-fonts", family: "Source Code Pro" },
+        { label: "IBM PLEX MONO",    pkg: "ttf-ibm-plex",           family: "IBM Plex Mono" },
+        { label: "INTER",            pkg: "inter-font",             family: "Inter" },
+        { label: "ROBOTO",           pkg: "ttf-roboto",             family: "Roboto" },
+        { label: "UBUNTU",           pkg: "ttf-ubuntu-font-family", family: "Ubuntu" },
+        { label: "FIRA CODE NF",     pkg: "ttf-firacode-nerd",      family: "FiraCode Nerd Font" },
+        { label: "HACK NF",          pkg: "ttf-hack-nerd",          family: "Hack Nerd Font" },
+        { label: "CASCADIA NF",      pkg: "ttf-cascadia-code-nerd", family: "CaskaydiaCove Nerd Font" },
+        { label: "NOTO SANS",        pkg: "noto-fonts",             family: "Noto Sans" }
+    ]
+
+    property var installedFonts: ({})
+    property bool fontsKnown: false
+
+    // fc-list prints one line per face, e.g. "JetBrains Mono,JetBrains Mono NL"
+    Process {
+        id: pFonts
+        command: ["sh", "-c", "fc-list : family"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const found = {}
+                const lines = text.split("\n")
+                for (let i = 0; i < lines.length; i++) {
+                    const names = lines[i].split(",")
+                    for (let j = 0; j < names.length; j++) {
+                        const n = names[j].trim()
+                        if (n !== "") found[n] = true
+                    }
+                }
+                page.installedFonts = found
+                page.fontsKnown = true
+            }
+        }
+    }
+
+    function refreshFonts() { pFonts.running = true }
+
+    // Runs paru/yay (or pacman) in a terminal so you can enter your password.
+    Process {
+        id: pFontInstall
+        onExited: exitCode => page.refreshFonts()
+    }
+
+    function installFontPackage(pkg) {
+        if (pFontInstall.running || !/^[A-Za-z0-9@._+-]+$/.test(pkg)) return
+        const script =
+            "h=$(command -v paru || command -v yay); "
+            + "case \"$h\" in "
+            + "*paru) \"$h\" -S --needed --skipreview \"$1\";; "
+            + "*yay) \"$h\" -S --needed --answerclean None --answerdiff None --answeredit None --answerupgrade None \"$1\";; "
+            + "*) sudo pacman -S --needed \"$1\";; esac; "
+            + "echo; echo 'Press Enter to close'; read _"
+        pFontInstall.command = [installTerminal, "-e", "sh", "-c", script, "sh", pkg]
+        pFontInstall.running = true
+    }
+
     // Blur variants (Hyprland 0.57+): option specs live in LookService.variantSpecs
     readonly property var blurVariantOptions: [
         "kawase", "acrylic", "aurora", "drops", "frost",
@@ -379,6 +443,95 @@ Item {
         }
     }
 
+    // Header inside a card. Clicking it folds the Fold block below it.
+    component SubHeader: Item {
+        id: subh
+        property string title: ""
+        property string key: ""
+        readonly property bool folded: page.isCollapsed(key)
+        width: parent.width
+        height: 22
+
+        GroupLabel {
+            y: (22 - height) / 2
+            text: subh.title
+        }
+        MouseArea {
+            id: subhMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: page.toggleSection(subh.key)
+        }
+        Text {
+            anchors.right: parent.right
+            anchors.rightMargin: 8
+            y: (22 - implicitHeight) / 2
+            text: "\uf077"
+            font.family: Theme.iconFont
+            font.pixelSize: Theme.textSizeBody
+            color: subhMouse.containsMouse ? Theme.accent : Theme.textDim
+            rotation: subh.folded ? 180 : 0
+            Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+        }
+    }
+
+    // Holds the content of a card below its SubHeader and hides when that is folded.
+    component Fold: Column {
+        property string key: ""
+        width: parent.width
+        spacing: 8
+        visible: !page.isCollapsed(key)
+    }
+
+    // Font button: name on top, sample text below drawn in the font itself (once installed).
+    component FontButton: Rectangle {
+        id: fb
+        property string label: ""
+        property string family: ""
+        property bool installed: false
+        property bool current: false
+        property bool buttonEnabled: true
+        signal clicked()
+        height: 48; radius: Theme.radius
+        opacity: buttonEnabled ? 1.0 : 0.35
+        color: current ? Theme.alpha(Theme.accent, 0.10) : (fbMouse.containsMouse ? Theme.alpha(Theme.accent, 0.08) : "#00000000")
+        border.width: Theme.borderWidth
+        border.color: current || fbMouse.containsMouse ? Theme.accent : Theme.border
+
+        Column {
+            anchors.centerIn: parent
+            width: fb.width - 16
+            spacing: 3
+
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
+                text: (fb.installed ? "● " : "+ ") + fb.label
+                color: fb.current ? Theme.accent : Theme.text
+                font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody; font.bold: true; font.letterSpacing: 1
+            }
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
+                text: fb.installed ? "Aa Bb 0123" : "not installed"
+                color: fb.installed ? Theme.text : Theme.textFaint
+                font.family: fb.installed ? fb.family : Theme.fontFamily
+                font.pixelSize: fb.installed ? 15 : Theme.textSizeSmall
+            }
+        }
+
+        MouseArea {
+            id: fbMouse
+            anchors.fill: parent; hoverEnabled: true
+            enabled: fb.buttonEnabled
+            cursorShape: Qt.PointingHandCursor
+            onClicked: fb.clicked()
+        }
+    }
+
     // Label on top; colour swatch + hex text field below.
     // Accepts RRGGBB or RRGGBBAA (with or without # / 0x); emits "#rrggbbaa" when valid.
     component HexInput: Item {
@@ -667,6 +820,38 @@ Item {
                         ToggleRow {
                             label: "WINDOW BORDER"; checked: Theme.settingsBorder
                             onToggled: v => Theme.setHub("settingsBorder", v)
+                        }
+                    }
+                }
+                Card {
+                    SubHeader { title: "MORE FONTS (ARCH / AUR)"; key: "fonts" }
+
+                    Fold {
+                        key: "fonts"
+
+                        Cols {
+                            Repeater {
+                                model: page.fontCatalog
+                                delegate: FontButton {
+                                    required property var modelData
+                                    readonly property bool have: page.installedFonts[modelData.family] === true
+                                    width: parent.cellWidth
+                                    label: modelData.label
+                                    family: modelData.family
+                                    installed: have
+                                    current: Theme.fontFamily === modelData.family
+                                    buttonEnabled: have || !pFontInstall.running
+                                    onClicked: have
+                                        ? Theme.setHub("fontFamily", modelData.family)
+                                        : page.installFontPackage(modelData.pkg)
+                                }
+                            }
+                        }
+
+                        Note {
+                            text: "Click a font that isn't installed to open a terminal (" + page.installTerminal
+                                  + ") running paru, yay or pacman. Once installed, click it again to use it. "
+                                  + "A font installed while Quickshell is running may need a Quickshell restart before it shows up."
                         }
                     }
                 }
@@ -1119,5 +1304,8 @@ Item {
         }
     }
 
-    Component.onCompleted: stateDirProcess.running = true
+    Component.onCompleted: {
+        stateDirProcess.running = true
+        refreshFonts()
+    }
 }

@@ -18,6 +18,7 @@ ShellRoot {
     VolumeOsd {}
     MediaOsd {}
     LyricsOsd {}
+    ClockOsd {}
     SystemOsd {}
     SettingsWindow {}
     RecorderOSD {}

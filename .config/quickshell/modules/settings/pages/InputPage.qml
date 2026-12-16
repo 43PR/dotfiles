@@ -393,19 +393,24 @@ Item {
     function refreshInstalled() { pInstalled.running = true }
 
     // ---- cursor previews (PNG of each installed theme's pointer) ----
-    readonly property string previewDir: stateDir + "/cursor-previews-hq"
+    readonly property string previewDir: stateDir + "/cursor-previews-v3"
     property int previewVersion: 0
 
-    function previewSource(theme) {
-        return "file://" + previewDir + "/" + theme + ".png?v=" + previewVersion
+    // kind: "" = default arrow, "text" = I-beam, "pointer" = hand
+    function previewSource(theme, kind) {
+        return "file://" + previewDir + "/" + theme + (kind ? "__" + kind : "") + ".png?v=" + previewVersion
     }
 
     readonly property string previewScript: [
         "import os, struct, zlib, sys",
+        "TARGET = 32",
         "out = sys.argv[1]",
         "os.makedirs(out, exist_ok=True)",
         "home = os.path.expanduser('~')",
         "dirs = [home + '/.local/share/icons', home + '/.icons', '/usr/share/icons']",
+        "KINDS = [('', ['left_ptr', 'default', 'arrow']),",
+        "         ('text', ['text', 'xterm', 'ibeam']),",
+        "         ('pointer', ['pointer', 'hand2', 'hand1', 'pointing_hand'])]",
         "def chunk(t, d):",
         "    return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)",
         "def png(w, h, rgba):",
@@ -420,8 +425,11 @@ Item {
         "    best = None",
         "    for i in range(n):",
         "        t, sub, pos = struct.unpack_from('<3I', d, 16 + 12 * i)",
-        "        if t == 0xfffd0002 and sub <= 96 and (best is None or sub > best[0]):",
-        "            best = (sub, pos)",
+        "        if t != 0xfffd0002:",
+        "            continue",
+        "        score = (abs(sub - TARGET), -sub)",
+        "        if best is None or score < best[0]:",
+        "            best = (score, pos)",
         "    if best is None:",
         "        return None",
         "    pos = best[1]",
@@ -438,15 +446,7 @@ Item {
         "            g = min(255, g * 255 // a)",
         "            b = min(255, b * 255 // a)",
         "        rgba += bytes([r, g, b, a])",
-        "    xs = [i % w for i in range(w * h) if rgba[i * 4 + 3] > 8]",
-        "    ys = [i // w for i in range(w * h) if rgba[i * 4 + 3] > 8]",
-        "    if not xs:",
-        "        return w, h, rgba",
-        "    x0, x1, y0, y1 = min(xs), max(xs) + 1, min(ys), max(ys) + 1",
-        "    crop = bytearray()",
-        "    for y in range(y0, y1):",
-        "        crop += rgba[(y * w + x0) * 4:(y * w + x1) * 4]",
-        "    return x1 - x0, y1 - y0, crop",
+        "    return w, h, rgba",
         "seen = set()",
         "for base in dirs:",
         "    if not os.path.isdir(base):",
@@ -458,18 +458,19 @@ Item {
         "        if not os.path.isdir(cur):",
         "            continue",
         "        seen.add(name)",
-        "        dst = os.path.join(out, name + '.png')",
-        "        if os.path.exists(dst):",
-        "            continue",
-        "        for c in ('left_ptr', 'default', 'arrow'):",
-        "            try:",
-        "                r = load(os.path.join(cur, c))",
-        "                if r:",
-        "                    with open(dst, 'wb') as f:",
-        "                        f.write(png(*r))",
-        "                    break",
-        "            except Exception:",
-        "                pass"
+        "        for kind, names in KINDS:",
+        "            dst = os.path.join(out, name + ('__' + kind if kind else '') + '.png')",
+        "            if os.path.exists(dst):",
+        "                continue",
+        "            for c in names:",
+        "                try:",
+        "                    r = load(os.path.join(cur, c))",
+        "                    if r:",
+        "                        with open(dst, 'wb') as f:",
+        "                            f.write(png(*r))",
+        "                        break",
+        "                except Exception:",
+        "                    pass"
     ].join("\n")
 
     Process {
@@ -542,7 +543,7 @@ Item {
             "t=\"$1\"; term=\"$2\"; prev=\"$3\"; found=0; "
             + "for d in \"$HOME/.local/share/icons\" \"$HOME/.icons\"; do "
             + "if [ -d \"$d/$t/cursors\" ]; then rm -rf \"$d/$t\" \"$d/$t-fixed\"; found=1; fi; done; "
-            + "rm -f \"$prev/$t.png\"; "
+            + "rm -f \"$prev/$t.png\" \"$prev/$t__text.png\" \"$prev/$t__pointer.png\"; "
             + "if [ \"$found\" = 1 ]; then exit 0; fi; "
             + "pkg=$(pacman -Qqo \"/usr/share/icons/$t\" 2>/dev/null); "
             + "if [ -z \"$pkg\" ]; then echo \"no package owns $t\" >&2; exit 1; fi; "
@@ -1227,8 +1228,7 @@ Item {
         spacing: 8
         visible: !page.isCollapsed(key)
     }
-
-    // Button with a cursor preview image on the left.
+    // Button: name on top, default / text / pointer cursor previews below.
     component PreviewButton: Rectangle {
         id: pb
         property string label: ""
@@ -1239,37 +1239,38 @@ Item {
         property bool confirming: false
         signal clicked()
         signal removeRequested()
-        height: 32; radius: Theme.radius
+        height: 68; radius: Theme.radius
         opacity: buttonEnabled ? 1.0 : 0.35
         color: current ? Theme.alpha(Theme.accent, 0.10) : (pbMouse.containsMouse ? Theme.alpha(Theme.accent, 0.08) : "#00000000")
         border.width: 1
         border.color: current || pbMouse.containsMouse ? Theme.accent : Theme.border
 
-        Row {
-            anchors.centerIn: parent
-            spacing: 8
+        Text {
+            x: 10; y: 8
+            width: pb.width - 20 - (pb.deletable ? 56 : 0)
+            elide: Text.ElideRight
+            text: pb.label
+            color: pb.current ? Theme.accent : Theme.text
+            font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody; font.bold: true; font.letterSpacing: 1
+        }
 
-            Item {
-                width: 22; height: 22
-                anchors.verticalCenter: parent.verticalCenter
-                Image {
-                    anchors.fill: parent
-                    source: pb.theme !== "" ? page.previewSource(pb.theme) : ""
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 28
+            spacing: 18
+
+            Repeater {
+                model: ["", "text", "pointer"]
+                delegate: Image {
+                    required property string modelData
+                    width: 32; height: 32
+                    source: pb.theme !== "" ? page.previewSource(pb.theme, modelData) : ""
                     fillMode: Image.PreserveAspectFit
                     cache: false
                     asynchronous: true
                     smooth: true
                     mipmap: true
                 }
-            }
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, pb.width - 22 - 8 - 16 - (pb.deletable ? 64 : 0))
-                elide: Text.ElideRight
-                text: pb.label
-                color: pb.current ? Theme.accent : Theme.text
-                font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody; font.bold: true; font.letterSpacing: 1
             }
         }
 
@@ -1287,7 +1288,7 @@ Item {
         Text {
             visible: pb.deletable
             anchors.right: parent.right; anchors.rightMargin: 10
-            anchors.verticalCenter: parent.verticalCenter
+            y: 8
             text: pb.confirming ? "DELETE?" : "\u00d7"
             color: (pb.confirming || delMouse.containsMouse) ? "#ff5555" : Theme.textDim
             font.family: Theme.fontFamily

@@ -47,6 +47,10 @@ Scope {
     property string textColor: "text"
     property string dimColor: "textDim"  // track info line
 
+    // lyrics font (separate from the global Theme.fontFamily; "" = use the global font)
+    property string fontFamily: ""
+    readonly property string effectiveFont: fontFamily !== "" ? fontFamily : Theme.fontFamily
+
     property int animMs: 400             // fade-in length when the line changes (0 = off)
     property int wobble: 40              // letter bounce strength (0 = off)
     property real letterRaise: 0.18      // how far sung letters stay lifted (fraction of text size, 0 = flat)
@@ -136,6 +140,7 @@ Scope {
                 root.colorKeys.forEach(function (k) {
                     if (typeof s[k] === "string" && root.colorChoices.indexOf(s[k]) >= 0) root[k] = s[k]
                 })
+                if (typeof s.fontFamily === "string") root.fontFamily = s.fontFamily
             } catch (e) {
                 console.warn("lyricsosd: could not read saved state:", e)
             }
@@ -543,6 +548,7 @@ Scope {
                             text: root.title !== ""
                                   ? root.title + (root.artist !== "" ? "  ·  " + root.artist : "")
                                   : "Nothing playing"
+                            font.family: root.effectiveFont
                             font.pixelSize: Math.max(6, root.textSize - 3)
                             color: root.themeColor(root.dimColor)
                         }
@@ -555,6 +561,7 @@ Scope {
                             wrapMode: Text.WordWrap
                             visible: !root.wordMode
                             text: root.currentText
+                            font.family: root.effectiveFont
                             font.pixelSize: root.textSize + 4
                             font.bold: true
                             color: root.themeColor(root.textColor)
@@ -586,6 +593,7 @@ Scope {
 
                             TextMetrics {
                                 id: meas
+                                font.family: root.effectiveFont
                                 font.pixelSize: root.textSize + 4
                                 font.bold: true
                             }
@@ -618,6 +626,7 @@ Scope {
                                 target: root
                                 function onWordSpansChanged() { wordBlock.relayout() }
                                 function onTextSizeChanged() { Qt.callLater(wordBlock.relayout) }
+                                function onEffectiveFontChanged() { Qt.callLater(wordBlock.relayout) }
                             }
 
                             Column {
@@ -670,6 +679,7 @@ Scope {
                                                             ? Math.exp(-t * 5) * Math.sin(t * 16) : 0
 
                                                         text: wordRow.modelData.w.charAt(index)
+                                                        font.family: root.effectiveFont
                                                         font.pixelSize: root.textSize + 4
                                                         font.bold: true
                                                         color: root.mixColor(root.wordOff, root.wordOn, e)
@@ -692,6 +702,7 @@ Scope {
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.WordWrap
                             text: root.lineAt(root.idx + 1) || " "
+                            font.family: root.effectiveFont
                             font.pixelSize: root.textSize
                             color: root.themeColor(root.textColor)
                             opacity: root.dimOpacity / 100

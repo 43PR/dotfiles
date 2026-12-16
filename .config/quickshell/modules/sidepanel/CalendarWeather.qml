@@ -144,7 +144,7 @@ Item {
     function readCache() {
         try {
             const o = JSON.parse(cacheFile.text())
-            if (!o || typeof o.at !== "number" || !Array.isArray(o.hourly) || o.hourly.length < 9) return
+            if (!o || typeof o.at !== "number" || !Array.isArray(o.hourly) || o.hourly.length !== 7) return
             if (Date.now() - o.at > 6 * 3600 * 1000) return
             daily = Array.isArray(o.daily) ? o.daily : []
             fetchedAt = daily.length ? o.at : 0
@@ -181,7 +181,7 @@ Item {
             if (String(h.time[i]).slice(0, 13) >= key) { i0 = i; break }
         }
         const out = []
-        for (let i = i0; i < h.time.length && out.length < 9; i += 2)
+        for (let i = i0; i < h.time.length && out.length < 7; i += 2)
             out.push({
                 h: parseInt(String(h.time[i]).slice(11, 13)),
                 t: h.temperature_2m[i],
@@ -201,7 +201,7 @@ Item {
             const hum = h.relative_humidity_2m.slice(i * 24, i * 24 + 24).filter(v => v !== null)
             return {
                 date: date,
-                temps: h.temperature_2m.slice(i * 24, i * 24 + 25).filter((v, n) => n % 3 === 0 && v !== null),
+                temps: h.temperature_2m.slice(i * 24, i * 24 + 25).filter((v, n) => n % 4 === 0 && v !== null),
                 code: d.weather_code[i],
                 max: d.temperature_2m_max[i],
                 min: d.temperature_2m_min[i],
@@ -977,7 +977,7 @@ Item {
                             model: chart.n > 1 ? [0, Math.floor((chart.n - 1) / 2), chart.n - 1] : []
                             delegate: Lbl {
                                 required property int modelData
-                                readonly property int hr: cw.sel ? modelData * 3 : (cw.hourly[modelData]?.h ?? 0)
+                                readonly property int hr: cw.sel ? modelData * 4 : (cw.hourly[modelData]?.h ?? 0)
                                 sz: 10
                                 color: Theme.textDim
                                 elide: Text.ElideNone

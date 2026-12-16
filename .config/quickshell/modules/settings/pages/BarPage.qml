@@ -29,7 +29,7 @@ Item {
         batNumber: false, batPercent: false, batRing: true, batLabel: false, batScale: 1,
         volStep: 5, volMax: 100, volScale: 1, volNumber: false, volPercent: false, volRing: true, volLabel: false,
         trayArrow: true, lightIcons: "star", brightStep: 5, nightStep: 100, brightRing: true, nightRing: true,
-        clock24: true, clockScale: 1, clockBold: true, dateBold: false, clockSeconds: false, clockPadHour: true, clockAmPm: true, clockDate: true, clockDay: true, clockDot: true, clockDayOnly: false, clockCase: "normal", dateOrder: "md", weekMonday: true,
+        clock24: true, clockScale: 1, clockBold: true, dateBold: false, clockSeconds: false, clockPadHour: true, clockAmPm: true, clockDate: true, clockDay: true, clockDot: true, clockDivider: "dot", clockDayOnly: false, clockCase: "normal", dateOrder: "md", weekMonday: true,
         weatherIcon: true, weatherF: false, weatherCity: "", weatherCase: "normal", weatherSymbol: true, weatherNumber: false,
         mediaMaxW: 110, mediaScroll: true, mediaMusicOnly: true, mediaStyle: "text", hoverFx: "dot",
         stripCorner: "tab", stripAngle: 18, stripRadius: 11, stripFlare: 14, stripDivide: "wings", stripPad: 3, stripFrame: true, frameRadius: 13, frameMargin: 4, borderWidth: 1,
@@ -51,6 +51,8 @@ Item {
     readonly property var actionLabels: ({ calendar: "SIDE PANEL", quickactions: "QUICK ACTIONS", barsettings: "BAR SETTINGS" })
     readonly property var caseOptions: ["normal", "upper", "lower"]
     readonly property var caseLabels: ({ normal: "NORMAL", upper: "UPPERCASE", lower: "LOWERCASE" })
+    readonly property var dividerOptions: ["dot", "bar"]
+    readonly property var dividerLabels: ({ dot: "•  DOT", bar: "|  BAR" })
     readonly property var dateOrderOptions: ["dm", "md"]
     readonly property var dateOrderLabels: ({ dm: "DAY / MONTH", md: "MONTH / DAY" })
 
@@ -893,7 +895,7 @@ Item {
                             onToggled: v => page.set("clockDay", v)
                         }
                         ToggleRow {
-                            label: "DOT"; checked: page.val("clockDot")
+                            label: "DIVIDER"; checked: page.val("clockDot")
                             enabled: page.val("clockDate")
                             onToggled: v => page.set("clockDot", v)
                         }
@@ -921,6 +923,13 @@ Item {
                             options: page.dateOrderOptions; labels: page.dateOrderLabels
                             current: page.val("dateOrder")
                             onPicked: v => page.set("dateOrder", v)
+                        }
+                        CycleChoice {
+                            label: "DIVIDER"
+                            enabled: page.val("clockDate") && page.val("clockDot")
+                            options: page.dividerOptions; labels: page.dividerLabels
+                            current: page.val("clockDivider")
+                            onPicked: v => page.set("clockDivider", v)
                         }
                     }
                 }

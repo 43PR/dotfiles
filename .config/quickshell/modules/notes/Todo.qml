@@ -13,7 +13,9 @@ Scope {
 
     // ---- user settings ----
     // Max height of the notes list before it scrolls (px at 100% scale)
-    property int maxListHeight: 500
+    property int maxListHeight: 4000
+    // Max height of one note's body text before the note itself scrolls (px at 100% scale)
+    property int maxNoteBody: 300
 
     // ---- lifecycle -------------------------------------------------------
     property bool showing: false      // logical "panel is open"
@@ -55,12 +57,12 @@ Scope {
     //   When the notes no longer fit below the input box (panel dragged down),
     //   the notes that touch the bottom of the screen move into a new column
     //   beside the list (to the right if there is room, otherwise to the left).
-    property int maxCols: 1
+    property int maxCols: 4
     // true : the overflowing notes fill the next column in reverse order
     //        (5 notes: note 5 goes beside note 1, then note 4 goes beside note 2)
     // false: the overflowing notes keep their order
     //        (note 4 goes beside note 1, then note 5 beside note 2)
-    property bool overflowReversed: true
+    property bool overflowReversed: false
 
     property bool ready: false
     property bool dragging: false     // moving the panel
@@ -1332,7 +1334,12 @@ Scope {
                     property int nCols: 0
                     property var colXs: [0, 0, 0, 0]          // left edge of each column, relative to listBox
                     property var colHs: [0, 0, 0, 0]          // height of each column
-                    property real blockH: 0                   // visible height of the whole block
+                    property real blockH: 0                   // target height of the whole block
+                    property real shownH: blockH              // animated height actually shown
+                    Behavior on shownH {
+                        enabled: listBox.animOn
+                        NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
+                    }
                     property real scrollY: 0
                     property real maxScroll: 0
                     property bool sideMode: false
@@ -1359,14 +1366,14 @@ Scope {
                     opacity: panel.opacity
 
                     width: root.cardWidth
-                    height: blockH
+                    height: shownH
 
                     x: panel.x + sideT * sideOff
                     // under: right below the input box. beside: level with the panel's top,
                     // but pushed up as needed so the whole block stays on screen.
                     y: (1 - sideT) * (panel.y + panel.chromeH)
                        + sideT * Math.max(root.topGap,
-                                          Math.min(panel.y, root.winH - root.topGap - listBox.blockH))
+                                          Math.min(panel.y, root.winH - root.topGap - listBox.shownH))
 
                     // ---- layout engine ----------------------------------------
                     // Anything that can change the layout changes this string,
@@ -1522,10 +1529,10 @@ Scope {
                     }
 
                     // input-region helpers, one per column (see `mask` above)
-                    Item { id: colRect0; x: listBox.colXs[0]; y: 0; width: root.cardWidth; height: Math.min(listBox.colHs[0], listBox.blockH) }
-                    Item { id: colRect1; x: listBox.colXs[1]; y: 0; width: root.cardWidth; height: Math.min(listBox.colHs[1], listBox.blockH) }
-                    Item { id: colRect2; x: listBox.colXs[2]; y: 0; width: root.cardWidth; height: Math.min(listBox.colHs[2], listBox.blockH) }
-                    Item { id: colRect3; x: listBox.colXs[3]; y: 0; width: root.cardWidth; height: Math.min(listBox.colHs[3], listBox.blockH) }
+                    Item { id: colRect0; x: listBox.colXs[0]; y: 0; width: root.cardWidth; height: Math.min(listBox.colHs[0], listBox.shownH) }
+                    Item { id: colRect1; x: listBox.colXs[1]; y: 0; width: root.cardWidth; height: Math.min(listBox.colHs[1], listBox.shownH) }
+                    Item { id: colRect2; x: listBox.colXs[2]; y: 0; width: root.cardWidth; height: Math.min(listBox.colHs[2], listBox.shownH) }
+                    Item { id: colRect3; x: listBox.colXs[3]; y: 0; width: root.cardWidth; height: Math.min(listBox.colHs[3], listBox.shownH) }
                     // scroll position indicator
                     Rectangle {
                         visible: listBox.maxScroll > 0
@@ -1549,7 +1556,7 @@ Scope {
                         x: -padX
                         y: 0
                         width: 2 * padX + root.cardWidth
-                        height: listBox.blockH
+                        height: listBox.shownH
                         clip: true
 
                         WheelHandler {
@@ -1599,9 +1606,20 @@ Scope {
                                     // position comes from the layout engine
                                     readonly property var slot: (entry.index >= 0 && entry.index < listBox.slots.length)
                                                                 ? listBox.slots[entry.index] : null
-                                    visible: slot !== null && slot !== undefined
-                                    x: viewport.padX + (slot ? slot.x : 0)
-                                    y: slot ? slot.y : 0
+                                    // remember the last slot so a note that gets filtered out
+                                    // fades where it was instead of jumping to the corner
+                                    property var lastSlot: null
+                                    onSlotChanged: if (slot) lastSlot = slot
+                                    readonly property var pos: slot ? slot : lastSlot
+
+                                    opacity: slot ? 1 : 0
+                                    visible: opacity > 0
+                                    Behavior on opacity {
+                                        enabled: listBox.animOn
+                                        NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+                                    }
+                                    x: viewport.padX + (pos ? pos.x : 0)
+                                    y: pos ? pos.y : 0
 
                                     Behavior on x {
                                         enabled: entry.placed && listBox.animOn
@@ -1758,52 +1776,114 @@ Scope {
                                             opacity: entry.done ? 0.7 : 1
                                         }
 
-                                        // note body
-                                        TextEdit {
-                                            id: edit
+                                        // note body (scrolls inside the note once it reaches maxNoteBody)
+                                        Flickable {
+                                            id: bodyFlick
                                             width: content.width
+                                            height: Math.min(edit.contentHeight, root.px(root.maxNoteBody))
                                             visible: !entry.collapsed
-                                            font.pixelSize: root.fpx(11)
-                                            font.strikeout: entry.done
-                                            color: entry.done ? Theme.textDim : Theme.text
-                                            opacity: entry.done ? 0.7 : 1
-                                            selectionColor: Theme.accent
-                                            selectedTextColor: Theme.bg
-                                            wrapMode: TextEdit.Wrap
-                                            selectByMouse: true
-                                            textFormat: TextEdit.PlainText
+                                            contentWidth: width
+                                            contentHeight: edit.contentHeight
+                                            clip: true
+                                            interactive: false      // wheel is handled below, so mouse selection still works
+                                            boundsBehavior: Flickable.StopAtBounds
 
-                                            Component.onCompleted: edit.text = entry.title
-                                            Repeater {
-                                                model: root.matchRects(edit, root.searchText)
-                                                delegate: Rectangle {
-                                                    required property var modelData
-                                                    x: modelData.x
-                                                    y: modelData.y
-                                                    width: modelData.w
-                                                    height: modelData.h
-                                                    radius: 2
-                                                    color: Theme.alpha(Theme.accent, 0.45)
-                                                    z: -1
+                                            // per-note scroll bar (only when this note overflows)
+                                            Rectangle {
+                                                id: noteTrack
+                                                visible: bodyFlick.contentHeight > bodyFlick.height + 1
+                                                z: 20
+                                                width: root.px(4)
+                                                radius: width / 2
+                                                x: bodyFlick.width - width
+                                                y: bodyFlick.contentY
+                                                height: bodyFlick.height
+                                                color: Theme.alpha(Theme.text, 0.12)
+
+                                                Rectangle {
+                                                    width: parent.width
+                                                    radius: width / 2
+                                                    color: Theme.alpha(Theme.text, 0.6)
+                                                    height: Math.max(root.px(16),
+                                                                     noteTrack.height * bodyFlick.height / bodyFlick.contentHeight)
+                                                    y: (noteTrack.height - height) * bodyFlick.contentY
+                                                       / Math.max(1, bodyFlick.contentHeight - bodyFlick.height)
                                                 }
                                             }
-                                            HoverHandler { cursorShape: Qt.IBeamCursor }
-                                            onTextChanged: {
-                                                if (edit.activeFocus)
-                                                    root.editTodo(entry.index, edit.text)
+
+                                            WheelHandler {
+                                                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                                                onWheel: event => {
+                                                    // Ctrl / Shift shortcuts first
+                                                    root.handleWheel(event)
+                                                    if (event.accepted) return
+                                                    var maxY = bodyFlick.contentHeight - bodyFlick.height
+                                                    var dy = event.angleDelta.y
+                                                    if (maxY > 0 && ((dy > 0 && bodyFlick.contentY > 0)
+                                                                     || (dy < 0 && bodyFlick.contentY < maxY))) {
+                                                        bodyFlick.contentY = Math.max(0, Math.min(maxY, bodyFlick.contentY - dy / 2))
+                                                        event.accepted = true
+                                                    } else {
+                                                        event.accepted = false
+                                                    }
+                                                }
                                             }
 
-                                            Keys.onPressed: function (e) {
-                                                if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
-                                                    e.accepted = true
-                                                    if (e.modifiers & Qt.ShiftModifier) {
-                                                        edit.insert(edit.cursorPosition, "\n")
-                                                    } else {
-                                                        input.forceActiveFocus()
+                                            TextEdit {
+                                                id: edit
+                                                width: bodyFlick.width - root.px(8)
+                                                font.pixelSize: root.fpx(11)
+                                                font.strikeout: entry.done
+                                                color: entry.done ? Theme.textDim : Theme.text
+                                                opacity: entry.done ? 0.7 : 1
+                                                selectionColor: Theme.accent
+                                                selectedTextColor: Theme.bg
+                                                wrapMode: TextEdit.Wrap
+                                                selectByMouse: true
+                                                textFormat: TextEdit.PlainText
+
+                                                Component.onCompleted: edit.text = entry.title
+
+                                                // keep the cursor visible while typing
+                                                onCursorRectangleChanged: {
+                                                    var r = edit.cursorRectangle
+                                                    if (r.y < bodyFlick.contentY)
+                                                        bodyFlick.contentY = r.y
+                                                    else if (r.y + r.height > bodyFlick.contentY + bodyFlick.height)
+                                                        bodyFlick.contentY = r.y + r.height - bodyFlick.height
+                                                }
+
+                                                Repeater {
+                                                    model: root.matchRects(edit, root.searchText)
+                                                    delegate: Rectangle {
+                                                        required property var modelData
+                                                        x: modelData.x
+                                                        y: modelData.y
+                                                        width: modelData.w
+                                                        height: modelData.h
+                                                        radius: 2
+                                                        color: Theme.alpha(Theme.accent, 0.45)
+                                                        z: -1
                                                     }
-                                                } else if (e.key === Qt.Key_Escape) {
-                                                    e.accepted = true
-                                                    root.closeMenu()
+                                                }
+                                                HoverHandler { cursorShape: Qt.IBeamCursor }
+                                                onTextChanged: {
+                                                    if (edit.activeFocus)
+                                                        root.editTodo(entry.index, edit.text)
+                                                }
+
+                                                Keys.onPressed: function (e) {
+                                                    if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
+                                                        e.accepted = true
+                                                        if (e.modifiers & Qt.ShiftModifier) {
+                                                            edit.insert(edit.cursorPosition, "\n")
+                                                        } else {
+                                                            input.forceActiveFocus()
+                                                        }
+                                                    } else if (e.key === Qt.Key_Escape) {
+                                                        e.accepted = true
+                                                        root.closeMenu()
+                                                    }
                                                 }
                                             }
                                         }
@@ -1813,10 +1893,11 @@ Scope {
                                             id: extras
                                             width: content.width
                                             // an empty Column would still add spacing to `content`
-                                            visible: entry.remindAt > 0 || entry.picking || entry.tagging || entry.category !== ""
+                                            visible: entry.remindAt > 0 || entry.picking || entry.tagging
+                                                     || (entry.category !== "" && root.activeCat === "")
                                             spacing: root.px(6)
                                             Text {
-                                                visible: entry.category !== ""
+                                                visible: entry.category !== "" && root.activeCat === ""
                                                 text: "#" + entry.category
                                                 font.pixelSize: root.fpx(10)
                                                 color: Theme.textDim

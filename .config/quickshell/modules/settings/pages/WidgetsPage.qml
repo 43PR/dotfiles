@@ -55,13 +55,20 @@ Item {
 
     readonly property var lyricsDefaults: ({
         showTrackInfo: false, showContext: true, borderWidth: 1, clickToHide: true, pinToWorkspace: false,
-        wordSync: true, wobble: 0,
+        wordSync: true, wobble: 0, fontFamily: "",
         cardWidth: 600, cardRadius: 24, textSize: 16, bottomGap: 80,
         bgOpacity: 0, borderOpacity: 0, dimOpacity: 35,
         bgColor: "bg", borderColor: "accent2", textColor: "text", dimColor: "textDim",
         animMs: 400
     })
-
+    readonly property var clockDefaults: ({
+        showSeconds: false, use24h: true, showAmPm: true, showDate: true, bold: true,
+        clickToHide: false, onTop: true, showOnStartup: false, pinToWorkspace: false,
+        timeSize: 72, secondsSize: 36, dateSize: 18, letterSpacing: 0, lineSpacing: 4, padding: 20,
+        cardRadius: 24, bgOpacity: 0, borderOpacity: 0, borderWidth: 1,
+        dateFormat: "long", dateOrder: "dm", fontFamily: "",
+        bgColor: "bg", borderColor: "accent2", timeColor: "text", dateColor: "textDim"
+    })
     readonly property var shotDefaults: ({
         uiScale: 85, osdWidth: 320, osdHeight: 70, radius: 20, thumbSize: 60, imageRadius: 20,
         textSize: 13, bgOpacity: 60, showMs: 2200, animMs: 150,
@@ -175,6 +182,70 @@ Item {
         { k: "bgColor", l: "BACKGROUND" }, { k: "borderColor", l: "BORDER", dep: "borderWidth" },
         { k: "textColor", l: "LYRICS TEXT" }, { k: "dimColor", l: "TRACK INFO", dep: "showTrackInfo" }
     ]
+    readonly property var clockToggles: [
+        { k: "showSeconds", l: "SECONDS" }, { k: "use24h", l: "24 HOUR" },
+        { k: "showAmPm", l: "AM / PM" }, { k: "showDate", l: "DATE" },
+        { k: "bold", l: "BOLD" }, { k: "clickToHide", l: "CLICK TO HIDE" },
+        { k: "onTop", l: "ABOVE WINDOWS" }, { k: "showOnStartup", l: "SHOW ON STARTUP" },
+        { k: "pinToWorkspace", l: "PIN TO WORKSPACE" }
+    ]
+    readonly property var clockSliders: [
+        { k: "timeSize", l: "TIME SIZE", min: 24, max: 300, step: 2, unit: " px" },
+        { k: "secondsSize", l: "SECONDS SIZE", min: 8, max: 300, step: 2, unit: " px", dep: "showSeconds" },
+        { k: "dateSize", l: "DATE SIZE", min: 8, max: 80, step: 1, unit: " px", dep: "showDate" },
+        { k: "letterSpacing", l: "LETTER SPACING", min: 0, max: 20, step: 1, unit: " px" },
+        { k: "lineSpacing", l: "LINE SPACING", min: 0, max: 40, step: 1, unit: " px", dep: "showDate" },
+        { k: "padding", l: "PADDING", min: 0, max: 80, step: 2, unit: " px" },
+        { k: "cardRadius", l: "CORNER RADIUS", min: 0, max: 80, step: 2, unit: " px" },
+        { k: "bgOpacity", l: "BACKGROUND", min: 0, max: 100, step: 5, unit: "%" },
+        { k: "borderWidth", l: "BORDER WIDTH", min: 0, max: 4, step: 1, unit: " px" },
+        { k: "borderOpacity", l: "BORDER OPACITY", min: 0, max: 100, step: 1, unit: "%", dep: "borderWidth" }
+    ]
+    readonly property var clockColors: [
+        { k: "bgColor", l: "BACKGROUND" }, { k: "borderColor", l: "BORDER", dep: "borderWidth" },
+        { k: "timeColor", l: "TIME" }, { k: "dateColor", l: "DATE", dep: "showDate" }
+    ]
+    // Clock font choices (exact family names, see: fc-list : family | sort -u).
+    // "" = follow the global font. Add or remove entries as you like.
+    // all fonts we would like to offer; only the installed ones are shown
+    readonly property var clockFontCandidates: [
+        "JetBrains Mono", "JetBrainsMono Nerd Font", "Iosevka Nerd Font", "Roboto Mono",
+        "Fira Code", "Hack", "Inter", "Ubuntu", "Verdana", "Inter Variable", "Inter Display"
+    ]
+    property var installedFonts: ({})
+    // same families as the "MORE FONTS" catalog on the Appearance page
+    readonly property var catalogFonts: [
+        "Fira Code", "Cascadia Code", "Hack", "Source Code Pro", "IBM Plex Mono",
+        "Inter", "Roboto", "Ubuntu", "FiraCode Nerd Font", "Hack Nerd Font",
+        "CaskaydiaCove Nerd Font", "Noto Sans"
+    ]
+    readonly property var clockFontOptions: {
+        const all = clockFontCandidates.slice()
+        catalogFonts.forEach(f => { if (all.indexOf(f) < 0) all.push(f) })
+        return [""].concat(all.filter(f => installedFonts[f] === true))
+    }
+
+    // fc-list prints one line per face, e.g. "JetBrains Mono,JetBrains Mono NL"
+    Process {
+        id: pFonts
+        command: ["sh", "-c", "fc-list : family"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const found = {}
+                const lines = text.split("\n")
+                for (let i = 0; i < lines.length; i++) {
+                    const names = lines[i].split(",")
+                    for (let j = 0; j < names.length; j++) {
+                        const n = names[j].trim()
+                        if (n !== "") found[n] = true
+                    }
+                }
+                page.installedFonts = found
+            }
+        }
+    }
+    readonly property var clockFontLabels: ({ "": "SAME AS GLOBAL" })
+
     readonly property var notifToggles: [
         { k: "showBody", l: "MESSAGE TEXT" }, { k: "showIcon", l: "ICON / IMAGE" },
         { k: "hoverPause", l: "STAY OPEN ON HOVER" }
@@ -214,6 +285,7 @@ Item {
     Store { id: vol;   path: page.stateDir + "/volumeosd-state.json"; defaults: page.volDefaults }
     Store { id: media; path: page.stateDir + "/mediaosd-state.json";  defaults: page.mediaDefaults }
     Store { id: lyrics; path: page.stateDir + "/lyricsosd-state.json"; defaults: page.lyricsDefaults }
+    Store { id: clock; path: page.stateDir + "/clockosd-state.json"; defaults: page.clockDefaults }
     Store { id: shot; path: page.stateDir + "/screenshotosd-state.json"; defaults: page.shotDefaults }
     Store { id: notif; path: page.stateDir + "/notifications-state.json"; defaults: page.notifDefaults }
 
@@ -241,6 +313,7 @@ Item {
     property string previewing: ""          // "target:kind" or "" (volume, system)
     property bool mediaPreviewOn: false     // media and lyrics are independent pins
     property bool lyricsPreviewOn: false
+    property bool clockPreviewOn: false
     function stopPreview() {
         if (previewing === "") return
         const t = previewing.split(":")[0]
@@ -248,10 +321,12 @@ Item {
         Quickshell.execDetached(["qs", "ipc", "call", t, "previewOff"])
     }
     function togglePreview(target, kind) {
-        if (target === "mediaosd" || target === "lyrics") {
-            const on = target === "mediaosd" ? !mediaPreviewOn : !lyricsPreviewOn
+        if (target === "mediaosd" || target === "lyrics" || target === "clock") {
+            const on = target === "mediaosd" ? !mediaPreviewOn
+                     : target === "lyrics" ? !lyricsPreviewOn : !clockPreviewOn
             if (target === "mediaosd") mediaPreviewOn = on
-            else lyricsPreviewOn = on
+            else if (target === "lyrics") lyricsPreviewOn = on
+            else clockPreviewOn = on
             Quickshell.execDetached(on ? ["qs", "ipc", "call", target, "preview", kind]
                                        : ["qs", "ipc", "call", target, "previewOff"])
             return
@@ -745,6 +820,14 @@ Item {
 
                     GroupLabel { text: "CONTENT" }
                     ToggleGrid { store: lyrics; specs: page.lyricsToggles }
+                    CycleChoice {
+                        width: parent.width
+                        label: "LYRICS FONT"
+                        options: page.clockFontOptions
+                        labels: page.clockFontLabels
+                        current: lyrics.val("fontFamily")
+                        onPicked: v => lyrics.set("fontFamily", v)
+                    }
 
                     Divider {}
                     GroupLabel { text: "SIZE & OPACITY" }
@@ -775,6 +858,76 @@ Item {
                             width: parent.cellWidth; label: "RESET ALL"
                             buttonEnabled: lyrics.modified
                             onClicked: lyrics.resetAll()
+                        }
+                    }
+                }
+            }
+            // ---------------- CLOCK ----------------
+            Column {
+                id: secClock
+                width: parent.width; spacing: 6
+                topPadding: 2
+
+                SectionHeader { title: "CLOCK"; key: "clock" }
+
+                Card {
+                    SmallButton {
+                        width: parent.width
+                        label: page.clockPreviewOn ? "■ STOP PREVIEW" : "▶ PREVIEW"
+                        current: page.clockPreviewOn
+                        onClicked: page.togglePreview("clock", "clock")
+                    }
+
+                    Note { text: "A simple clock card. Drag it to move it, right-click for these settings. Toggle it with: qs ipc call clock toggle" }
+
+                    GroupLabel { text: "CONTENT" }
+                    ToggleGrid { store: clock; specs: page.clockToggles }
+                    CycleChoice {
+                        width: parent.width
+                        label: "DATE FORMAT"
+                        enabled: clock.val("showDate")
+                        options: ["long", "short", "numeric"]
+                        labels: ({ long: "LONG", short: "SHORT", numeric: "NUMERIC" })
+                        current: clock.val("dateFormat")
+                        onPicked: v => clock.set("dateFormat", v)
+                    }
+                    CycleChoice {
+                        width: parent.width
+                        label: "DATE ORDER"
+                        enabled: clock.val("showDate")
+                        options: ["dm", "md"]
+                        labels: ({ dm: "DAY / MONTH", md: "MONTH / DAY" })
+                        current: clock.val("dateOrder")
+                        onPicked: v => clock.set("dateOrder", v)
+                    }
+                    CycleChoice {
+                        width: parent.width
+                        label: "CLOCK FONT"
+                        options: page.clockFontOptions
+                        labels: page.clockFontLabels
+                        current: clock.val("fontFamily")
+                        onPicked: v => clock.set("fontFamily", v)
+                    }
+
+                    Divider {}
+                    GroupLabel { text: "SIZE & OPACITY" }
+                    SliderGrid { store: clock; specs: page.clockSliders }
+
+                    Divider {}
+                    SubHeader { title: "COLORS"; key: "clockColors" }
+                    ColorGrid { visible: !page.isCollapsed("clockColors"); store: clock; specs: page.clockColors }
+
+                    Divider {}
+                    Cols {
+                        cols: 2
+                        SmallButton {
+                            width: parent.cellWidth; label: "RESET POSITION"
+                            onClicked: clock.setMany({ offsetX: 0, offsetY: 0 })
+                        }
+                        SmallButton {
+                            width: parent.cellWidth; label: "RESET ALL"
+                            buttonEnabled: clock.modified
+                            onClicked: clock.resetAll()
                         }
                     }
                 }
@@ -942,5 +1095,8 @@ Item {
         }
     }
 
-    Component.onCompleted: stateDirProcess.running = true
+    Component.onCompleted: {
+        stateDirProcess.running = true; pFonts.running = true
+        console.warn("QT FONTS:", Qt.fontFamilies().filter(f => /inter|iosevka|hack|roboto/i.test(f)).join(" | "))
+    }
 }

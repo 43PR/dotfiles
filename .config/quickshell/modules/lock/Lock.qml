@@ -113,19 +113,20 @@ Scope {
     // ======================================================================
     readonly property var numSpec: ({
         // general
-        fadeMs:         { min: 0,    max: 500, def: 200, step: 50, unit: " ms" },
-        fadeOutMs:      { min: 0,    max: 500, def: 300, step: 50, unit: " ms" },
+        fadeMs:         { min: 0,    max: 1000, def: 350, step: 50, unit: " ms" },
+        fadeOutMs:      { min: 0,    max: 1000, def: 350, step: 50, unit: " ms" },
         blur:           { min: 0,    max: 100,  def: 85,  step: 5,  unit: "%" },
         dim:            { min: 0,    max: 100,  def: 0,   step: 5,  unit: "%" },
         // input field
-        fieldScale:     { min: 50,   max: 200,  def: 100, step: 5,  unit: "%" },
+        fieldScale:     { min: 50,   max: 200,  def: 90,  step: 5,  unit: "%" },
         fieldWidth:     { min: 8,    max: 60,   def: 20,  step: 1,  unit: "%" },
         fieldHeight:    { min: 2,    max: 12,   def: 5,   step: 1,  unit: "%" },
-        outlineWidth:   { min: 0,    max: 10,   def: 3,   step: 1,  unit: "px" },
+        outlineWidth:   { min: 0,    max: 10,   def: 1,   step: 1,  unit: "px" },
         fieldRadius:    { min: 0,    max: 60,   def: 25,  step: 1,  unit: "px" },
-        dotSize:        { min: 5,    max: 60,   def: 20,  step: 1,  unit: "%" },
+        dotSize:        { min: 5,    max: 60,   def: 18,  step: 1,  unit: "%" },
         dotSpacing:     { min: 0,    max: 100,  def: 30,  step: 5,  unit: "%" },
         fieldOffsetY:   { min: -400, max: 400,  def: 0,   step: 5,  unit: "px" },
+        fieldBgOpacity: { min: 0,    max: 100,  def: 15,  step: 5,  unit: "%" },
         // text sizes
         timeSize:       { min: 20,   max: 160,  def: 70,  step: 2,  unit: "px" },
         dateSize:       { min: 8,    max: 48,   def: 18,  step: 1,  unit: "px" },
@@ -149,7 +150,7 @@ Scope {
         // profile
         pfpSize:        { min: 40,   max: 300,  def: 100, step: 5,  unit: "px" },
         pfpY:           { min: 0,    max: 1000, def: 330, step: 5,  unit: "px" },
-        pfpOpacity:     { min: 10,   max: 100,  def: 100, step: 5,  unit: "%" },
+        pfpOpacity:     { min: 10,   max: 100,  def: 75,  step: 5,  unit: "%" },
         userSize:       { min: 8,    max: 48,   def: 16,  step: 1,  unit: "px" },
         userGap:        { min: 0,    max: 60,   def: 10,  step: 1,  unit: "px" },
         // hide until key press
@@ -170,7 +171,7 @@ Scope {
         clockSeconds: false,
         fadeOnEmpty: false,
         showFailText: true,
-        showWeather: true,
+        showWeather: false,
         showWeatherCity: false,
         showWeatherCond: true,
         dateMonthFirst: true,
@@ -210,14 +211,33 @@ Scope {
         userColor:    "textDim"
     })
 
-    // ids are font family names (same list as the Appearance page); "theme" follows Theme.fontFamily
-    readonly property var fontChoices: [
-        { id: "Roboto Mono",             label: "Roboto Mono" },
-        { id: "JetBrains Mono",          label: "JetBrains" },
-        { id: "JetBrainsMono Nerd Font", label: "JetBrains NF" },
-        { id: "Iosevka Nerd Font",       label: "Iosevka NF" },
-        { id: "theme",                   label: "Theme font" }
+    // fonts we would like to offer (exact family names); only installed ones are shown.
+    // "theme" (always offered) follows Theme.fontFamily. Add more names here.
+    readonly property var fontCandidates: [
+        "Roboto Mono", "JetBrains Mono", "JetBrainsMono Nerd Font", "Iosevka Nerd Font",
+        "Fira Code", "Hack", "IBM Plex Mono", "Source Code Pro", "Cascadia Code",
+        "FiraCode Nerd Font", "Hack Nerd Font", "CaskaydiaCove Nerd Font",
+        "Inter", "Roboto", "Ubuntu", "Noto Sans", "Verdana"
     ]
+    property var installedFonts: ({})
+    readonly property var fontChoices:
+        [{ id: "theme", label: "Theme font" }].concat(
+            fontCandidates.filter(f => installedFonts[f] === true).map(f => ({ id: f, label: f })))
+
+    // fc-list prints one line per face, e.g. "JetBrains Mono,JetBrains Mono NL"
+    Process {
+        id: fontsProc
+        command: ["sh", "-c", "fc-list : family"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const found = {}
+                text.split("\n").forEach(line => {
+                    line.split(",").forEach(n => { n = n.trim(); if (n !== "") found[n] = true })
+                })
+                root.installedFonts = found
+            }
+        }
+    }
 
     readonly property var defaults: {
         const o = {}
@@ -326,7 +346,7 @@ Scope {
     property real settingsX: 0
     property real settingsY: 0
     property bool settingsDragging: false
-    property var collapsedSections: ({ positions: true, colors: true, field: true, elements: true })
+    property var collapsedSections: ({ idle: true, positions: true, general: true, sizes: true, colors: true, elements: true })
 
     // same source as the power menu: settingsScale from state/hub.json (clamped 0.6-1.2)
     property real hubScale: 1.0
@@ -440,7 +460,7 @@ Scope {
                 for (const k in root.colorDefaults)
                     if (typeof s[k] === "string" && root.colorChoices.some(c => c.id === s[k]))
                         o[k] = s[k]
-                if (typeof s.font === "string" && root.fontChoices.some(f => f.id === s.font))
+                if (typeof s.font === "string" && s.font !== "")
                     o.font = s.font
                 if (typeof s.userText === "string")
                     o.userText = s.userText.slice(0, 40)
@@ -557,6 +577,7 @@ Scope {
     }
     Component.onCompleted: {
         refreshKb()
+        fontsProc.running = true
         if (startAction !== "") dispatch(startAction)
         if (!busy) idleCheck.restart()   // a no-op action must not keep us loaded forever
     }
@@ -766,7 +787,7 @@ Scope {
         if (unlocking) return
         if (cfg.fadeOutMs <= 0) { finishFadeOut(); return }
         unlocking = true
-        fadeOutTimer.interval = cfg.fadeOutMs + 40
+        fadeOutTimer.interval = cfg.fadeOutMs + 80
         fadeOutTimer.restart()
     }
     function finishFadeOut() {
@@ -1522,6 +1543,7 @@ Scope {
                     SliderRow { key: "dotSize"; label: "Dot size" }
                     SliderRow { key: "dotSpacing"; label: "Dot spacing" }
                     SliderRow { key: "fieldOffsetY"; label: "Vertical offset" }
+                    SliderRow { key: "fieldBgOpacity"; label: "Background opacity" }
                     ToggleRow { key: "fadeOnEmpty"; label: "Fade when empty" }
                     ToggleRow { key: "showFailText"; label: "Fail text" }
                     ToggleRow { key: "showSwitchUser"; label: "Switch user button" }
@@ -1612,11 +1634,6 @@ Scope {
                     enabled: root.modified
                     onClicked: root.resetAll()
                 }
-                ActionButton {
-                    label: "Reset window"
-                    enabled: root.settingsPosSet || root.settingsZoom !== 1.0
-                    onClicked: root.resetSettingsWindow()
-                }
             }
 
             ActionButton {
@@ -1652,7 +1669,28 @@ Scope {
         property bool preview: false
 
         readonly property real ui: height / 1080
-        property real reveal: 0
+
+        // ---- lock / unlock transition ------------------------------------
+        // reveal: 0 = you see the desktop screenshot, 1 = full lock screen
+        readonly property bool useWall: root.cfg.useWallpaper && root.wallpaperSrc !== ""
+        // wait for the wallpaper to decode so the blur never pops in late
+        readonly property bool bgReady: !(root.cfg.useScreenshot && useWall)
+                                        || bgImg.status !== Image.Loading
+        property bool started: false          // latches, so toggling settings can't re-trigger it
+        function tryStart() { if (bgReady) started = true }
+        onBgReadyChanged: tryStart()
+        Timer { interval: 500; running: true; onTriggered: lv.started = true }   // safety net
+
+        property real reveal: (started && !root.unlocking) ? 1 : 0
+        Behavior on reveal {
+            NumberAnimation {
+                duration: root.unlocking ? root.cfg.fadeOutMs : root.cfg.fadeMs
+                easing.type: root.unlocking ? Easing.InOutCubic : Easing.OutCubic
+            }
+        }
+        // background leads, UI follows (and leaves first on unlock)
+        readonly property real bgP: reveal
+        readonly property real uiFade: Math.max(0, Math.min(1, (reveal - 0.3) / 0.7))
 
         // reveal-on-key animation (1 = shown, 0 = hidden)
         property real uiP: root.uiShown ? 1 : 0
@@ -1663,33 +1701,38 @@ Scope {
 
         focus: true
         Component.onCompleted: {
-            reveal = 1
             lv.forceActiveFocus()
+            tryStart()
         }
         Keys.onPressed: event => root.handleKey(event, lv.preview)
 
-        Item {
-            id: content
+        // 1) the desktop exactly as it was when you pressed the keybind.
+        //    Sharp and opaque: this is frame one, so nothing jumps.
+        Image {
+            id: shotImg
             anchors.fill: parent
-            opacity: root.unlocking ? 0 : lv.reveal
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: root.unlocking ? root.cfg.fadeOutMs : root.cfg.fadeMs
-                    easing.type: Easing.Linear
-                }
-            }
+            source: "file://" + root.shotPath(lv.screenName)
+            fillMode: Image.PreserveAspectCrop
+            cache: false
+            asynchronous: false        // loaded before the first frame -> no black flash
+        }
 
-            // ---- background: screenshot + blur + dim ---------------------
+        // 2) blurred / dimmed background, crossfaded over the desktop
+        Item {
+            id: bgLayer
+            anchors.fill: parent
+            opacity: lv.bgP
+            visible: opacity > 0
+
             Rectangle {
                 anchors.fill: parent
                 color: Theme.bgPanel
+                visible: !root.cfg.useScreenshot
             }
             Image {
                 id: bgImg
                 anchors.fill: parent
-                source: (root.cfg.useWallpaper && root.wallpaperSrc !== "")
-                        ? root.fileUrl(root.wallpaperSrc)
-                        : "file://" + root.shotPath(lv.screenName)
+                source: lv.useWall ? root.fileUrl(root.wallpaperSrc) : ""
                 fillMode: Image.PreserveAspectCrop
                 cache: false
                 asynchronous: true
@@ -1697,8 +1740,11 @@ Scope {
             }
             MultiEffect {
                 anchors.fill: parent
-                source: bgImg
-                visible: root.cfg.useScreenshot && bgImg.status === Image.Ready
+                source: lv.useWall ? bgImg : shotImg
+                visible: root.cfg.useScreenshot && opacity > 0
+                opacity: (lv.useWall ? bgImg.status === Image.Ready
+                                     : shotImg.status === Image.Ready) ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 200 } }
                 autoPaddingEnabled: false
                 blurEnabled: root.cfg.blur > 0
                 blurMax: 48
@@ -1717,6 +1763,15 @@ Scope {
                 opacity: root.cfg.hideUntilKey ? lv.uiP * 0.25 : 0
                 visible: opacity > 0
             }
+        }
+
+        // 3) all the UI (clock, field, settings...) fades + settles in slightly later
+        Item {
+            id: content
+            anchors.fill: parent
+            opacity: lv.uiFade
+            scale: 1.02 - 0.02 * lv.uiFade      // gentle settle; delete this line for a pure fade
+            transformOrigin: Item.Center
 
             // click handling: right-click = settings, left-click outside = close settings
             MouseArea {
@@ -1885,7 +1940,7 @@ Scope {
                 width: parent.width * root.cfg.fieldWidth / 100
                 height: parent.height * root.cfg.fieldHeight / 100
                 radius: root.cfg.fieldRadius * lv.ui
-                color: "transparent"
+                color: Qt.rgba(0, 0, 0, root.cfg.fieldBgOpacity / 100)
                 scale: root.cfg.fieldScale / 100
                 transformOrigin: Item.Center
                 border.width: Math.round(root.cfg.outlineWidth * lv.ui)

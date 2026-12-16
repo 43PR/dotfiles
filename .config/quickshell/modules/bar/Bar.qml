@@ -28,7 +28,7 @@ Scope {
         batNumber: false, batPercent: false, batRing: true, batLabel: false, batScale: 1,
         volStep: 5, volMax: 100, volScale: 1, volNumber: false, volPercent: false, volRing: true, volLabel: false,
         trayArrow: true, lightIcons: "star", brightStep: 5, nightStep: 100, brightRing: true, nightRing: true,
-        clock24: true, clockScale: 1, clockBold: true, dateBold: false, clockSeconds: false, clockPadHour: true, clockAmPm: true, clockDate: true, clockDay: true, clockDot: true, clockDayOnly: false, clockCase: "normal", dateOrder: "md", weekMonday: true,
+        clock24: true, clockScale: 1, clockBold: true, dateBold: false, clockSeconds: false, clockPadHour: true, clockAmPm: true, clockDate: true, clockDay: true, clockDot: true, clockDivider: "dot", clockDayOnly: false, clockCase: "normal", dateOrder: "md", weekMonday: true,
         weatherIcon: true, weatherF: false, weatherCity: "", weatherCase: "normal", weatherSymbol: true, weatherNumber: false,
         mediaMaxW: 110, mediaScroll: true, mediaMusicOnly: true, mediaStyle: "text", hoverFx: "dot",
         stripCorner: "tab", stripAngle: 18, stripRadius: 11, stripFlare: 14, stripDivide: "wings", stripPad: 3, stripFrame: true, frameRadius: 13, frameMargin: 4, borderWidth: 1,
@@ -92,6 +92,7 @@ Scope {
             property bool clockPadHour: root.defaults.clockPadHour; property bool clockAmPm: root.defaults.clockAmPm
             property bool clockDate: root.defaults.clockDate
             property bool clockDot: root.defaults.clockDot
+            property string clockDivider: root.defaults.clockDivider
             property bool clockDayOnly: root.defaults.clockDayOnly
             property bool clockDay: root.defaults.clockDay; property string clockCase: root.defaults.clockCase
             property string dateOrder: root.defaults.dateOrder; property bool weekMonday: root.defaults.weekMonday
@@ -404,6 +405,7 @@ Scope {
         return entry && entry.name ? entry.name : (appId ?? "");
     }
     function pad2(n) { return String(n).padStart(2, "0"); }
+    function dividerChar() { return cfg.clockDivider === "bar" ? "|" : "\u2022"; }
     function applyCase(v) {
         return cfg.clockCase === "upper" ? v.toUpperCase()
              : cfg.clockCase === "lower" ? v.toLowerCase() : v;
@@ -422,6 +424,24 @@ Scope {
     function clockText(d) {
         const t = clockParts(d).join(":");
         return cfg.clock24 || !cfg.clockAmPm ? t : t + " " + ampmText(d);
+    }
+    // rich version: seconds drawn at half size
+    readonly property real secScale: 0.8
+    function clockRichTime(d) {
+        const half = Math.max(4, Math.round(sz.clock * cfg.clockScale * secScale));
+        const p = [hourText(d), pad2(d.getMinutes())];
+        let t = p.join(":");
+        if (cfg.clockSeconds)
+            t += ":<span style='font-size:" + half + "px; font-weight:normal'>" + pad2(d.getSeconds()) + "</span>";
+        return cfg.clock24 || !cfg.clockAmPm ? t : t + " " + ampmText(d);
+    }
+    function clockRichTimeV(d) {
+        const half = Math.max(4, Math.round(sz.clock * cfg.clockScale * secScale));
+        const p = [hourText(d), pad2(d.getMinutes())];
+        if (cfg.clockSeconds)
+            p.push("<span style='font-size:" + half + "px; font-weight:normal'>" + pad2(d.getSeconds()) + "</span>");
+        if (!cfg.clock24 && cfg.clockAmPm) p.push(ampmText(d));
+        return p.join("<br/>");
     }
     function clockVText(d) {
         const p = clockParts(d);
@@ -449,9 +469,9 @@ Scope {
     readonly property bool batTest: BarBus.batTest
     function bold(on, s) { return on ? "<b>" + s + "</b>" : s; }
     function clockRichText(d) {
-        const t = bold(cfg.clockBold, clockText(d));
+        const t = bold(cfg.clockBold, clockRichTime(d));
         if (!cfg.clockDate) return t;
-        const sep = cfg.clockDot ? "&nbsp;\u2022&nbsp;" : "&nbsp;&nbsp;";
+        const sep = cfg.clockDot ? "&nbsp;" + dividerChar() + "&nbsp;" : "&nbsp;&nbsp;";
         const date = cfg.clockDayOnly
             ? (cfg.clockDay ? dayText(d) + " " : "") + Qt.formatDate(d, "dd")
             : (cfg.clockDay ? dayText(d) + ", " : "")
@@ -459,15 +479,13 @@ Scope {
         return t + sep + bold(cfg.dateBold, date);
     }
     function clockRichV(d) {
-        const p = clockParts(d);
-        if (!cfg.clock24 && cfg.clockAmPm) p.push(ampmText(d));
-        const t = bold(cfg.clockBold, p.join("<br/>"));
+        const t = bold(cfg.clockBold, clockRichTimeV(d));
         if (!cfg.clockDate) return t;
         const dd = Qt.formatDate(d, "dd"), mm = Qt.formatDate(d, "MM");
         const date = cfg.clockDayOnly ? dd
                    : (cfg.dateOrder === "md" ? mm + "<br/>" + dd : dd + "<br/>" + mm);
         const full = (cfg.clockDay ? dayText(d) + "<br/>" : "") + date;
-        return t + (cfg.clockDot ? "<br/>\u2022<br/>" : "<br/>") + bold(cfg.dateBold, full);
+        return t + (cfg.clockDot ? "<br/>" + dividerChar() + "<br/>" : "<br/>") + bold(cfg.dateBold, full);
     }
     readonly property int batTestPct: BarBus.batTestPct
     readonly property bool batTestCharging: BarBus.batTestCharging
@@ -1106,11 +1124,13 @@ Scope {
                         id: tcol; anchors.centerIn: parent; spacing: Math.round(3 * k)
                         Text {
                             visible: tp.title !== ""; text: tp.title; color: Theme.text; font.family: Theme.fontFamily
-                            font.pixelSize: Math.max(6, Math.round(12 * k)); font.bold: true
+                            font.pixelSize: Math.max(6, Math.round(12 * k)); font.bold: false
+                            renderType: Text.NativeRendering
                         }
                         Text {
                             visible: tp.hints !== ""; text: tp.hints; color: Theme.textDim
                             font.family: Theme.fontFamily; font.pixelSize: Math.max(6, Math.round(11 * k))
+                            font.bold: false; renderType: Text.NativeRendering
                         }
                     }
                 }
@@ -1312,7 +1332,7 @@ Scope {
             Text {
                 enabled: false
                 visible: mod.shown !== ""; Layout.alignment: Qt.AlignCenter; horizontalAlignment: Text.AlignHCenter
-                text: mod.shown; textFormat: mod.rich ? Text.StyledText : Text.PlainText; color: mod.fg
+                text: mod.shown; textFormat: mod.rich ? Text.RichText : Text.PlainText; color: mod.fg
                 font.family: (root.defMap[mod.mid] && root.defMap[mod.mid].g) ? Theme.iconFont : Theme.fontFamily
                 font.bold: mod.bold
                 font.pixelSize: mod.baseSize + mod.tn.textSize; renderType: Text.NativeRendering

@@ -1,0 +1,459 @@
+import qs.modules.osd
+import qs.components
+import Quickshell
+import Quickshell.Wayland
+import Quickshell.Hyprland
+import Quickshell.Io
+import QtQuick
+
+// Simple clock card (template). Same structure as LyricsOsd.qml.
+//
+//   qs ipc call clock toggle      (also: show / hide)
+//
+// Card:  drag to move, click to hide (optional), right-click opens the Widgets page.
+//
+// Look is customised from the Widgets page of the settings window, which edits
+//   ~/.config/quickshell/state/clockosd-state.json
+// (this file watches it, so changes apply live).
+//
+// Hook-up: add `ClockOsd {}` to shell.qml next to `LyricsOsd {}`.
+Scope {
+    id: root
+
+    // ---- content ----------------------------------------------------------------
+    property bool showSeconds: false
+    property bool use24h: true
+    property bool showAmPm: true         // only used when use24h is off
+    property bool showDate: true
+    property bool bold: true
+    property string dateFormat: "long"   // long | short | numeric
+    property string dateOrder: "dm"      // dm = day / month, md = month / day
+
+    // ---- behaviour --------------------------------------------------------------
+    property bool clickToHide: false
+    property bool onTop: true            // above windows (off = below windows, desktop style)
+    property bool showOnStartup: false
+    property bool pinToWorkspace: false  // pin button turns the card into a real window
+
+    // ---- look (all editable from the Widgets page) --------------------------------
+    property int timeSize: 72
+    property int secondsSize: 36
+    property int dateSize: 18
+    property int letterSpacing: 0
+    property int lineSpacing: 4
+    property int padding: 20
+    property int cardRadius: 24
+    property int bgOpacity: 0
+    property int borderOpacity: 0
+    property int borderWidth: 1
+
+    property string bgColor: "bg"
+    property string borderColor: "accent2"
+    property string timeColor: "text"
+    property string dateColor: "textDim"
+
+    // clock font (separate from the global Theme.fontFamily; "" = use the global font)
+    property string fontFamily: ""
+    readonly property string effectiveFont: fontFamily !== "" ? fontFamily : Theme.fontFamily
+
+    // ---- position (drag offset from the default spot: screen centre) ---------------
+    property real offsetX: 0
+    property real offsetY: 0
+    property bool dragging: false
+    property real winW: 0
+    property real winH: 0
+    readonly property int keepVisible: 40
+
+    // ---- state ------------------------------------------------------------------
+    property bool shown: false
+    property bool wasShown: false        // restored when a preview ends
+    property bool initDone: false
+
+    // ---- pinning ----------------------------------------------------------------
+    property bool pinned: false          // card ignores click-to-hide
+    property bool previewing: false      // opened by the Widgets page preview
+    property bool windowPinned: false    // card lives in a real (floating) window
+    property real cardW: 200             // card size, reported by the card (sizes the window)
+    property real cardH: 100
+    property Item windowHost: null       // item inside the pinned window that holds the card
+    readonly property bool pinnedHere: pinned || windowPinned
+
+    onPinToWorkspaceChanged: { pinned = false; windowPinned = false }
+
+    function togglePinned() {
+        if (windowPinned) {
+            windowPinned = false
+            if (previewing) shown = wasShown
+        } else if (pinToWorkspace) {
+            windowPinned = true
+        } else {
+            pinned = !pinned
+            if (!pinned && previewing) shown = wasShown
+        }
+    }
+
+    readonly property var colorChoices: ["text", "textDim", "accent", "accent2", "bg", "black", "white"]
+    readonly property var dateFormats: ({ long: "dddd, d MMMM", short: "ddd d MMM", numeric: "dd/MM/yyyy" })
+    readonly property var dateFormatsMd: ({ long: "dddd, MMMM d", short: "ddd MMM d", numeric: "MM/dd/yyyy" })
+
+    function themeColor(id) {
+        switch (id) {
+        case "text":    return Theme.text
+        case "textDim": return Theme.textDim
+        case "accent":  return Theme.accent
+        case "accent2": return Theme.accent2 !== undefined ? Theme.accent2 : Theme.accent
+        case "bg":      return Theme.bg
+        case "black":   return Qt.rgba(0, 0, 0, 1)
+        case "white":   return Qt.rgba(1, 1, 1, 1)
+        }
+        return Theme.text
+    }
+    // solid: backgrounds, alpha = pct (ignores the source colour's own alpha)
+    function solid(c, pct) { return Qt.rgba(c.r, c.g, c.b, Math.max(0, Math.min(1, pct / 100))) }
+    // fade: foreground, source alpha scaled by pct
+    function fade(c, pct) { return Qt.rgba(c.r, c.g, c.b, c.a * Math.max(0, Math.min(1, pct / 100))) }
+
+    // ---- time text ----------------------------------------------------------------
+    SystemClock {
+        id: clock
+        precision: root.showSeconds ? SystemClock.Seconds : SystemClock.Minutes
+    }
+
+    // AM/PM goes after the seconds when they are shown, otherwise after the minutes
+    readonly property string ampmText: (!use24h && showAmPm) ? " AP" : ""
+    readonly property string timeMain:
+        Qt.formatDateTime(clock.date, (use24h ? "HH:mm" : "h:mm") + (showSeconds ? "" : ampmText))
+    readonly property string secText:
+        showSeconds ? Qt.formatDateTime(clock.date, ":ss" + ampmText) : ""
+    readonly property var activeDateFormats: dateOrder === "md" ? dateFormatsMd : dateFormats
+    readonly property string dateText:
+        Qt.formatDateTime(clock.date, activeDateFormats[dateFormat] ?? activeDateFormats.long)
+
+    // ---- saved settings (written by the Widgets page) ---------------------------
+    readonly property var numSpec: ({
+        timeSize:      { min: 24, max: 300, def: 72 },
+        secondsSize:   { min: 8,  max: 300, def: 36 },
+        dateSize:      { min: 8,  max: 80,  def: 18 },
+        letterSpacing: { min: 0,  max: 20,  def: 0 },
+        lineSpacing:   { min: 0,  max: 40,  def: 4 },
+        padding:       { min: 0,  max: 80,  def: 20 },
+        cardRadius:    { min: 0,  max: 80,  def: 24 },
+        bgOpacity:     { min: 0,  max: 100, def: 0 },
+        borderOpacity: { min: 0,  max: 100, def: 0 },
+        borderWidth:   { min: 0,  max: 4,   def: 1 }
+    })
+    readonly property var boolKeys: ["showSeconds", "use24h", "showAmPm", "showDate", "bold",
+                                     "clickToHide", "onTop", "showOnStartup", "pinToWorkspace"]
+    readonly property var colorKeys: ["bgColor", "borderColor", "timeColor", "dateColor"]
+
+    FileView {
+        id: stateFile
+        path: Quickshell.env("HOME") + "/.config/quickshell/state/clockosd-state.json"
+        printErrors: false
+        watchChanges: true
+        onFileChanged: { if (!root.dragging) reload() }
+
+        onLoaded: {
+            try {
+                var s = JSON.parse(stateFile.text())
+                if (typeof s.offsetX === "number") root.offsetX = s.offsetX
+                if (typeof s.offsetY === "number") root.offsetY = s.offsetY
+                Object.keys(root.numSpec).forEach(function (k) {
+                    if (typeof s[k] === "number")
+                        root[k] = Math.max(root.numSpec[k].min, Math.min(root.numSpec[k].max, Math.round(s[k])))
+                })
+                root.boolKeys.forEach(function (k) { if (typeof s[k] === "boolean") root[k] = s[k] })
+                root.colorKeys.forEach(function (k) {
+                    if (typeof s[k] === "string" && root.colorChoices.indexOf(s[k]) >= 0) root[k] = s[k]
+                })
+                if (typeof s.dateFormat === "string" && root.dateFormats[s.dateFormat] !== undefined)
+                    root.dateFormat = s.dateFormat
+                if (typeof s.fontFamily === "string") root.fontFamily = s.fontFamily
+                if (s.dateOrder === "dm" || s.dateOrder === "md") root.dateOrder = s.dateOrder
+            } catch (e) {
+                console.warn("clockosd: could not read saved state:", e)
+            }
+            if (!root.initDone) {
+                root.initDone = true
+                if (root.showOnStartup) root.shown = true
+            }
+        }
+    }
+
+    // ---- dragging -------------------------------------------------------------
+    // Keeps at least `keepVisible` px of the card on screen.
+    function setPosition(x, y, w, h) {
+        var nx = x, ny = y
+        if (winW > 0 && winH > 0) {
+            nx = Math.max(keepVisible - winW / 2 - w / 2, Math.min(winW / 2 - keepVisible + w / 2, x))
+            ny = Math.max(keepVisible - winH / 2 - h / 2, Math.min(winH / 2 - keepVisible + h / 2, y))
+        }
+        offsetX = nx; offsetY = ny
+    }
+
+    // Merge into the existing file so the Widgets page settings are kept.
+    function savePosition() {
+        var s = {}
+        try { s = JSON.parse(stateFile.text()) } catch (e) {}
+        s.offsetX = Math.round(offsetX)
+        s.offsetY = Math.round(offsetY)
+        stateFile.setText(JSON.stringify(s, null, 2))
+    }
+
+    // Right-click: open the Widgets page of the settings window.
+    function openSettings() {
+        Quickshell.execDetached(["qs", "ipc", "call", "settings", "widgets"])
+    }
+
+    onShownChanged: {
+        if (!shown) { pinned = false; windowPinned = false; dragging = false; previewing = false }
+    }
+
+    // ---- IPC ----------------------------------------------------------------
+    IpcHandler {
+        target: "clock"
+        function toggle(): void { root.shown = !root.shown }
+        function show(): void { root.shown = true }
+        function hide(): void { root.shown = false }
+        function pin(): void { if (root.shown) root.togglePinned() }
+        function preview(kind: string): void {
+            if (!root.previewing) root.wasShown = root.shown
+            root.shown = true
+            root.previewing = true
+            if (root.pinToWorkspace) root.windowPinned = true
+            else root.pinned = true           // click-to-hide can't close it mid-edit
+        }
+        function previewOff(): void {
+            root.windowPinned = false
+            root.pinned = false
+            root.previewing = false
+            root.shown = root.wasShown
+        }
+    }
+
+    // ---- overlay window: only exists while shown ------------------------------------
+    // Full-screen and transparent; only the card takes input.
+    LazyLoader {
+        active: root.shown
+
+        PanelWindow {
+            id: win
+
+            anchors { top: true; bottom: true; left: true; right: true }
+            color: "transparent"
+            exclusionMode: ExclusionMode.Ignore
+
+            WlrLayershell.layer: root.onTop ? WlrLayer.Top : WlrLayer.Bottom
+            WlrLayershell.namespace: "clockosd"
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+            // The card takes input. While dragging, the whole window does, so a fast
+            // cursor can't outrun the card.
+            mask: Region {
+                Region { item: root.windowPinned ? null : card }
+                Region { item: root.dragging ? scene : null }
+            }
+
+            onWidthChanged: root.winW = width
+            onHeightChanged: root.winH = height
+            Component.onCompleted: { root.winW = width; root.winH = height }
+
+            // Card size, reported to the root (used to size the pinned window).
+            Binding { target: root; property: "cardW"; value: card.width }
+            Binding { target: root; property: "cardH"; value: card.height }
+
+            Item {
+                id: scene
+                anchors.fill: parent
+
+                Rectangle {
+                    id: card
+                    parent: root.windowPinned && root.windowHost ? root.windowHost : scene
+                    // size follows the text
+                    width: Math.max(timeRow.width, dateLabel.visible ? dateLabel.implicitWidth : 0)
+                           + root.padding * 2
+                    height: col.height + root.padding * 2
+                    x: root.windowPinned ? 0 : (scene.width - width) / 2 + root.offsetX
+                    y: root.windowPinned ? 0 : (scene.height - height) / 2 + root.offsetY
+                    radius: root.cardRadius
+                    color: root.solid(root.themeColor(root.bgColor), root.bgOpacity)
+                    border.width: root.borderWidth
+                    border.color: root.fade(root.themeColor(root.borderColor), root.borderOpacity)
+
+                    HoverHandler { id: cardHover }
+
+                    // drag to move, click to hide (optional), right-click opens settings
+                    MouseArea {
+                        id: da
+                        anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+
+                        property real pressX: 0; property real pressY: 0
+                        property real startX: 0; property real startY: 0
+                        property bool moved: false
+
+                        function finish() {
+                            if (!root.dragging) return
+                            root.dragging = false
+                            if (moved) root.savePosition()
+                        }
+
+                        onPressed: mouse => {
+                            if (mouse.button === Qt.RightButton) {
+                                root.openSettings()
+                                return
+                            }
+                            if (root.windowPinned) {
+                                // The card lives in a real window: let the compositor move it.
+                                var w = da.Window.window
+                                if (w) w.startSystemMove()
+                                return
+                            }
+                            var p = da.mapToItem(scene, mouse.x, mouse.y)
+                            pressX = p.x; pressY = p.y
+                            startX = root.offsetX; startY = root.offsetY
+                            moved = false
+                            root.dragging = true
+                        }
+                        onPositionChanged: mouse => {
+                            if (!root.dragging) return
+                            var p = da.mapToItem(scene, mouse.x, mouse.y)
+                            var dx = p.x - pressX, dy = p.y - pressY
+                            if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return   // ignore tiny jitter
+                            moved = true
+                            root.setPosition(startX + dx, startY + dy, card.width, card.height)
+                        }
+                        onReleased: mouse => {
+                            var wasClick = !moved && mouse.button === Qt.LeftButton
+                            finish()
+                            if (wasClick && root.clickToHide && !root.pinnedHere) root.shown = false
+                        }
+                        onCanceled: finish()
+                    }
+
+                    Column {
+                        id: col
+                        anchors.centerIn: parent
+                        spacing: root.lineSpacing
+
+                        Item {
+                            id: timeRow
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: timeLabel.implicitWidth + secLabel.implicitWidth
+                            height: timeLabel.implicitHeight
+
+                            Text {
+                                id: timeLabel
+                                text: root.timeMain
+                                font.family: root.effectiveFont
+                                font.pixelSize: root.timeSize
+                                font.bold: root.bold
+                                font.letterSpacing: root.letterSpacing
+                                color: root.themeColor(root.timeColor)
+                            }
+
+                            // seconds: own size, sits on the same baseline as the time
+                            Text {
+                                id: secLabel
+                                visible: root.showSeconds
+                                x: timeLabel.implicitWidth
+                                y: timeLabel.baselineOffset - baselineOffset
+                                text: root.secText
+                                font.family: root.effectiveFont
+                                font.pixelSize: root.secondsSize
+                                font.bold: root.bold
+                                font.letterSpacing: root.letterSpacing
+                                color: root.themeColor(root.timeColor)
+                            }
+                        }
+
+                        Text {
+                            id: dateLabel
+                            visible: root.showDate
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: root.dateText
+                            font.family: root.effectiveFont
+                            font.pixelSize: root.dateSize
+                            color: root.themeColor(root.dateColor)
+                        }
+                    }
+                    // pin button (top right), declared last so it sits above the drag area
+                    Rectangle {
+                        z: 10
+                        anchors { top: parent.top; right: parent.right; margins: 6 }
+                        width: 22; height: 22; radius: 7
+                        color: root.pinnedHere ? Theme.alpha(Theme.accent, 0.18)
+                             : pinArea.containsMouse ? Theme.alpha(Theme.text, 0.12)
+                             : "transparent"
+                        opacity: cardHover.hovered ? (pinArea.containsMouse ? 1 : 0.6) : 0
+                        visible: opacity > 0
+                        Behavior on opacity { NumberAnimation { duration: 120 } }
+                        Behavior on color { ColorAnimation { duration: 120 } }
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "\uDB81\uDC03"
+                            font.family: "Symbols Nerd Font"
+                            font.pixelSize: 14
+                            font.bold: true
+                            color: root.pinnedHere ? Theme.accent : (pinArea.containsMouse ? Theme.text : Theme.textDim)
+                        }
+
+                        MouseArea {
+                            id: pinArea
+                            anchors.fill: parent
+                            anchors.margins: -3
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.togglePinned()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- pinned to a workspace: a real window that holds the card ------------------------
+    LazyLoader {
+        active: root.shown && root.windowPinned
+
+        FloatingWindow {
+            title: "clockosd"
+            color: "transparent"
+            implicitWidth: Math.ceil(root.cardW)
+            implicitHeight: Math.ceil(root.cardH)
+            minimumSize: Qt.size(implicitWidth, implicitHeight)
+            maximumSize: Qt.size(implicitWidth, implicitHeight)
+            onClosed: { root.windowPinned = false; if (root.previewing) root.shown = root.wasShown }
+
+            // Open where the overlay card was (screen centre + offset).
+            function pickScreen() {
+                var want = Hyprland.focusedMonitor?.name
+                for (var i = 0; i < Quickshell.screens.length; i++)
+                    if (Quickshell.screens[i].name === want) return Quickshell.screens[i]
+                return Quickshell.screens[0]
+            }
+            Timer {
+                interval: 200            // give Hyprland time to map the window
+                running: true
+                onTriggered: {
+                    var scr = pickScreen()
+                    var x = Math.round(scr.x + scr.width / 2 + root.offsetX - root.cardW / 2)
+                    var y = Math.round(scr.y + scr.height / 2 + root.offsetY - root.cardH / 2)
+                    placeProc.command = ["hyprctl", "dispatch", "movewindowpixel",
+                                         "exact " + x + " " + y + ",title:^clockosd$"]
+                    placeProc.running = true
+                }
+            }
+            Process { id: placeProc }
+
+            Item {
+                id: pinHost
+                anchors.fill: parent
+                Component.onCompleted: root.windowHost = pinHost
+                Component.onDestruction: root.windowHost = null
+            }
+        }
+    }
+}
