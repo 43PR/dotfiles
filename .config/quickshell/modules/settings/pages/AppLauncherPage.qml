@@ -28,6 +28,7 @@ Item {
         clipMax: 200, opacityMin: 20, opacityStep: 10,
         appsCols: 1, clipCols: 1, opacityCols: 1,
         calcDecimals: 8, calcRounding: "round", calcSeparators: true, calcDegrees: false, calcAuto: true,
+        calcHistRows: 1, calcCloseOnCopy: false,
         opacityScript: "~/.config/hypr/scripts/opacity.sh"
     })
     readonly property var startModes: ["apps", "clipboard", "opacity", "calc"]
@@ -654,6 +655,16 @@ Item {
                         ToggleRow {
                             label: "OPEN ON NUMBER"; checked: page.val("calcAuto")
                             onToggled: v => page.set("calcAuto", v)
+                        }
+                        ToggleRow {
+                            label: "CLOSE AFTER COPY"; checked: page.val("calcCloseOnCopy")
+                            onToggled: v => page.set("calcCloseOnCopy", v)
+                        }
+                        LSlider {
+                            label: "HISTORY ENTRIES"
+                            from: 0; to: 6; step: 1; unit: ""
+                            value: page.val("calcHistRows")
+                            onMoved: v => page.set("calcHistRows", v)
                         }
                     }
                     Note { text: "Trailing zeros are trimmed. The copied value never has separators, only the displayed one does." }

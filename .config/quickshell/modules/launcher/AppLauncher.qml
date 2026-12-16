@@ -30,6 +30,7 @@ Scope {
         clipMax: 200, opacityMin: 20, opacityStep: 10,
         appsCols: 1, clipCols: 1, opacityCols: 1,
         calcDecimals: 8, calcRounding: "round", calcSeparators: true, calcDegrees: false, calcAuto: true,
+        calcHistRows: 3, calcCloseOnCopy: true,
         opacityScript: "~/.config/hypr/scripts/opacity.sh"
     })
     readonly property var modes: ["apps", "clipboard", "opacity", "calc"]
@@ -76,6 +77,8 @@ Scope {
             property bool calcSeparators: root.defaults.calcSeparators
             property bool calcDegrees: root.defaults.calcDegrees
             property bool calcAuto: root.defaults.calcAuto
+            property int calcHistRows: root.defaults.calcHistRows
+            property bool calcCloseOnCopy: root.defaults.calcCloseOnCopy
         }
     }
 
@@ -90,6 +93,8 @@ Scope {
     readonly property int cols: Math.max(1, Math.min(3,
         mode === "clipboard" ? cfg.clipCols : mode === "opacity" ? cfg.opacityCols : cfg.appsCols))
     readonly property int visibleRows: {
+        if (mode === "calc" && query.trim() === "")
+            return cfg.calcHistRows <= 0 ? 0 : Math.max(1, Math.ceil(results.length / cols));
         const base = query.trim() === "" ? cfg.lines : cfg.typingLines;
         const needed = Math.ceil(results.length / cols);
         return base <= 0 ? 0 : Math.max(1, Math.min(base, needed));
@@ -384,6 +389,7 @@ Scope {
     function calcHistResults(q) {
         return calcHist
             .filter(h => q === "" || h.expr.toLowerCase().indexOf(q) >= 0)
+            .slice(0, Math.max(0, Math.min(6, cfg.calcHistRows)))
             .map(h => ({ kind: "calchist", glyph: "\uf1da", title: h.expr, sub: "= " + h.text, payload: h }));
     }
     function appResults(raw) {
@@ -497,7 +503,7 @@ Scope {
     function activate(it) {
         if (!it) return;
         if (it.kind === "calchist") { query = it.payload.expr; return; }   // put it back in the input to edit
-        hide();
+        if (it.kind !== "calc" || cfg.calcCloseOnCopy) hide();
         switch (it.kind) {
         case "app": {
             const h = Object.assign({}, history);
@@ -546,6 +552,15 @@ Scope {
     function wipeClip() {
         Quickshell.execDetached(["cliphist", "wipe"]);
         clipItems = [];
+    }
+    // deletes a clipboard or calc history row and keeps the selection where it was
+    function removeEntry(it) {
+        if (!it) return;
+        const keep = sel;
+        if (it.kind === "clip") removeClip(it);
+        else if (it.kind === "calchist") removeCalcHist(it);
+        else return;
+        sel = Math.max(0, Math.min(keep, results.length - 1));
     }
 
     // ------------------------------------------------------------------
@@ -741,9 +756,9 @@ Scope {
                                         else if (e.key === Qt.Key_Tab) root.cycleMode(1);
                                         else if (e.key === Qt.Key_Backtab) root.cycleMode(-1);
                                         else if (e.key === Qt.Key_Delete && root.mode === "clipboard")
-                                            shift && ctrl ? root.wipeClip() : root.removeClip(root.results[root.sel]);
+                                            shift && ctrl ? root.wipeClip() : root.removeEntry(root.results[root.sel]);
                                         else if (e.key === Qt.Key_Delete && root.results[root.sel] && root.results[root.sel].kind === "calchist")
-                                            shift && ctrl ? root.wipeCalcHist() : root.removeCalcHist(root.results[root.sel]);
+                                            shift && ctrl ? root.wipeCalcHist() : root.removeEntry(root.results[root.sel]);
                                         else e.accepted = false;
                                     }
                                 }
@@ -791,11 +806,13 @@ Scope {
                             required property int index
                             readonly property bool selected: index === root.sel
                             readonly property bool iconKind: modelData.kind === "app" || modelData.kind === "window"
+                            readonly property bool isHistory: modelData.kind === "clip" || modelData.kind === "calchist"
                             width: list.cellWidth - card.gap; height: root.s(cfg.itemH)
                             radius: root.s(cfg.radius)
                             color: selected ? Theme.alpha(Theme.accent, 0.10) : "transparent"
                             border.width: selected ? 1 : 0; border.color: Theme.alpha(Theme.accent, 0.5)
                             RowLayout {
+                                z: 1
                                 anchors.fill: parent; anchors.leftMargin: root.s(14); anchors.rightMargin: root.s(14)
                                 spacing: root.s(14)
                                 Item {
@@ -836,6 +853,25 @@ Scope {
                                     Layout.maximumWidth: parent.width * 0.4; elide: Text.ElideRight
                                     font.family: Theme.fontFamily; font.pixelSize: root.s(11)
                                 }
+                                Item {
+                                    visible: row.isHistory
+                                    Layout.preferredWidth: root.s(22); Layout.preferredHeight: root.s(22)
+                                    Layout.alignment: Qt.AlignVCenter
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "\uea81"
+                                        color: trashMa.containsMouse ? Theme.accent : Theme.textDim
+                                        opacity: trashMa.containsMouse ? 1 : (row.selected ? 0.8 : 0.35)
+                                        font.family: Theme.iconFont; font.pixelSize: root.s(13)
+                                    }
+                                    MouseArea {
+                                        id: trashMa
+                                        anchors.fill: parent; hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onEntered: if (cfg.hoverSelect) root.sel = row.index
+                                        onClicked: root.removeEntry(row.modelData)
+                                    }
+                                }
                             }
                             MouseArea {
                                 anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -843,7 +879,7 @@ Scope {
                                 onEntered: if (cfg.hoverSelect) root.sel = row.index
                                 onClicked: mouse => {
                                     if (mouse.button === Qt.RightButton) {
-                                        if (row.modelData.kind === "clip") root.removeClip(row.modelData);
+                                        if (row.isHistory) root.removeEntry(row.modelData);
                                         else root.openSettings();
                                     }
                                     else root.activate(row.modelData);
@@ -869,12 +905,12 @@ Scope {
                         columnSpacing: 0
                         Repeater {
                             model: ["pi", "e", "sqrt(", "ln(", "sin(", "cos(", "tan(", "log(",
-                                    "C", "()", "%", "<", "7", "8", "9", "/", "4", "5", "6", "*",
+                                    "C", "()", "%", "ans", "7", "8", "9", "/", "4", "5", "6", "*",
                                     "1", "2", "3", "-", "0", ".", "=", "+"]
                             delegate: Item {
                                 id: key
                                 required property string modelData
-                                readonly property bool accent: "C()%<*/-+=".indexOf(modelData) >= 0
+                                readonly property bool accent: modelData === "ans" || "C()%*/-+=".indexOf(modelData) >= 0
                                 Layout.fillWidth: true; Layout.preferredWidth: 1
                                 Layout.preferredHeight: root.s(28)
                                 Rectangle {

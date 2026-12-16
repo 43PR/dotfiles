@@ -21,13 +21,19 @@ Scope {
     id: root
 
     // ---- content ----------------------------------------------------------------
-    property bool showSeconds: false
+    property bool showSeconds: true
     property bool use24h: true
-    property bool showAmPm: true         // only used when use24h is off
-    property bool showDate: true
-    property bool bold: true
-    property string dateFormat: "long"   // long | short | numeric
-    property string dateOrder: "dm"      // dm = day / month, md = month / day
+    property bool showAmPm: false        // only used when use24h is off
+    property bool showDate: false
+    property bool bold: false
+    property bool vertical: true         // hour on top, minutes below
+    property int vertSpacing: -10        // gap between stacked lines (negative = tighter)
+    property int hourOpacity: 40
+    property int minuteOpacity: 60
+    property int secondsOpacity: 40
+    property int dateOpacity: 100
+    property string dateFormat: "short"  // long | short | numeric
+    property string dateOrder: "md"      // dm = day / month, md = month / day
 
     // ---- behaviour --------------------------------------------------------------
     property bool clickToHide: false
@@ -36,8 +42,9 @@ Scope {
     property bool pinToWorkspace: false  // pin button turns the card into a real window
 
     // ---- look (all editable from the Widgets page) --------------------------------
-    property int timeSize: 72
-    property int secondsSize: 36
+    property int hourSize: 56
+    property int minuteSize: 72
+    property int secondsSize: 56
     property int dateSize: 18
     property int letterSpacing: 0
     property int lineSpacing: 4
@@ -49,7 +56,9 @@ Scope {
 
     property string bgColor: "bg"
     property string borderColor: "accent2"
-    property string timeColor: "text"
+    property string hourColor: "text"
+    property string minuteColor: "text"
+    property string secondsColor: "text"
     property string dateColor: "textDim"
 
     // clock font (separate from the global Theme.fontFamily; "" = use the global font)
@@ -119,20 +128,31 @@ Scope {
         precision: root.showSeconds ? SystemClock.Seconds : SystemClock.Minutes
     }
 
-    // AM/PM goes after the seconds when they are shown, otherwise after the minutes
-    readonly property string ampmText: (!use24h && showAmPm) ? " AP" : ""
-    readonly property string timeMain:
-        Qt.formatDateTime(clock.date, (use24h ? "HH:mm" : "h:mm") + (showSeconds ? "" : ampmText))
+    readonly property string hourText: {
+        var h = clock.date.getHours()
+        if (use24h) return (h < 10 ? "0" : "") + h
+        return String(h % 12 || 12)
+    }
+    readonly property string minText: Qt.formatDateTime(clock.date, "mm")
+    readonly property string ampm: (!use24h && showAmPm) ? (clock.date.getHours() < 12 ? "AM" : "PM") : ""
+    readonly property string ampmText: ampm !== "" ? " " + ampm : ""
+
+    // horizontal layout
+    readonly property string timeMain: hourText + ":" + minText + (showSeconds ? "" : ampmText)
     readonly property string secText:
-        showSeconds ? Qt.formatDateTime(clock.date, ":ss" + ampmText) : ""
+        showSeconds ? Qt.formatDateTime(clock.date, ":ss") + ampmText : ""
+    // vertical layout: small third line with seconds and/or AM/PM
+    readonly property string belowText:
+        showSeconds ? Qt.formatDateTime(clock.date, "ss") + ampmText : ampm
     readonly property var activeDateFormats: dateOrder === "md" ? dateFormatsMd : dateFormats
     readonly property string dateText:
         Qt.formatDateTime(clock.date, activeDateFormats[dateFormat] ?? activeDateFormats.long)
 
     // ---- saved settings (written by the Widgets page) ---------------------------
     readonly property var numSpec: ({
-        timeSize:      { min: 24, max: 300, def: 72 },
-        secondsSize:   { min: 8,  max: 300, def: 36 },
+        hourSize:      { min: 24, max: 300, def: 56 },
+        minuteSize:    { min: 24, max: 300, def: 72 },
+        secondsSize:   { min: 8,  max: 300, def: 56 },
         dateSize:      { min: 8,  max: 80,  def: 18 },
         letterSpacing: { min: 0,  max: 20,  def: 0 },
         lineSpacing:   { min: 0,  max: 40,  def: 4 },
@@ -140,11 +160,16 @@ Scope {
         cardRadius:    { min: 0,  max: 80,  def: 24 },
         bgOpacity:     { min: 0,  max: 100, def: 0 },
         borderOpacity: { min: 0,  max: 100, def: 0 },
-        borderWidth:   { min: 0,  max: 4,   def: 1 }
+        borderWidth:   { min: 0,  max: 4,   def: 1 },
+        vertSpacing:   { min: -80, max: 40, def: -10 },
+        hourOpacity:    { min: 0, max: 100, def: 40 },
+        minuteOpacity:  { min: 0, max: 100, def: 60 },
+        secondsOpacity: { min: 0, max: 100, def: 40 },
+        dateOpacity:    { min: 0, max: 100, def: 100 }
     })
     readonly property var boolKeys: ["showSeconds", "use24h", "showAmPm", "showDate", "bold",
-                                     "clickToHide", "onTop", "showOnStartup", "pinToWorkspace"]
-    readonly property var colorKeys: ["bgColor", "borderColor", "timeColor", "dateColor"]
+                                     "clickToHide", "onTop", "showOnStartup", "pinToWorkspace", "vertical"]
+    readonly property var colorKeys: ["bgColor", "borderColor", "hourColor", "minuteColor", "secondsColor", "dateColor"]
 
     FileView {
         id: stateFile
@@ -340,31 +365,71 @@ Scope {
                         Item {
                             id: timeRow
                             anchors.horizontalCenter: parent.horizontalCenter
-                            width: timeLabel.implicitWidth + secLabel.implicitWidth
-                            height: timeLabel.implicitHeight
+                            // shared baseline for the horizontal layout
+                            readonly property real base: Math.max(timeLabel.baselineOffset, minLabel.baselineOffset)
+                            width: root.vertical
+                                   ? Math.max(timeLabel.implicitWidth, minLabel.implicitWidth, secLabel.implicitWidth)
+                                   : timeLabel.implicitWidth + colonLabel.implicitWidth
+                                     + minLabel.implicitWidth + secLabel.implicitWidth
+                            height: root.vertical
+                                    ? timeLabel.implicitHeight + root.vertSpacing + minLabel.implicitHeight
+                                      + (secLabel.visible ? root.vertSpacing + secLabel.implicitHeight : 0)
+                                    : base + Math.max(timeLabel.implicitHeight - timeLabel.baselineOffset,
+                                                      minLabel.implicitHeight - minLabel.baselineOffset)
 
+                            // hour
                             Text {
                                 id: timeLabel
-                                text: root.timeMain
+                                x: root.vertical ? (timeRow.width - width) / 2 : 0
+                                y: root.vertical ? 0 : timeRow.base - baselineOffset
+                                text: root.hourText
                                 font.family: root.effectiveFont
-                                font.pixelSize: root.timeSize
+                                font.pixelSize: root.hourSize
                                 font.bold: root.bold
                                 font.letterSpacing: root.letterSpacing
-                                color: root.themeColor(root.timeColor)
+                                color: root.fade(root.themeColor(root.hourColor), root.hourOpacity)
                             }
 
-                            // seconds: own size, sits on the same baseline as the time
+                            // ":" (horizontal only, follows the hour)
+                            Text {
+                                id: colonLabel
+                                visible: !root.vertical
+                                x: timeLabel.implicitWidth
+                                y: timeLabel.y
+                                text: ":"
+                                font: timeLabel.font
+                                color: timeLabel.color
+                            }
+
+                            // minutes
+                            Text {
+                                id: minLabel
+                                x: root.vertical ? (timeRow.width - width) / 2
+                                                 : timeLabel.implicitWidth + colonLabel.implicitWidth
+                                y: root.vertical ? timeLabel.implicitHeight + root.vertSpacing
+                                                 : timeRow.base - baselineOffset
+                                text: root.minText + (!root.vertical && !root.showSeconds ? root.ampmText : "")
+                                font.family: root.effectiveFont
+                                font.pixelSize: root.minuteSize
+                                font.bold: root.bold
+                                font.letterSpacing: root.letterSpacing
+                                color: root.fade(root.themeColor(root.minuteColor), root.minuteOpacity)
+                            }
+
+                            // seconds: beside the minutes, or under them
                             Text {
                                 id: secLabel
-                                visible: root.showSeconds
-                                x: timeLabel.implicitWidth
-                                y: timeLabel.baselineOffset - baselineOffset
-                                text: root.secText
+                                visible: text !== ""
+                                x: root.vertical ? (timeRow.width - width) / 2 : minLabel.x + minLabel.implicitWidth
+                                y: root.vertical
+                                   ? minLabel.y + minLabel.implicitHeight + root.vertSpacing
+                                   : timeRow.base - baselineOffset
+                                text: root.vertical ? root.belowText : root.secText
                                 font.family: root.effectiveFont
                                 font.pixelSize: root.secondsSize
                                 font.bold: root.bold
                                 font.letterSpacing: root.letterSpacing
-                                color: root.themeColor(root.timeColor)
+                                color: root.fade(root.themeColor(root.secondsColor), root.secondsOpacity)
                             }
                         }
 
@@ -375,7 +440,7 @@ Scope {
                             text: root.dateText
                             font.family: root.effectiveFont
                             font.pixelSize: root.dateSize
-                            color: root.themeColor(root.dateColor)
+                            color: root.fade(root.themeColor(root.dateColor), root.dateOpacity)
                         }
                     }
                     // pin button (top right), declared last so it sits above the drag area

@@ -680,28 +680,30 @@ Scope {
                             spacing: 20
 
                             Text {
-                                text: "●"
-                                font.family: Theme.fontFamily
-                                font.pixelSize: 8
-                                color: Theme.textDim
+                                text: "\uf077"
+                                font.family: Theme.iconFont
+                                font.pixelSize: 9
+                                color: snapTopMouse.containsMouse ? Theme.accent : Theme.textDim
                                 anchors.verticalCenter: parent.verticalCenter
-                                MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: root.snapTop() }
+                                anchors.verticalCenterOffset: 1
+                                MouseArea { id: snapTopMouse; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.snapTop() }
                             }
                             Text {
-                                text: "●"
+                                text: "\uf4c3"
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 8
                                 color: Theme.textDim
                                 anchors.verticalCenter: parent.verticalCenter
+                                anchors.verticalCenterOffset: 1
                                 MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: root.snapCenter() }
                             }
                             Text {
-                                text: "●"
-                                font.family: Theme.fontFamily
-                                font.pixelSize: 8
-                                color: Theme.textDim
+                                text: "\uf078"
+                                font.family: Theme.iconFont
+                                font.pixelSize: 9
+                                color: snapBottomMouse.containsMouse ? Theme.accent : Theme.textDim
                                 anchors.verticalCenter: parent.verticalCenter
-                                MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: root.snapBottom() }
+                                MouseArea { id: snapBottomMouse; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.snapBottom() }
                             }
                         }
                     }

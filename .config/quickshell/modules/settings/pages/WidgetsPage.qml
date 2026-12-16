@@ -62,12 +62,13 @@ Item {
         animMs: 400
     })
     readonly property var clockDefaults: ({
-        showSeconds: false, use24h: true, showAmPm: true, showDate: true, bold: true,
+        showSeconds: true, use24h: true, showAmPm: false, showDate: false, bold: false,
         clickToHide: false, onTop: true, showOnStartup: false, pinToWorkspace: false,
-        timeSize: 72, secondsSize: 36, dateSize: 18, letterSpacing: 0, lineSpacing: 4, padding: 20,
+        hourSize: 56, minuteSize: 72, secondsSize: 56, dateSize: 18, letterSpacing: 0, lineSpacing: 4, padding: 20,
         cardRadius: 24, bgOpacity: 0, borderOpacity: 0, borderWidth: 1,
-        dateFormat: "long", dateOrder: "dm", fontFamily: "",
-        bgColor: "bg", borderColor: "accent2", timeColor: "text", dateColor: "textDim"
+        dateFormat: "short", dateOrder: "md", fontFamily: "",
+        vertical: true, vertSpacing: -10, hourOpacity: 40, minuteOpacity: 60, secondsOpacity: 40, dateOpacity: 100,
+        bgColor: "bg", borderColor: "accent2", hourColor: "text", minuteColor: "text", secondsColor: "text", dateColor: "textDim"
     })
     readonly property var shotDefaults: ({
         uiScale: 85, osdWidth: 320, osdHeight: 70, radius: 20, thumbSize: 60, imageRadius: 20,
@@ -187,23 +188,33 @@ Item {
         { k: "showAmPm", l: "AM / PM" }, { k: "showDate", l: "DATE" },
         { k: "bold", l: "BOLD" }, { k: "clickToHide", l: "CLICK TO HIDE" },
         { k: "onTop", l: "ABOVE WINDOWS" }, { k: "showOnStartup", l: "SHOW ON STARTUP" },
+        { k: "vertical", l: "VERTICAL" },
         { k: "pinToWorkspace", l: "PIN TO WORKSPACE" }
     ]
     readonly property var clockSliders: [
-        { k: "timeSize", l: "TIME SIZE", min: 24, max: 300, step: 2, unit: " px" },
-        { k: "secondsSize", l: "SECONDS SIZE", min: 8, max: 300, step: 2, unit: " px", dep: "showSeconds" },
+        { k: "hourSize", l: "HOUR SIZE", min: 24, max: 300, step: 2, unit: " px" },
+        { k: "minuteSize", l: "MINUTES SIZE", min: 24, max: 300, step: 2, unit: " px" },
+        { k: "secondsSize", l: "SECONDS / AM PM SIZE", min: 8, max: 300, step: 2, unit: " px" },
         { k: "dateSize", l: "DATE SIZE", min: 8, max: 80, step: 1, unit: " px", dep: "showDate" },
         { k: "letterSpacing", l: "LETTER SPACING", min: 0, max: 20, step: 1, unit: " px" },
-        { k: "lineSpacing", l: "LINE SPACING", min: 0, max: 40, step: 1, unit: " px", dep: "showDate" },
+        { k: "lineSpacing", l: "DATE SPACING", min: 0, max: 40, step: 1, unit: " px", dep: "showDate" },
+        { k: "vertSpacing", l: "VERTICAL SPACING", min: -80, max: 40, step: 2, unit: " px", dep: "vertical" },
         { k: "padding", l: "PADDING", min: 0, max: 80, step: 2, unit: " px" },
         { k: "cardRadius", l: "CORNER RADIUS", min: 0, max: 80, step: 2, unit: " px" },
+        { k: "borderWidth", l: "BORDER WIDTH", min: 0, max: 4, step: 1, unit: " px" }
+    ]
+    readonly property var clockOpacitySliders: [
+        { k: "hourOpacity", l: "HOUR", min: 0, max: 100, step: 5, unit: "%" },
+        { k: "minuteOpacity", l: "MINUTES", min: 0, max: 100, step: 5, unit: "%" },
+        { k: "secondsOpacity", l: "SECONDS / AM PM", min: 0, max: 100, step: 5, unit: "%" },
+        { k: "dateOpacity", l: "DATE", min: 0, max: 100, step: 5, unit: "%", dep: "showDate" },
         { k: "bgOpacity", l: "BACKGROUND", min: 0, max: 100, step: 5, unit: "%" },
-        { k: "borderWidth", l: "BORDER WIDTH", min: 0, max: 4, step: 1, unit: " px" },
-        { k: "borderOpacity", l: "BORDER OPACITY", min: 0, max: 100, step: 1, unit: "%", dep: "borderWidth" }
+        { k: "borderOpacity", l: "BORDER", min: 0, max: 100, step: 1, unit: "%", dep: "borderWidth" }
     ]
     readonly property var clockColors: [
         { k: "bgColor", l: "BACKGROUND" }, { k: "borderColor", l: "BORDER", dep: "borderWidth" },
-        { k: "timeColor", l: "TIME" }, { k: "dateColor", l: "DATE", dep: "showDate" }
+        { k: "hourColor", l: "HOUR" }, { k: "minuteColor", l: "MINUTES" },
+        { k: "secondsColor", l: "SECONDS / AM PM" }, { k: "dateColor", l: "DATE", dep: "showDate" }
     ]
     // Clock font choices (exact family names, see: fc-list : family | sort -u).
     // "" = follow the global font. Add or remove entries as you like.
@@ -912,6 +923,10 @@ Item {
                     Divider {}
                     GroupLabel { text: "SIZE & OPACITY" }
                     SliderGrid { store: clock; specs: page.clockSliders }
+
+                    Divider {}
+                    SubHeader { title: "OPACITY"; key: "clockOpacity" }
+                    SliderGrid { visible: !page.isCollapsed("clockOpacity"); store: clock; specs: page.clockOpacitySliders }
 
                     Divider {}
                     SubHeader { title: "COLORS"; key: "clockColors" }
