@@ -5,6 +5,7 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Io
 import QtQuick
+import QtQuick.Effects
 
 // Simple clock card (template). Same structure as LyricsOsd.qml.
 //
@@ -34,6 +35,11 @@ Scope {
     property int dateOpacity: 100
     property string dateFormat: "short"  // long | short | numeric
     property string dateOrder: "md"      // dm = day / month, md = month / day
+    property bool clockGradient: false
+    property string gradColorA: "white"
+    property string gradColorB: "textDim"
+    property int gradStart: 0
+    property int gradEnd: 100
 
     // ---- behaviour --------------------------------------------------------------
     property bool clickToHide: false
@@ -165,11 +171,13 @@ Scope {
         hourOpacity:    { min: 0, max: 100, def: 40 },
         minuteOpacity:  { min: 0, max: 100, def: 60 },
         secondsOpacity: { min: 0, max: 100, def: 40 },
-        dateOpacity:    { min: 0, max: 100, def: 100 }
+        dateOpacity:    { min: 0, max: 100, def: 100 },
+        gradStart:      { min: 0, max: 100, def: 0 },
+        gradEnd:        { min: 0, max: 100, def: 100 }
     })
     readonly property var boolKeys: ["showSeconds", "use24h", "showAmPm", "showDate", "bold",
-                                     "clickToHide", "onTop", "showOnStartup", "pinToWorkspace", "vertical"]
-    readonly property var colorKeys: ["bgColor", "borderColor", "hourColor", "minuteColor", "secondsColor", "dateColor"]
+                                     "clickToHide", "onTop", "showOnStartup", "pinToWorkspace", "vertical", "clockGradient"]
+    readonly property var colorKeys: ["bgColor", "borderColor", "hourColor", "minuteColor", "secondsColor", "dateColor", "gradColorA", "gradColorB"]
 
     FileView {
         id: stateFile
@@ -268,7 +276,7 @@ Scope {
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
 
-            WlrLayershell.layer: root.onTop ? WlrLayer.Top : WlrLayer.Bottom
+            WlrLayershell.layer: WlrLayer.Bottom
             WlrLayershell.namespace: "clockosd"
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
@@ -373,9 +381,20 @@ Scope {
                                      + minLabel.implicitWidth + secLabel.implicitWidth
                             height: root.vertical
                                     ? timeLabel.implicitHeight + root.vertSpacing + minLabel.implicitHeight
-                                      + (secLabel.visible ? root.vertSpacing + secLabel.implicitHeight : 0)
+                                      + (secLabel.text !== "" ? root.vertSpacing + secLabel.implicitHeight : 0)
                                     : base + Math.max(timeLabel.implicitHeight - timeLabel.baselineOffset,
                                                       minLabel.implicitHeight - minLabel.baselineOffset)
+
+                            // the texts; with the gradient on they only act as a mask
+                            Item {
+                            id: clockSrc
+                            anchors.fill: parent
+                            // always a hidden 2x layer; shown through one of the effects below
+                            visible: false
+                            layer.enabled: true
+                            layer.smooth: true
+                            layer.textureSize: Qt.size(Math.max(1, Math.ceil(width * 2)),
+                                                       Math.max(1, Math.ceil(height * 2)))
 
                             // hour
                             Text {
@@ -383,6 +402,7 @@ Scope {
                                 x: root.vertical ? (timeRow.width - width) / 2 : 0
                                 y: root.vertical ? 0 : timeRow.base - baselineOffset
                                 text: root.hourText
+                                renderType: Text.QtRendering
                                 font.family: root.effectiveFont
                                 font.pixelSize: root.hourSize
                                 font.bold: root.bold
@@ -397,6 +417,7 @@ Scope {
                                 x: timeLabel.implicitWidth
                                 y: timeLabel.y
                                 text: ":"
+                                renderType: Text.QtRendering
                                 font: timeLabel.font
                                 color: timeLabel.color
                             }
@@ -409,6 +430,7 @@ Scope {
                                 y: root.vertical ? timeLabel.implicitHeight + root.vertSpacing
                                                  : timeRow.base - baselineOffset
                                 text: root.minText + (!root.vertical && !root.showSeconds ? root.ampmText : "")
+                                renderType: Text.QtRendering
                                 font.family: root.effectiveFont
                                 font.pixelSize: root.minuteSize
                                 font.bold: root.bold
@@ -425,11 +447,51 @@ Scope {
                                    ? minLabel.y + minLabel.implicitHeight + root.vertSpacing
                                    : timeRow.base - baselineOffset
                                 text: root.vertical ? root.belowText : root.secText
+                                renderType: Text.QtRendering
                                 font.family: root.effectiveFont
                                 font.pixelSize: root.secondsSize
                                 font.bold: root.bold
                                 font.letterSpacing: root.letterSpacing
                                 color: root.fade(root.themeColor(root.secondsColor), root.secondsOpacity)
+                            }
+                            }   // end of clockSrc
+
+                            // gradient fill (top to bottom), shown through the text shapes
+                            Rectangle {
+                                id: clockFill
+                                anchors.fill: parent
+                                visible: false
+                                layer.enabled: true
+                                layer.smooth: true
+                                layer.textureSize: Qt.size(Math.max(1, Math.ceil(width * 2)),
+                                                           Math.max(1, Math.ceil(height * 2)))
+                                gradient: Gradient {
+                                    orientation: Gradient.Vertical
+                                    GradientStop { position: 0.0; color: root.themeColor(root.gradColorA) }
+                                    GradientStop { position: Math.min(root.gradStart, root.gradEnd) / 100
+                                                   color: root.themeColor(root.gradColorA) }
+                                    GradientStop { position: Math.max(root.gradStart, root.gradEnd) / 100
+                                                   color: root.themeColor(root.gradColorB) }
+                                    GradientStop { position: 1.0; color: root.themeColor(root.gradColorB) }
+                                }
+                            }
+                            // gradient off: just show the text layer as it is
+                            MultiEffect {
+                                anchors.fill: parent
+                                visible: !root.clockGradient
+                                source: clockSrc
+                                autoPaddingEnabled: false
+                            }
+                            // gradient on: gradient shown through the text shape
+                            MultiEffect {
+                                anchors.fill: parent
+                                visible: root.clockGradient
+                                source: clockFill
+                                maskEnabled: true
+                                maskSource: clockSrc
+                                maskThresholdMin: 0.5
+                                maskSpreadAtMin: 1.0
+                                autoPaddingEnabled: false
                             }
                         }
 

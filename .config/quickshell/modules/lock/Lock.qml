@@ -141,21 +141,30 @@ Scope {
         controlsY:      { min: -540, max: 540,  def: 345, step: 5,  unit: "px" },
         mediaWidth:     { min: 10,   max: 60,   def: 15,  step: 1,  unit: "%" },
         controlSpacing: { min: 30,   max: 120,  def: 50,  step: 2,  unit: "px" },
-        // weather
-        weatherSize:    { min: 8,    max: 60,   def: 14,  step: 1,  unit: "px" },
-        weatherY:       { min: 0,    max: 900,  def: 290, step: 5,  unit: "px" },
-        // spacing between clock, date and weather when they are pushed down
+        // spacing between clock, date and profile
         stackGap:       { min: 0,    max: 100,  def: 10,  step: 1,  unit: "px" },
         ampmGap:        { min: 0,    max: 60,   def: 14,   step: 1,  unit: "px" },
+        // clock extras
+        minuteSize:     { min: 20,   max: 160,  def: 70,  step: 2,  unit: "px" },
+        secondsSize:    { min: 8,    max: 160,  def: 40,  step: 2,  unit: "px" },
+        vertSpacing:    { min: -80,  max: 40,   def: -10, step: 1,  unit: "px" },
+        letterSpacing:  { min: 0,    max: 20,   def: 0,   step: 1,  unit: "px" },
+        hourOpacity:    { min: 0,    max: 100,  def: 100, step: 5,  unit: "%" },
+        minuteOpacity:  { min: 0,    max: 100,  def: 100, step: 5,  unit: "%" },
+        secondsOpacity: { min: 0,    max: 100,  def: 100, step: 5,  unit: "%" },
+        dateOpacity:    { min: 0,    max: 100,  def: 100, step: 5,  unit: "%" },
+        gradStart:      { min: 0,    max: 100,  def: 0,   step: 5,  unit: "%" },
+        gradEnd:        { min: 0,    max: 100,  def: 70,  step: 5,  unit: "%" },
+        dotGradStart:   { min: 0,    max: 100,  def: 0,   step: 5,  unit: "%" },
+        dotGradEnd:     { min: 0,    max: 100,  def: 100, step: 5,  unit: "%" },
+        outlineGradStart: { min: 0,  max: 100,  def: 0,   step: 5,  unit: "%" },
+        outlineGradEnd:   { min: 0,  max: 100,  def: 100, step: 5,  unit: "%" },
         // profile
         pfpSize:        { min: 40,   max: 300,  def: 100, step: 5,  unit: "px" },
         pfpY:           { min: 0,    max: 1000, def: 330, step: 5,  unit: "px" },
         pfpOpacity:     { min: 10,   max: 100,  def: 75,  step: 5,  unit: "%" },
         userSize:       { min: 8,    max: 48,   def: 16,  step: 1,  unit: "px" },
-        userGap:        { min: 0,    max: 60,   def: 10,  step: 1,  unit: "px" },
-        // hide until key press
-        idleHideSec:    { min: 1,    max: 60,   def: 5,   step: 1,  unit: " s" },
-        revealMs:       { min: 0,    max: 1000, def: 300, step: 50, unit: " ms" }
+        userGap:        { min: 0,    max: 60,   def: 10,  step: 1,  unit: "px" }
     })
 
     readonly property var boolDefaults: ({
@@ -171,19 +180,18 @@ Scope {
         clockSeconds: false,
         fadeOnEmpty: false,
         showFailText: true,
-        showWeather: false,
-        showWeatherCity: false,
-        showWeatherCond: true,
         dateMonthFirst: true,
         ampmLower: false,
         showPfp: true,
         showUser: true,
         showSwitchUser: true,
         hideUntilKey: true,
-        hideInput: true,
-        hidePfp: true,
-        hideLayout: true,
-        clockVertical: false
+        clockVertical: false,
+        clockBold: false,
+        showAmPm: true,
+        clockGradient: true,
+        dotGradient: true,
+        outlineGradient: false
     })
 
     readonly property var colorChoices: [
@@ -207,8 +215,15 @@ Scope {
         dateColor:    "textDim",    // $lock_date
         layoutColor:  "textDim",    // $lock_layout
         mediaColor:   "textDim",
-        weatherColor: "textDim",
-        userColor:    "textDim"
+        userColor:    "textDim",
+        minuteColor:  "text",
+        secondsColor: "text",
+        gradColorA:   "white",
+        gradColorB:   "textDim",
+        dotGradColorA: "white",
+        dotGradColorB: "accent2",
+        outlineGradColorA: "accent",
+        outlineGradColorB: "accent2"
     })
 
     // fonts we would like to offer (exact family names); only installed ones are shown.
@@ -246,6 +261,7 @@ Scope {
         for (const k in colorDefaults) o[k] = colorDefaults[k]
         o.font = "Roboto Mono"
         o.userText = ""
+        o.dateFormat = "short"
         return o
     }
 
@@ -314,20 +330,41 @@ Scope {
     }
     function resetAll() { cfg = defaults; saveState() }
 
-    // clock text: one line, or hours / minutes (/ seconds / AM-PM) stacked
-    function timeText(d) {
-        const c = cfg
-        if (c.clockVertical) {
-            const p = [Qt.formatDateTime(d, c.clock24 ? "hh" : "h"), Qt.formatDateTime(d, "mm")]
-            if (c.clockSeconds) p.push(Qt.formatDateTime(d, "ss"))
-            if (!c.clock24) p.push(Qt.formatDateTime(d, c.ampmLower ? "ap" : "AP"))
-            return p.join("\n")
-        }
-        return Qt.formatDateTime(d, c.clock24
-            ? (c.clockSeconds ? "hh:mm:ss" : "hh:mm")
-            : (c.clockSeconds ? "h:mm:ss" : "h:mm"))
+    readonly property var dateFormatChoices: [
+        { id: "long",    label: "Long" },
+        { id: "short",   label: "Short" },
+        { id: "numeric", label: "Numeric" }
+    ]
+    function dateFormatLabel() {
+        const c = dateFormatChoices.find(x => x.id === cfg.dateFormat)
+        return c ? c.label : "Long"
     }
+    function cycleDateFormat(dir) {
+        const n = dateFormatChoices.length
+        let i = dateFormatChoices.findIndex(x => x.id === cfg.dateFormat)
+        if (i < 0) i = 0
+        setCfg("dateFormat", dateFormatChoices[((i + dir) % n + n) % n].id)
+        saveState()
+    }
+
+    // clock pieces (the view lays them out horizontally or stacked)
+    function hourText(d) { return Qt.formatDateTime(d, cfg.clock24 ? "hh" : "h") }
     function ampmText(d) { return Qt.formatDateTime(d, cfg.ampmLower ? "ap" : "AP") }
+
+    // theme colour with its own opacity slider applied
+    function fadeOf(colorKey, opKey) {
+        const c = colorOf(colorKey)
+        return Qt.rgba(c.r, c.g, c.b, c.a * clampNum(cfg[opKey], 0, 100) / 100)
+    }
+
+    function dateFmt() {
+        const m = cfg.dateMonthFirst
+        switch (cfg.dateFormat) {
+        case "short":   return m ? "ddd MMM d" : "ddd d MMM"
+        case "numeric": return m ? "MM/dd/yyyy" : "dd/MM/yyyy"
+        }
+        return m ? "dddd, MMMM dd, yyyy" : "dddd, dd MMMM yyyy"
+    }
 
     // ======================================================================
     // settings window state (position / zoom / folded sections)
@@ -346,7 +383,7 @@ Scope {
     property real settingsX: 0
     property real settingsY: 0
     property bool settingsDragging: false
-    property var collapsedSections: ({ idle: true, positions: true, general: true, sizes: true, colors: true, elements: true })
+    property var collapsedSections: ({ clock: true, gradient: true, positions: true, general: true, sizes: true, colors: true, elements: true })
 
     // same source as the power menu: settingsScale from state/hub.json (clamped 0.6-1.2)
     property real hubScale: 1.0
@@ -464,6 +501,8 @@ Scope {
                     o.font = s.font
                 if (typeof s.userText === "string")
                     o.userText = s.userText.slice(0, 40)
+                if (["long", "short", "numeric"].indexOf(s.dateFormat) >= 0)
+                    o.dateFormat = s.dateFormat
                 root.cfg = o
                 if (s.collapsed && typeof s.collapsed === "object" && !Array.isArray(s.collapsed))
                     root.collapsedSections = s.collapsed
@@ -583,136 +622,6 @@ Scope {
     }
 
     // ======================================================================
-    // weather (Open-Meteo). City + unit come from bar-state.json like the side
-    // panel; its cache gives an instant first paint. Refreshed when you lock.
-    // ======================================================================
-    property bool wxOk: false
-    property real wxTemp: 0
-    property int wxCode: 0
-    property bool wxDay: true
-    property string wxLoc: ""
-    property real wxLat: 0
-    property real wxLon: 0
-    property bool wxHaveGeo: false
-    property string wxGeoCity: ""
-    property real wxAt: 0
-    property bool wxF: false
-    property string wxCity: ""
-
-    readonly property var wxNames: ({
-        0: "Clear sky", 1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast",
-        45: "Fog", 48: "Fog", 51: "Light drizzle", 53: "Drizzle", 55: "Heavy drizzle",
-        56: "Freezing drizzle", 57: "Freezing drizzle", 61: "Light rain", 63: "Rain", 65: "Heavy rain",
-        66: "Freezing rain", 67: "Freezing rain", 71: "Light snow", 73: "Snow", 75: "Heavy snow",
-        77: "Snow grains", 80: "Rain showers", 81: "Rain showers", 82: "Heavy showers",
-        85: "Snow showers", 86: "Snow showers", 95: "Thunderstorm", 96: "Thunderstorm", 99: "Thunderstorm"
-    })
-    function wxCond(c, day) {
-        if (c === 0) return day ? "Sunny" : "Clear"
-        if (c === 1) return day ? "Mostly sunny" : "Mostly clear"
-        if (c === 3) return "Cloudy"
-        return wxNames[c] ?? ""
-    }
-    function wxGlyph(c, day) {
-        if (c === 0 || c === 1) return day ? "󰖙" : "󰖔"
-        if (c === 2) return day ? "󰖕" : "󰼱"
-        if (c === 3) return "󰖐"
-        if (c === 45 || c === 48) return "󰖑"
-        if (c >= 95) return "󰙾"
-        if (c === 56 || c === 57 || c === 66 || c === 67) return "󰙿"
-        if ((c >= 71 && c <= 77) || c === 85 || c === 86) return "󰖘"
-        if (c === 65 || c === 82) return "󰖖"
-        return "󰖗"
-    }
-    readonly property string wxLine: {
-        let out = Math.round(wxF ? wxTemp * 9 / 5 + 32 : wxTemp) + "°"
-        if (cfg.showWeatherCond) out += "  " + wxCond(wxCode, wxDay)
-        if (cfg.showWeatherCity && wxLoc !== "") out += "  ·  " + wxLoc
-        return out
-    }
-
-    function refreshWeather() {
-        if (geoProc.running || wxProc.running) return
-        if (wxGeoCity !== wxCity) wxHaveGeo = false
-        const fresh = wxOk && wxGeoCity === wxCity && Date.now() - wxAt < 600000
-        if (fresh) return
-        if (wxHaveGeo) wxProc.running = true
-        else geoProc.running = true
-    }
-
-    FileView {
-        path: Quickshell.env("HOME") + "/.config/quickshell/state/bar-state.json"
-        printErrors: false
-        onLoaded: {
-            try {
-                const j = JSON.parse(text())
-                if (typeof j.weatherF === "boolean") root.wxF = j.weatherF
-                if (typeof j.weatherCity === "string") root.wxCity = j.weatherCity
-            } catch (e) {}
-        }
-    }
-    FileView {
-        path: Quickshell.env("HOME") + "/.cache/43pr/weather-panel.json"
-        printErrors: false
-        onLoaded: {
-            try {
-                const o = JSON.parse(text())
-                if (!o || typeof o.at !== "number" || Date.now() - o.at > 6 * 3600 * 1000) return
-                if (root.wxOk) return
-                root.wxAt = o.at
-                root.wxGeoCity = String(o.city ?? "")
-                root.wxHaveGeo = typeof o.lat === "number" && typeof o.lon === "number"
-                root.wxLat = o.lat ?? 0
-                root.wxLon = o.lon ?? 0
-                root.wxLoc = String(o.loc ?? "")
-                root.wxTemp = o.tempC
-                root.wxCode = o.code
-                root.wxDay = o.isDay === true
-                root.wxOk = true
-            } catch (e) {}
-        }
-    }
-    Process {
-        id: geoProc
-        command: root.wxCity === ""
-            ? ["curl", "-sf", "-m", "10", "http://ip-api.com/json/?fields=status,city,regionName,lat,lon"]
-            : ["curl", "-sf", "-m", "10",
-               "https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + encodeURIComponent(root.wxCity)]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const j = JSON.parse(text)
-                    const r = root.wxCity === "" ? j : j.results[0]
-                    root.wxLat = r.lat ?? r.latitude
-                    root.wxLon = r.lon ?? r.longitude
-                    root.wxLoc = root.wxCity === "" ? (r.city || r.regionName || "") : (r.name || root.wxCity)
-                    root.wxGeoCity = root.wxCity
-                    root.wxHaveGeo = true
-                    wxProc.running = true
-                } catch (e) {}
-            }
-        }
-    }
-    Process {
-        id: wxProc
-        command: ["curl", "-sf", "-m", "15",
-                  "https://api.open-meteo.com/v1/forecast?latitude=" + root.wxLat + "&longitude=" + root.wxLon
-                  + "&current=temperature_2m,weather_code,is_day&timezone=auto"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const c = JSON.parse(text).current
-                    root.wxTemp = c.temperature_2m
-                    root.wxCode = c.weather_code
-                    root.wxDay = c.is_day === 1
-                    root.wxAt = Date.now()
-                    root.wxOk = true
-                } catch (e) {}
-            }
-        }
-    }
-
-    // ======================================================================
     // lock / preview lifecycle
     // ======================================================================
     function shotPath(name) {
@@ -753,7 +662,7 @@ Scope {
 
     Timer {
         id: idleTimer
-        interval: root.cfg.idleHideSec * 1000
+        interval: 5000
         onTriggered: {
             if (root.buffer !== "" || root.checking) restart()
             else root.awake = false
@@ -764,7 +673,6 @@ Scope {
     function startShot(mode) {
         resetInput()
         refreshKb()
-        refreshWeather()
         shotMode = mode
         const names = Quickshell.screens.map(s => s.name)
         const dir = Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
@@ -1167,7 +1075,6 @@ Scope {
             onClicked: mouse => root.cycleFont(mouse.button === Qt.RightButton ? -1 : 1)
         }
     }
-
     component ActionButton: Rectangle {
         id: ab
         property string label: ""
@@ -1426,6 +1333,75 @@ Scope {
                     ToggleRow { key: "ampmLower"; label: "Lowercase am/pm"; enabled: !root.cfg.clock24 }
                     FontPickRow {}
                 }
+                // ---------------- CLOCK ----------------
+                SecHeader { skey: "clock"; label: "Clock" }
+                Grid {
+                    visible: !root.isCollapsed("clock")
+                    width: parent.width; columns: 2; columnSpacing: 18 * card.u
+                    ToggleRow { key: "clockBold"; label: "Bold" }
+                    ToggleRow { key: "showAmPm"; label: "Show AM/PM"; enabled: !root.cfg.clock24 }
+                    Item {
+                        width: root.cellW(parent)
+                        height: 30 * card.u
+
+                        Text {
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Date format"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.textSizeBody * card.u
+                            color: Theme.text
+                        }
+                        Text {
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.dateFormatLabel()
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.textSizeBody * card.u
+                            color: Theme.textDim
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            onClicked: mouse => root.cycleDateFormat(mouse.button === Qt.RightButton ? -1 : 1)
+                        }
+                    }
+                    SliderRow { key: "minuteSize"; label: "Minutes size" }
+                    SliderRow { key: "secondsSize"; label: "Seconds / AM-PM size" }
+                    SliderRow { key: "vertSpacing"; label: "Line spacing (vertical)"; enabled: root.cfg.clockVertical }
+                    SliderRow { key: "letterSpacing"; label: "Letter spacing" }
+                    SliderRow { key: "hourOpacity"; label: "Hour opacity" }
+                    SliderRow { key: "minuteOpacity"; label: "Minutes opacity" }
+                    SliderRow { key: "secondsOpacity"; label: "Seconds opacity" }
+                    SliderRow { key: "dateOpacity"; label: "Date opacity" }
+                }
+                // ---------------- GRADIENT (clock + dots) ----------------
+                SecHeader { skey: "gradient"; label: "Gradient" }
+                Grid {
+                    visible: !root.isCollapsed("gradient")
+                    width: parent.width; columns: 2; columnSpacing: 18 * card.u
+                    ToggleRow { key: "clockGradient"; label: "Clock gradient" }
+                    Item { width: root.cellW(parent); height: 30 * card.u }
+                    ColorPickRow { key: "gradColorA"; label: "Clock color A" }
+                    ColorPickRow { key: "gradColorB"; label: "Clock color B" }
+                    SliderRow { key: "gradStart"; label: "Clock start"; enabled: root.cfg.clockGradient }
+                    SliderRow { key: "gradEnd"; label: "Clock end"; enabled: root.cfg.clockGradient }
+                    ToggleRow { key: "dotGradient"; label: "Dots gradient" }
+                    Item { width: root.cellW(parent); height: 30 * card.u }
+                    ColorPickRow { key: "dotGradColorA"; label: "Dots color A" }
+                    SliderRow { key: "gradEnd"; label: "Clock end"; enabled: root.cfg.clockGradient }
+                    ColorPickRow { key: "dotGradColorA"; label: "Dots color A" }
+                    ColorPickRow { key: "dotGradColorB"; label: "Dots color B" }
+                    SliderRow { key: "dotGradStart"; label: "Dots start"; enabled: root.cfg.dotGradient }
+                    SliderRow { key: "dotGradEnd"; label: "Dots end"; enabled: root.cfg.dotGradient }
+                    ToggleRow { key: "outlineGradient"; label: "Outline gradient" }
+                    Item { width: root.cellW(parent); height: 30 * card.u }
+                    ColorPickRow { key: "outlineGradColorA"; label: "Outline color A" }
+                    ColorPickRow { key: "outlineGradColorB"; label: "Outline color B" }
+                    SliderRow { key: "outlineGradStart"; label: "Outline start"; enabled: root.cfg.outlineGradient }
+                    SliderRow { key: "outlineGradEnd"; label: "Outline end"; enabled: root.cfg.outlineGradient }
+                }
 
                 // ---------------- ELEMENTS ----------------
                 SecHeader { skey: "elements"; label: "Elements" }
@@ -1438,9 +1414,7 @@ Scope {
                     ToggleRow { key: "showCaps"; label: "Caps Lock hint" }
                     ToggleRow { key: "showMedia"; label: "Now playing" }
                     ToggleRow { key: "showControls"; label: "Media controls" }
-                    ToggleRow { key: "showWeather"; label: "Weather" }
-                    ToggleRow { key: "showWeatherCity"; label: "Weather city" }
-                    ToggleRow { key: "showWeatherCond"; label: "Weather forecast" }
+                    ToggleRow { key: "hideUntilKey"; label: "Hide until key press" }
                 }
 
                 // ---------------- PROFILE ----------------
@@ -1517,19 +1491,6 @@ Scope {
                     }
                 }
 
-                // ---------------- HIDE UNTIL KEY ----------------
-                SecHeader { skey: "idle"; label: "Hide until key press" }
-                Grid {
-                    visible: !root.isCollapsed("idle")
-                    width: parent.width; columns: 2; columnSpacing: 18 * card.u
-                    ToggleRow { key: "hideUntilKey"; label: "Enable" }
-                    ToggleRow { key: "hideInput"; label: "Input field"; enabled: root.cfg.hideUntilKey }
-                    ToggleRow { key: "hidePfp"; label: "Picture + name"; enabled: root.cfg.hideUntilKey }
-                    ToggleRow { key: "hideLayout"; label: "Layout label"; enabled: root.cfg.hideUntilKey }
-                    SliderRow { key: "idleHideSec"; label: "Hide after"; enabled: root.cfg.hideUntilKey }
-                    SliderRow { key: "revealMs"; label: "Animation"; enabled: root.cfg.hideUntilKey }
-                }
-
                 // ---------------- INPUT FIELD ----------------
                 SecHeader { skey: "field"; label: "Input field" }
                 Grid {
@@ -1559,7 +1520,6 @@ Scope {
                     SliderRow { key: "layoutSize"; label: "Layout label" }
                     SliderRow { key: "mediaSize"; label: "Now playing" }
                     SliderRow { key: "controlSize"; label: "Media controls" }
-                    SliderRow { key: "weatherSize"; label: "Weather" }
                 }
 
                 // ---------------- POSITIONS (folded) ----------------
@@ -1574,7 +1534,6 @@ Scope {
                     SliderRow { key: "controlsY"; label: "Controls" }
                     SliderRow { key: "mediaWidth"; label: "Marquee width" }
                     SliderRow { key: "controlSpacing"; label: "Control spacing" }
-                    SliderRow { key: "weatherY"; label: "Weather (min. from top)" }
                     SliderRow { key: "stackGap"; label: "Spacing below clock" }
                     SliderRow { key: "ampmGap"; label: "AM/PM spacing" }
                 }
@@ -1588,11 +1547,12 @@ Scope {
                     ColorPickRow { key: "checkColor"; label: "Checking" }
                     ColorPickRow { key: "failColor"; label: "Failed" }
                     ColorPickRow { key: "dotColor"; label: "Dots" }
-                    ColorPickRow { key: "timeColor"; label: "Time" }
+                    ColorPickRow { key: "timeColor"; label: "Hour / time" }
+                    ColorPickRow { key: "minuteColor"; label: "Minutes" }
+                    ColorPickRow { key: "secondsColor"; label: "Seconds / AM-PM" }
                     ColorPickRow { key: "dateColor"; label: "Date" }
                     ColorPickRow { key: "layoutColor"; label: "Layout label" }
                     ColorPickRow { key: "mediaColor"; label: "Now playing / controls" }
-                    ColorPickRow { key: "weatherColor"; label: "Weather" }
                     ColorPickRow { key: "userColor"; label: "Name" }
                 }
             }
@@ -1669,7 +1629,6 @@ Scope {
         property bool preview: false
 
         readonly property real ui: height / 1080
-
         // ---- lock / unlock transition ------------------------------------
         // reveal: 0 = you see the desktop screenshot, 1 = full lock screen
         readonly property bool useWall: root.cfg.useWallpaper && root.wallpaperSrc !== ""
@@ -1694,10 +1653,7 @@ Scope {
 
         // reveal-on-key animation (1 = shown, 0 = hidden)
         property real uiP: root.uiShown ? 1 : 0
-        Behavior on uiP { NumberAnimation { duration: root.cfg.revealMs; easing.type: Easing.Linear } }
-        readonly property real pInput:  root.cfg.hideInput  ? uiP : 1
-        readonly property real pPfp:    root.cfg.hidePfp    ? uiP : 1
-        readonly property real pLayout: root.cfg.hideLayout ? uiP : 1
+        Behavior on uiP { NumberAnimation { duration: 300; easing.type: Easing.Linear } }
 
         focus: true
         Component.onCompleted: {
@@ -1787,30 +1743,159 @@ Scope {
             }
 
             // ---- TIME ----------------------------------------------------
-            Row {
+            // hour / minutes / seconds / AM-PM are separate items, placed side by side
+            // (shared baseline) or stacked. Everything below reads timeLbl.y + height.
+            Item {
                 id: timeLbl
                 visible: root.cfg.showTime
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: root.cfg.timeY * lv.ui
-                spacing: root.cfg.ampmGap * lv.ui
+
+                readonly property bool vert: root.cfg.clockVertical
+                readonly property real vgap: root.cfg.vertSpacing * lv.ui
+                readonly property real hgap: root.cfg.ampmGap * lv.ui
+
+                readonly property real base: Math.max(
+                    hourT.baselineOffset, minT.baselineOffset,
+                    secT.visible ? secT.baselineOffset : 0,
+                    apT.visible ? apT.baselineOffset : 0)
+                readonly property real below: Math.max(
+                    hourT.implicitHeight - hourT.baselineOffset,
+                    minT.implicitHeight - minT.baselineOffset,
+                    secT.visible ? secT.implicitHeight - secT.baselineOffset : 0,
+                    apT.visible ? apT.implicitHeight - apT.baselineOffset : 0)
+
+                width: vert
+                    ? Math.max(hourT.implicitWidth, minT.implicitWidth,
+                               secT.visible ? secT.implicitWidth : 0,
+                               apT.visible ? apT.implicitWidth : 0)
+                    : hourT.implicitWidth + colonT.implicitWidth + minT.implicitWidth
+                      + (secT.visible ? secT.implicitWidth : 0)
+                      + (apT.visible ? hgap + apT.implicitWidth : 0)
+                height: vert
+                    ? hourT.implicitHeight + vgap + minT.implicitHeight
+                      + (secT.visible ? vgap + secT.implicitHeight : 0)
+                      + (apT.visible ? vgap + apT.implicitHeight : 0)
+                    : base + below
+
+                readonly property real gradS: Math.min(root.cfg.gradStart, root.cfg.gradEnd) / 100
+                readonly property real gradE: Math.max(root.cfg.gradStart, root.cfg.gradEnd) / 100
+
+                // the text pieces; with the gradient on they only act as a mask
+                Item {
+                    id: clockSrc
+                    anchors.fill: parent
 
                 Text {
-                    text: root.timeText(clock.date)
-                    horizontalAlignment: Text.AlignHCenter
-                    lineHeight: root.cfg.clockVertical ? 0.85 : 1.0
+                    id: hourT
+                    x: timeLbl.vert ? (timeLbl.width - width) / 2 : 0
+                    y: timeLbl.vert ? 0 : timeLbl.base - baselineOffset
+                    text: root.hourText(clock.date)
                     font.family: root.fontFamily
                     font.pixelSize: root.cfg.timeSize * lv.ui
-                    color: root.colorOf("timeColor")
+                    font.bold: root.cfg.clockBold
+                    font.letterSpacing: root.cfg.letterSpacing * lv.ui
+                    color: root.fadeOf("timeColor", "hourOpacity")
                 }
                 Text {
-                    visible: !root.cfg.clock24 && !root.cfg.clockVertical
+                    id: colonT
+                    visible: !timeLbl.vert
+                    x: hourT.implicitWidth
+                    y: timeLbl.base - baselineOffset
+                    text: ":"
+                    font: hourT.font
+                    color: hourT.color
+                }
+                Text {
+                    id: minT
+                    x: timeLbl.vert ? (timeLbl.width - width) / 2
+                                    : hourT.implicitWidth + colonT.implicitWidth
+                    y: timeLbl.vert ? hourT.implicitHeight + timeLbl.vgap
+                                    : timeLbl.base - baselineOffset
+                    text: Qt.formatDateTime(clock.date, "mm")
+                    font.family: root.fontFamily
+                    font.pixelSize: root.cfg.minuteSize * lv.ui
+                    font.bold: root.cfg.clockBold
+                    font.letterSpacing: root.cfg.letterSpacing * lv.ui
+                    color: root.fadeOf("minuteColor", "minuteOpacity")
+                }
+                Text {
+                    id: secT
+                    visible: root.cfg.clockSeconds
+                    x: timeLbl.vert ? (timeLbl.width - width) / 2 : minT.x + minT.implicitWidth
+                    y: timeLbl.vert ? minT.y + minT.implicitHeight + timeLbl.vgap
+                                    : timeLbl.base - baselineOffset
+                    text: (timeLbl.vert ? "" : ":") + Qt.formatDateTime(clock.date, "ss")
+                    font.family: root.fontFamily
+                    font.pixelSize: root.cfg.secondsSize * lv.ui
+                    font.bold: root.cfg.clockBold
+                    font.letterSpacing: root.cfg.letterSpacing * lv.ui
+                    color: root.fadeOf("secondsColor", "secondsOpacity")
+                }
+                Text {
+                    id: apT
+                    visible: !root.cfg.clock24 && root.cfg.showAmPm
+                    x: timeLbl.vert ? (timeLbl.width - width) / 2
+                                    : (secT.visible ? secT.x + secT.implicitWidth
+                                                    : minT.x + minT.implicitWidth) + timeLbl.hgap
+                    y: timeLbl.vert ? (secT.visible ? secT.y + secT.implicitHeight
+                                                    : minT.y + minT.implicitHeight) + timeLbl.vgap
+                                    : timeLbl.base - baselineOffset
                     text: root.ampmText(clock.date)
                     font.family: root.fontFamily
-                    font.pixelSize: root.cfg.timeSize * lv.ui
-                    color: root.colorOf("timeColor")
+                    font.pixelSize: root.cfg.secondsSize * lv.ui
+                    font.bold: root.cfg.clockBold
+                    font.letterSpacing: root.cfg.letterSpacing * lv.ui
+                    color: root.fadeOf("secondsColor", "secondsOpacity")
+                }
+                }   // end of clockSrc
+
+                // gradient fill, drawn through the text shapes
+                Rectangle {
+                    id: clockFill
+                    anchors.fill: parent
+                    visible: root.cfg.clockGradient      // hidden again when the gradient is off
+                    gradient: Gradient {
+                        GradientStop { position: 0.0;           color: root.colorOf("gradColorA") }
+                        GradientStop { position: timeLbl.gradS; color: root.colorOf("gradColorA") }
+                        GradientStop { position: timeLbl.gradE; color: root.colorOf("gradColorB") }
+                        GradientStop { position: 1.0;           color: root.colorOf("gradColorB") }
+                    }
+                }
+
+                // 2x textures so the text edges stay sharp
+                ShaderEffectSource {
+                    id: clockMaskTex
+                    anchors.fill: parent
+                    sourceItem: root.cfg.clockGradient ? clockSrc : null
+                    hideSource: root.cfg.clockGradient
+                    textureSize: Qt.size(Math.max(1, Math.ceil(width * 2)), Math.max(1, Math.ceil(height * 2)))
+                    smooth: true
+                    live: true
+                    visible: false
+                }
+                ShaderEffectSource {
+                    id: clockFillTex
+                    anchors.fill: parent
+                    sourceItem: root.cfg.clockGradient ? clockFill : null
+                    hideSource: root.cfg.clockGradient
+                    textureSize: Qt.size(Math.max(1, Math.ceil(width * 2)), Math.max(1, Math.ceil(height * 2)))
+                    smooth: true
+                    live: true
+                    visible: false
+                }
+
+                MultiEffect {
+                    anchors.fill: parent
+                    visible: root.cfg.clockGradient
+                    source: clockFillTex
+                    maskEnabled: true
+                    maskSource: clockMaskTex
+                    maskThresholdMin: 0.5
+                    maskSpreadAtMin: 1.0
+                    autoPaddingEnabled: false
                 }
             }
-
             // ---- DATE ----------------------------------------------------
             Text {
                 id: dateLbl
@@ -1819,52 +1904,23 @@ Scope {
                 // the Y slider is the minimum: the date moves down when the clock grows (vertical layout)
                 y: Math.max(root.cfg.dateY * lv.ui,
                             root.cfg.showTime ? timeLbl.y + timeLbl.height + root.cfg.stackGap * lv.ui : 0)
-                text: Qt.formatDateTime(clock.date, root.cfg.dateMonthFirst
-                                                    ? "dddd, MMMM dd, yyyy"
-                                                    : "dddd, dd MMMM yyyy")
+                text: Qt.formatDateTime(clock.date, root.dateFmt())
                 font.family: root.fontFamily
                 font.pixelSize: root.cfg.dateSize * lv.ui
-                color: root.colorOf("dateColor")
-            }
-
-            // ---- WEATHER -------------------------------------------------
-            Row {
-                id: wxRow
-                visible: root.cfg.showWeather && root.wxOk
-                anchors.horizontalCenter: parent.horizontalCenter
-                readonly property real above: root.cfg.showDate ? dateLbl.y + dateLbl.height
-                                            : root.cfg.showTime ? timeLbl.y + timeLbl.height : 0
-                y: Math.max(root.cfg.weatherY * lv.ui, above + root.cfg.stackGap * lv.ui)
-                spacing: root.cfg.weatherSize * 0.4 * lv.ui
-
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: root.wxGlyph(root.wxCode, root.wxDay)
-                    font.family: root.iconFont
-                    font.pixelSize: root.cfg.weatherSize * 1.3 * lv.ui
-                    color: root.colorOf("weatherColor")
-                }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: root.wxLine
-                    font.family: root.fontFamily
-                    font.pixelSize: root.cfg.weatherSize * lv.ui
-                    color: root.colorOf("weatherColor")
-                }
+                color: root.fadeOf("dateColor", "dateOpacity")
             }
 
             // ---- PROFILE PICTURE + NAME ----------------------------------
-            // sits under the weather (or the date / clock if those are hidden)
+            // sits under the date (or the clock if the date is hidden)
             Column {
                 id: userCol
                 visible: root.cfg.showPfp || (root.cfg.showUser && root.userDisplay !== "")
                 anchors.horizontalCenter: parent.horizontalCenter
-                readonly property real above: wxRow.visible ? wxRow.y + wxRow.height
-                                            : root.cfg.showDate ? dateLbl.y + dateLbl.height
+                readonly property real above: root.cfg.showDate ? dateLbl.y + dateLbl.height
                                             : root.cfg.showTime ? timeLbl.y + timeLbl.height : 0
                 y: Math.max(root.cfg.pfpY * lv.ui, above + root.cfg.stackGap * lv.ui)
                 spacing: root.cfg.userGap * lv.ui
-                opacity: lv.pPfp
+                opacity: lv.uiP
 
                 Item {
                     id: pfpBox
@@ -1944,7 +2000,10 @@ Scope {
                 scale: root.cfg.fieldScale / 100
                 transformOrigin: Item.Center
                 border.width: Math.round(root.cfg.outlineWidth * lv.ui)
-                border.color: root.checking ? root.colorOf("checkColor")
+                // gradient ring replaces the solid border, except while checking / failed
+                readonly property bool outlineGradOn: root.cfg.outlineGradient && !root.checking && !root.failed
+                border.color: outlineGradOn ? "transparent"
+                            : root.checking ? root.colorOf("checkColor")
                             : root.failed   ? root.colorOf("failColor")
                             :                 root.colorOf("outlineColor")
                 Behavior on border.color { ColorAnimation { duration: 120 } }
@@ -1952,13 +2011,54 @@ Scope {
                 // "fade when empty" animates on its own; the reveal fade multiplies with it
                 property real emptyFade: (root.cfg.fadeOnEmpty && root.buffer === "" && !root.failed && !root.checking) ? 0 : 1
                 Behavior on emptyFade { NumberAnimation { duration: 150 } }
-                opacity: emptyFade * lv.pInput
+                opacity: emptyFade * lv.uiP
 
                 readonly property real dotPx: height * root.cfg.dotSize / 100
                 readonly property real dotGap: dotPx * root.cfg.dotSpacing / 100
                 readonly property int maxDots: Math.max(1, Math.floor(
                     (width - 2 * radius) / Math.max(1, dotPx + dotGap)))
                 readonly property int dotCount: Math.min(root.buffer.length, maxDots)
+                readonly property real dgS: Math.min(root.cfg.dotGradStart, root.cfg.dotGradEnd) / 100
+                readonly property real dgE: Math.max(root.cfg.dotGradStart, root.cfg.dotGradEnd) / 100
+                readonly property real ogS: Math.min(root.cfg.outlineGradStart, root.cfg.outlineGradEnd) / 100
+                readonly property real ogE: Math.max(root.cfg.outlineGradStart, root.cfg.outlineGradEnd) / 100
+
+                // outline gradient: gradient fill, masked by a ring the width of the border
+                Item {
+                    id: ringMask
+                    anchors.fill: parent
+                    layer.enabled: true
+                    visible: false
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: field.radius
+                        color: "transparent"
+                        border.width: field.border.width
+                        border.color: "white"
+                    }
+                }
+                Rectangle {
+                    id: ringFill
+                    anchors.fill: parent
+                    radius: field.radius
+                    layer.enabled: true
+                    visible: false
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0.0;      color: root.colorOf("outlineGradColorA") }
+                        GradientStop { position: field.ogS; color: root.colorOf("outlineGradColorA") }
+                        GradientStop { position: field.ogE; color: root.colorOf("outlineGradColorB") }
+                        GradientStop { position: 1.0;      color: root.colorOf("outlineGradColorB") }
+                    }
+                }
+                MultiEffect {
+                    anchors.fill: parent
+                    visible: field.outlineGradOn
+                    source: ringFill
+                    maskEnabled: true
+                    maskSource: ringMask
+                    autoPaddingEnabled: false
+                }
 
                 Row {
                     anchors.centerIn: parent
@@ -1972,7 +2072,17 @@ Scope {
                             width: field.dotPx
                             height: field.dotPx
                             radius: width / 2
-                            color: root.colorOf("dotColor")
+                            // always a gradient: with the toggle off, all stops are the plain dot colour
+                            gradient: Gradient {
+                                GradientStop { position: 0.0
+                                    color: root.cfg.dotGradient ? root.colorOf("dotGradColorA") : root.colorOf("dotColor") }
+                                GradientStop { position: field.dgS
+                                    color: root.cfg.dotGradient ? root.colorOf("dotGradColorA") : root.colorOf("dotColor") }
+                                GradientStop { position: field.dgE
+                                    color: root.cfg.dotGradient ? root.colorOf("dotGradColorB") : root.colorOf("dotColor") }
+                                GradientStop { position: 1.0
+                                    color: root.cfg.dotGradient ? root.colorOf("dotGradColorB") : root.colorOf("dotColor") }
+                            }
                             scale: 0.4
                             opacity: 0
                             Component.onCompleted: { scale = 1; opacity = 1 }
@@ -2039,7 +2149,7 @@ Scope {
                 font.family: root.fontFamily
                 font.pixelSize: root.cfg.layoutSize * lv.ui
                 color: root.colorOf("layoutColor")
-                opacity: (layoutArea.containsMouse ? 1.0 : 0.8) * lv.pLayout
+                opacity: (layoutArea.containsMouse ? 1.0 : 0.8) * lv.uiP
 
                 MouseArea {
                     id: layoutArea
@@ -2047,7 +2157,7 @@ Scope {
                     anchors.margins: -8 * lv.ui
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    enabled: lv.pLayout > 0.5
+                    enabled: lv.uiP > 0.5
                     onClicked: Quickshell.execDetached(["hyprctl", "switchxkblayout", "all", "next"])
                 }
             }

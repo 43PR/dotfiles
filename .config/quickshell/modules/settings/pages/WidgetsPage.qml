@@ -68,7 +68,8 @@ Item {
         cardRadius: 24, bgOpacity: 0, borderOpacity: 0, borderWidth: 1,
         dateFormat: "short", dateOrder: "md", fontFamily: "",
         vertical: true, vertSpacing: -10, hourOpacity: 40, minuteOpacity: 60, secondsOpacity: 40, dateOpacity: 100,
-        bgColor: "bg", borderColor: "accent2", hourColor: "text", minuteColor: "text", secondsColor: "text", dateColor: "textDim"
+        bgColor: "bg", borderColor: "accent2", hourColor: "text", minuteColor: "text", secondsColor: "text", dateColor: "textDim",
+        clockGradient: false, gradStart: 0, gradEnd: 100, gradColorA: "white", gradColorB: "textDim"
     })
     readonly property var vizDefaults: ({
         style: "ring", vizRotation: 0, mirror: false, roundCaps: true,
@@ -197,7 +198,7 @@ Item {
         { k: "showSeconds", l: "SECONDS" }, { k: "use24h", l: "24 HOUR" },
         { k: "showAmPm", l: "AM / PM" }, { k: "showDate", l: "DATE" },
         { k: "bold", l: "BOLD" }, { k: "clickToHide", l: "CLICK TO HIDE" },
-        { k: "onTop", l: "ABOVE WINDOWS" }, { k: "showOnStartup", l: "SHOW ON STARTUP" },
+        { k: "showOnStartup", l: "SHOW ON STARTUP" },
         { k: "vertical", l: "VERTICAL" },
         { k: "pinToWorkspace", l: "PIN TO WORKSPACE" }
     ]
@@ -225,6 +226,17 @@ Item {
         { k: "bgColor", l: "BACKGROUND" }, { k: "borderColor", l: "BORDER", dep: "borderWidth" },
         { k: "hourColor", l: "HOUR" }, { k: "minuteColor", l: "MINUTES" },
         { k: "secondsColor", l: "SECONDS / AM PM" }, { k: "dateColor", l: "DATE", dep: "showDate" }
+    ]
+    readonly property var clockGradToggles: [
+        { k: "clockGradient", l: "GRADIENT" }
+    ]
+    readonly property var clockGradSliders: [
+        { k: "gradStart", l: "START", min: 0, max: 100, step: 5, unit: "%", dep: "clockGradient" },
+        { k: "gradEnd", l: "END", min: 0, max: 100, step: 5, unit: "%", dep: "clockGradient" }
+    ]
+    readonly property var clockGradColors: [
+        { k: "gradColorA", l: "COLOR A (TOP)", dep: "clockGradient" },
+        { k: "gradColorB", l: "COLOR B (BOTTOM)", dep: "clockGradient" }
     ]
     readonly property var vizToggles: [
         { k: "mirror", l: "MIRROR" }, { k: "roundCaps", l: "ROUND ENDS" },
@@ -991,6 +1003,16 @@ Item {
                     Divider {}
                     SubHeader { title: "COLORS"; key: "clockColors" }
                     ColorGrid { visible: !page.isCollapsed("clockColors"); store: clock; specs: page.clockColors }
+
+                    Divider {}
+                    SubHeader { title: "GRADIENT"; key: "clockGrad" }
+                    Column {
+                        width: parent.width; spacing: 8
+                        visible: !page.isCollapsed("clockGrad")
+                        ToggleGrid { cols: 1; store: clock; specs: page.clockGradToggles }
+                        ColorGrid { store: clock; specs: page.clockGradColors }
+                        SliderGrid { store: clock; specs: page.clockGradSliders }
+                    }
 
                     Divider {}
                     Cols {
