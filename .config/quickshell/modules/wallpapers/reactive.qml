@@ -138,7 +138,7 @@ ShellRoot {
 
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
-            WlrLayershell.layer: WlrLayer.Bottom          // above awww (Background), below windows
+            WlrLayershell.layer: WlrLayer.Background      // above awww (mapped later), below all widgets
             WlrLayershell.namespace: "wallpaper-reactive"
             color: "transparent"
             mask: Region {}                                // clicks pass through

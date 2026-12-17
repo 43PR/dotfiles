@@ -37,9 +37,12 @@ Scope {
 
     property int borderWidth: 1
     property bool showTrackInfo: false
-    property bool showContext: true      // next line
+    property bool showContext: true      // context lines (previous / next)
+    property int nextRows: 1             // following lines shown under the current one
+    property int prevRows: 0             // previous lines shown above the current one
     property bool wordSync: true        // estimated word-by-word highlight on the current line
     property bool clickToHide: true
+    property bool onTop: false           // false = below windows (desktop style)
     property bool pinToWorkspace: false  // pin button turns the card into a real window
 
     property string bgColor: "bg"
@@ -115,9 +118,11 @@ Scope {
         bottomGap:     { min: 0,   max: 1000, def: 80 },
         dimOpacity:    { min: 0,   max: 100,  def: 35 },
         animMs:        { min: 0,   max: 1000, def: 400 },
-        wobble:        { min: 0,   max: 100,  def: 0 }
+        wobble:        { min: 0,   max: 100,  def: 0 },
+        nextRows:      { min: 0,   max: 10,   def: 1 },
+        prevRows:      { min: 0,   max: 10,   def: 0 }
     })
-    readonly property var boolKeys: ["showTrackInfo", "showContext", "clickToHide", "pinToWorkspace", "wordSync"]
+    readonly property var boolKeys: ["showTrackInfo", "showContext", "clickToHide", "pinToWorkspace", "wordSync", "onTop"]
     readonly property var colorKeys: ["bgColor", "borderColor", "textColor", "dimColor"]
 
     FileView {
@@ -250,11 +255,11 @@ Scope {
     }
 
     function mixColor(a, b, f) {
-        return Qt.rgba(a.r + (b.r - a.r) * f, a.g + (b.g - a.g) * f, a.b + (b.b - a.b) * f, 1)
+        return Qt.rgba(a.r + (b.r - a.r) * f, a.g + (b.g - a.g) * f, a.b + (b.b - a.b) * f, a.a + (b.a - a.a) * f)
     }
 
     readonly property color wordOn: themeColor(textColor)
-    readonly property color wordOff: mixColor(themeColor(bgColor), wordOn, dimOpacity / 100)
+    readonly property color wordOff: Qt.rgba(wordOn.r, wordOn.g, wordOn.b, wordOn.a * dimOpacity / 100)
     // Words are kept for wrapping; each carries its first letter's index in the line
     // (start), its length (n) and the line's total letter count.
     readonly property var wordSpans: {
@@ -445,7 +450,7 @@ Scope {
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
 
-            WlrLayershell.layer: WlrLayer.Top
+            WlrLayershell.layer: root.onTop ? WlrLayer.Top : WlrLayer.Bottom
             WlrLayershell.namespace: "lyricsosd"
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
@@ -551,6 +556,24 @@ Scope {
                             font.family: root.effectiveFont
                             font.pixelSize: Math.max(6, root.textSize - 3)
                             color: root.themeColor(root.dimColor)
+                        }
+
+                        // previous lines (dim), oldest on top
+                        Repeater {
+                            model: root.showContext ? root.prevRows : 0
+
+                            Text {
+                                required property int index
+                                readonly property int dist: root.prevRows - index    // 1 = line just before the current one
+                                width: col.width
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.WordWrap
+                                text: root.lineAt(root.idx - dist) || " "
+                                font.family: root.effectiveFont
+                                font.pixelSize: root.textSize
+                                color: root.themeColor(root.textColor)
+                                opacity: root.dimOpacity / 100 * Math.pow(0.8, dist - 1)
+                            }
                         }
 
                         // current line (bright)
@@ -695,17 +718,22 @@ Scope {
                                 }
                             }
                         }
-                        // next line (dim)
-                        Text {
-                            visible: root.showContext
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-                            wrapMode: Text.WordWrap
-                            text: root.lineAt(root.idx + 1) || " "
-                            font.family: root.effectiveFont
-                            font.pixelSize: root.textSize
-                            color: root.themeColor(root.textColor)
-                            opacity: root.dimOpacity / 100
+                        // following lines (dim)
+                        Repeater {
+                            model: root.showContext ? root.nextRows : 0
+
+                            Text {
+                                required property int index
+                                readonly property int dist: index + 1                // 1 = line right after the current one
+                                width: col.width
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.WordWrap
+                                text: root.lineAt(root.idx + dist) || " "
+                                font.family: root.effectiveFont
+                                font.pixelSize: root.textSize
+                                color: root.themeColor(root.textColor)
+                                opacity: root.dimOpacity / 100 * Math.pow(0.8, dist - 1)
+                            }
                         }
                     }
 

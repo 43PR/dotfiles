@@ -21,10 +21,17 @@ Scope {
 
     // ---- style -------------------------------------------------------------------
     property string style: "ring"        // bars | wave | ring
-    property bool mirror: false          // bars/wave: grow from the centre line, ring: left/right symmetric
+    property bool mirror: true          // bars/wave: grow from the centre line, ring: left/right symmetric
     property bool roundCaps: true        // rounded bar ends
     property real vizRotation: 0         // degrees, set with the rotate button
     property bool rotating: false
+
+    // ---- duplicate (bars / wave only) ---------------------------------------------
+    property bool dupOn: false
+    property real dupOffsetX: 0
+    property real dupOffsetY: 150
+    property real dupRotation: 0         // degrees, the duplicate's own angle
+    readonly property bool dupActive: dupOn && style !== "ring"
 
     // ---- behaviour ---------------------------------------------------------------
     property bool clickToHide: false
@@ -33,19 +40,20 @@ Scope {
     property bool pinToWorkspace: false
 
     // ---- look --------------------------------------------------------------------
-    property int vizWidth: 680           // bars / wave
+    property int vizWidth: 16384         // wider than any screen = full width (clamped to the window)           // bars / wave
     property int vizHeight: 100          // bars / wave
+    property bool customWidth: false     // false = fill the screen width
     property int ringSize: 500           // ring diameter
     property int ringInner: 45           // ring: inner radius in % of the outer radius
     property bool ringInnerBars: true    // ring: second set of bars pointing inward
     property int innerBarSize: 90        // ring: inner bar max length, % of the inner radius
     property int barCount: 56
-    property int barSpacing: 11          // bars / ring
+    property int barSpacing: 10          // bars / ring
     property int barFps: 30
     property int sensitivity: 100
     property int lineWidth: 1            // wave line thickness
     property int fillOpacity: 25         // wave fill (0 = no fill)
-    property int padding: 16
+    property int padding: 0
     property int cardRadius: 24
     property int vizOpacity: 70
     property int bgOpacity: 0
@@ -105,6 +113,17 @@ Scope {
         }
         return Theme.text
     }
+    // size of the upright box around a rotated card (used for grabbing and clamping)
+    function boxW(w, h, deg) {
+        if (style === "ring") return w
+        var a = deg * Math.PI / 180
+        return Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a))
+    }
+    function boxH(w, h, deg) {
+        if (style === "ring") return h
+        var a = deg * Math.PI / 180
+        return Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a))
+    }
     function solid(c, pct) { return Qt.rgba(c.r, c.g, c.b, Math.max(0, Math.min(1, pct / 100))) }
     function fade(c, pct) { return Qt.rgba(c.r, c.g, c.b, c.a * Math.max(0, Math.min(1, pct / 100))) }
     // CSS colour string for the canvas
@@ -128,25 +147,25 @@ Scope {
 
     // ---- saved settings (written by the Widgets page) ----------------------------
     readonly property var numSpec: ({
-        vizWidth:      { min: 60, max: 1400, def: 680 },
+        vizWidth:      { min: 60, max: 16384, def: 16384 },
         vizHeight:     { min: 20, max: 600,  def: 100 },
         ringSize:      { min: 80, max: 800,  def: 500 },
         ringInner:     { min: 10, max: 90,   def: 45 },
         innerBarSize:  { min: 10, max: 90,   def: 90 },
         barCount:      { min: 4,  max: 128,  def: 56 },
-        barSpacing:    { min: 0,  max: 30,   def: 11 },
+        barSpacing:    { min: 0,  max: 30,   def: 10 },
         barFps:        { min: 5,  max: 144,  def: 30 },
         sensitivity:   { min: 20, max: 300,  def: 100 },
         lineWidth:     { min: 1,  max: 12,   def: 1 },
         fillOpacity:   { min: 0,  max: 100,  def: 25 },
-        padding:       { min: 0,  max: 80,   def: 16 },
+        padding:       { min: 0,  max: 80,   def: 0 },
         cardRadius:    { min: 0,  max: 80,   def: 24 },
         vizOpacity:    { min: 0,  max: 100,  def: 70 },
         bgOpacity:     { min: 0,  max: 100,  def: 0 },
         borderOpacity: { min: 0,  max: 100,  def: 0 },
         borderWidth:   { min: 0,  max: 4,    def: 1 }
     })
-    readonly property var boolKeys: ["mirror", "roundCaps", "ringInnerBars", "clickToHide", "onTop", "showOnStartup", "pinToWorkspace"]
+    readonly property var boolKeys: ["mirror", "roundCaps", "ringInnerBars", "clickToHide", "onTop", "showOnStartup", "pinToWorkspace", "dupOn", "customWidth"]
     readonly property var colorKeys: ["vizColor", "bgColor", "borderColor"]
 
     FileView {
@@ -161,6 +180,8 @@ Scope {
                 var s = JSON.parse(stateFile.text())
                 if (typeof s.offsetX === "number") root.offsetX = s.offsetX
                 if (typeof s.offsetY === "number") root.offsetY = s.offsetY
+                if (typeof s.dupOffsetX === "number") root.dupOffsetX = s.dupOffsetX
+                if (typeof s.dupOffsetY === "number") root.dupOffsetY = s.dupOffsetY
                 Object.keys(root.numSpec).forEach(function (k) {
                     if (typeof s[k] === "number")
                         root[k] = Math.max(root.numSpec[k].min, Math.min(root.numSpec[k].max, Math.round(s[k])))
@@ -170,7 +191,7 @@ Scope {
                     if (typeof s[k] === "string" && root.colorChoices.indexOf(s[k]) >= 0) root[k] = s[k]
                 })
                 if (typeof s.style === "string" && root.styleChoices.indexOf(s.style) >= 0) root.style = s.style
-                if (typeof s.vizRotation === "number") root.vizRotation = s.vizRotation
+                if (typeof s.dupRotation === "number") root.dupRotation = s.dupRotation
             } catch (e) {
                 console.warn("visualizerosd: could not read saved state:", e)
             }
@@ -197,7 +218,34 @@ Scope {
         s.offsetX = Math.round(offsetX)
         s.offsetY = Math.round(offsetY)
         s.vizRotation = Math.round(vizRotation * 10) / 10
+        s.dupRotation = Math.round(dupRotation * 10) / 10
+        s.dupOn = dupOn
+        s.dupOffsetX = Math.round(dupOffsetX)
+        s.dupOffsetY = Math.round(dupOffsetY)
         stateFile.setText(JSON.stringify(s, null, 2))
+    }
+
+    // same clamping as setPosition, for the duplicate
+    function setDupPosition(x, y, w, h) {
+        var nx = x, ny = y
+        if (winW > 0 && winH > 0) {
+            nx = Math.max(keepVisible - winW / 2 - w / 2, Math.min(winW / 2 - keepVisible + w / 2, x))
+            ny = Math.max(keepVisible - winH / 2 - h / 2, Math.min(winH / 2 - keepVisible + h / 2, y))
+        }
+        dupOffsetX = nx; dupOffsetY = ny
+    }
+
+    // turning it on places it next to the original, toward the screen centre
+    function setDup(on) {
+        if (on && !dupOn) {
+            dupRotation = vizRotation
+            var w = boxW(cardW, cardH, vizRotation), h = boxH(cardW, cardH, vizRotation)
+            var sx = Math.min(w + 20, winW / 4), sy = Math.min(h + 20, winH / 4)
+            if (h > w) setDupPosition(offsetX + (offsetX > 0 ? -sx : sx), offsetY, w, h)
+            else setDupPosition(offsetX, offsetY + (offsetY > 0 ? -sy : sy), w, h)
+        }
+        dupOn = on
+        savePosition()
     }
 
     function openSettings() {
@@ -285,8 +333,9 @@ Scope {
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
             mask: Region {
-                Region { item: root.windowPinned ? null : card }
+                Region { item: root.windowPinned ? null : cardHit }
                 Region { item: (root.dragging || root.rotating) ? scene : null }
+                Region { item: root.dupActive ? dupHit : null }
             }
 
             onWidthChanged: root.winW = width
@@ -300,12 +349,205 @@ Scope {
                 id: scene
                 anchors.fill: parent
 
+                // invisible outlines of the grab areas, used by the click mask
+                Item {
+                    id: cardHit
+                    width: da.width; height: da.height
+                    x: (scene.width - width) / 2 + root.offsetX
+                    y: (scene.height - height) / 2 + root.offsetY
+                }
+                Item {
+                    id: dupHit
+                    width: dupDa.width; height: dupDa.height
+                    x: (scene.width - width) / 2 + root.dupOffsetX
+                    y: (scene.height - height) / 2 + root.dupOffsetY
+                }
+
+                // duplicate of the visualizer (bars / wave only): same look, own position and angle
+                Rectangle {
+                    id: dupCard
+                    visible: root.dupActive
+                    width: card.width
+                    height: card.height
+                    x: (scene.width - width) / 2 + root.dupOffsetX
+                    y: (scene.height - height) / 2 + root.dupOffsetY
+                    radius: card.radius
+                    color: card.color
+                    border.width: card.border.width
+                    border.color: card.border.color
+
+                    readonly property real outL: Math.max(0, -(x + dupDa.x))
+                    readonly property real outT: Math.max(0, -(y + dupDa.y))
+                    readonly property real outR: Math.max(0, x + dupDa.x + dupDa.width - scene.width)
+                        || dupRotArea.containsMouse || dupCloseArea.containsMouse
+
+                    HoverHandler { id: dupHover }
+
+                    // drag to move, right-click opens settings
+                    MouseArea {
+                        id: dupDa
+                        anchors.centerIn: parent
+                        width: root.boxW(dupCard.width, dupCard.height, root.dupRotation)
+                        height: root.boxH(dupCard.width, dupCard.height, root.dupRotation)
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+
+                        property real pressX: 0; property real pressY: 0
+                        property real startX: 0; property real startY: 0
+                        property bool moved: false
+
+                        HoverHandler { id: dupDaHover }
+
+                        function finish() {
+                            if (!root.dragging) return
+                            root.dragging = false
+                            if (moved) root.savePosition()
+                        }
+
+                        onPressed: mouse => {
+                            if (mouse.button === Qt.RightButton) { root.openSettings(); return }
+                            var p = dupDa.mapToItem(scene, mouse.x, mouse.y)
+                            pressX = p.x; pressY = p.y
+                            startX = root.dupOffsetX; startY = root.dupOffsetY
+                            moved = false
+                            root.dragging = true
+                        }
+                        onPositionChanged: mouse => {
+                            if (!root.dragging) return
+                            var p = dupDa.mapToItem(scene, mouse.x, mouse.y)
+                            var dx = p.x - pressX, dy = p.y - pressY
+                            if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return
+                            moved = true
+                            root.setDupPosition(startX + dx, startY + dy, dupDa.width, dupDa.height)
+                        }
+                        onReleased: mouse => {
+                            var wasClick = !moved && mouse.button === Qt.LeftButton
+                            finish()
+                            if (wasClick && root.clickToHide && !root.pinnedHere) root.shown = false
+                        }
+                        onCanceled: finish()
+                    }
+
+                    Canvas {
+                        id: dupCanvas
+                        anchors.centerIn: parent
+                        width: card.contentW
+                        height: card.contentH
+                        rotation: root.dupRotation
+
+                        // repaint with the original, and when the card becomes visible
+                        readonly property string key: canvas.paintKey + "|" + dupCard.visible
+                        onKeyChanged: requestPaint()
+                        onPaint: canvas.paintInto(getContext("2d"), width, height)
+
+                        Connections {
+                            target: root
+                            function onLevelsChanged() { if (dupCard.visible) dupCanvas.requestPaint() }
+                        }
+                    }
+
+                    // rotate button (top left)
+                    Rectangle {
+                        z: 10
+                        anchors { top: dupDa.top; left: dupDa.left; topMargin: 6 + dupCard.outT; leftMargin: 6 + dupCard.outL }
+                        width: 22; height: 22; radius: 7
+                        color: dupRotArea.pressed ? Theme.alpha(Theme.accent, 0.18)
+                             : dupRotArea.containsMouse ? Theme.alpha(Theme.text, 0.12)
+                             : "transparent"
+                        opacity: (dupCard.hovering || dupRotArea.pressed)
+                                 ? (dupRotArea.containsMouse || dupRotArea.pressed ? 1 : 0.6) : 0
+                        visible: opacity > 0
+                        Behavior on opacity { NumberAnimation { duration: 120 } }
+                        Behavior on color { ColorAnimation { duration: 120 } }
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "\uDB81\uDC67"
+                            font.family: "Symbols Nerd Font"
+                            font.pixelSize: 14
+                            font.bold: true
+                            color: dupRotArea.pressed ? Theme.accent : (dupRotArea.containsMouse ? Theme.text : Theme.textDim)
+                        }
+
+                        MouseArea {
+                            id: dupRotArea
+                            property real startAngle: 0
+                            property real startRot: 0
+
+                            function angleAt(mouse) {
+                                var p = dupRotArea.mapToItem(dupCard, mouse.x, mouse.y)
+                                return Math.atan2(p.y - dupCard.height / 2, p.x - dupCard.width / 2) * 180 / Math.PI
+                            }
+
+                            anchors.fill: parent
+                            anchors.margins: -3
+                            hoverEnabled: true
+                            preventStealing: true
+                            cursorShape: pressed ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+
+                            onPressed: mouse => {
+                                startAngle = angleAt(mouse)
+                                startRot = root.dupRotation
+                                root.rotating = true
+                            }
+                            onPositionChanged: mouse => {
+                                if (!pressed) return
+                                var r = startRot + (angleAt(mouse) - startAngle)
+                                root.dupRotation = (((r + 180) % 360) + 360) % 360 - 180
+                            }
+                            onReleased: { root.rotating = false; root.savePosition() }
+                            onCanceled: { root.rotating = false; root.savePosition() }
+                            onDoubleClicked: { root.dupRotation = 0; root.savePosition() }
+                        }
+                    }
+
+                    // remove button (top right)
+                    Rectangle {
+                        z: 10
+                        anchors { top: dupDa.top; right: dupDa.right; topMargin: 6 + dupCard.outT; rightMargin: 6 + dupCard.outR }
+                        width: 22; height: 22; radius: 7
+                        color: dupCloseArea.containsMouse ? Theme.alpha(Theme.text, 0.12) : "transparent"
+                        opacity: dupCard.hovering ? (dupCloseArea.containsMouse ? 1 : 0.6) : 0
+                        visible: opacity > 0
+                        Behavior on opacity { NumberAnimation { duration: 120 } }
+                        Behavior on color { ColorAnimation { duration: 120 } }
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "✕"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 12
+                            font.bold: true
+                            color: dupCloseArea.containsMouse ? Theme.text : Theme.textDim
+                        }
+
+                        MouseArea {
+                            id: dupCloseArea
+                            anchors.fill: parent
+                            anchors.margins: -3
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.setDup(false)
+                        }
+                    }
+                }
+
                 Rectangle {
                     id: card
                     parent: root.windowPinned && root.windowHost ? root.windowHost : scene
-
-                    readonly property real contentW: root.style === "ring" ? root.ringSize : root.vizWidth
+                    // bars / wave: full screen width, or a custom width up to the screen diagonal
+                    readonly property real contentW: {
+                        if (root.style === "ring") return root.ringSize
+                        if (!(root.winW > 0)) return root.vizWidth
+                        if (!root.customWidth) return Math.max(1, root.winW - root.padding * 2)
+                        return Math.min(root.vizWidth, Math.ceil(Math.hypot(root.winW, root.winH)))
+                    }
                     readonly property real contentH: root.style === "ring" ? root.ringSize : root.vizHeight
+
+                    // how far the grab area sticks out past each screen edge (keeps buttons visible)
+                    readonly property real outL: root.windowPinned ? 0 : Math.max(0, -(x + da.x))
+                    readonly property real outT: root.windowPinned ? 0 : Math.max(0, -(y + da.y))
+                    readonly property real outR: root.windowPinned ? 0 : Math.max(0, x + da.x + da.width - scene.width)
 
                     width: contentW + root.padding * 2
                     height: contentH + root.padding * 2
@@ -316,12 +558,18 @@ Scope {
                     border.width: root.borderWidth
                     border.color: root.fade(root.themeColor(root.borderColor), root.borderOpacity)
 
+                    readonly property bool hovering: cardHover.hovered || daHover.hovered
+                        || rotArea.containsMouse || dupBtnArea.containsMouse || pinArea.containsMouse
+
                     HoverHandler { id: cardHover }
 
                     // drag to move, click to hide (optional), right-click opens settings
                     MouseArea {
                         id: da
-                        anchors.fill: parent
+                        anchors.centerIn: parent
+                        width: root.windowPinned ? card.width : root.boxW(card.width, card.height, root.vizRotation)
+                        height: root.windowPinned ? card.height : root.boxH(card.width, card.height, root.vizRotation)
+                        HoverHandler { id: daHover }
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
 
@@ -357,7 +605,7 @@ Scope {
                             var dx = p.x - pressX, dy = p.y - pressY
                             if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return
                             moved = true
-                            root.setPosition(startX + dx, startY + dy, card.width, card.height)
+                            root.setPosition(startX + dx, startY + dy, da.width, da.height)
                         }
                         onReleased: mouse => {
                             var wasClick = !moved && mouse.button === Qt.LeftButton
@@ -390,8 +638,10 @@ Scope {
                             function onLevelsChanged() { canvas.requestPaint() }
                         }
 
-                        onPaint: {
-                            var ctx = getContext("2d")
+                        onPaint: paintInto(getContext("2d"), width, height)
+
+                        // draws the picture into any canvas context (the duplicate uses it too)
+                        function paintInto(ctx, width, height) {
                             ctx.clearRect(0, 0, width, height)
                             var n = root.barCount
                             if (n < 2 || width < 2 || height < 2) return
@@ -514,13 +764,13 @@ Scope {
                     // rotate button (top left): hold it and move the cursor around the card centre
                     Rectangle {
                         z: 10
-                        anchors { top: parent.top; left: parent.left; margins: 6 }
+                        anchors { top: da.top; left: da.left; topMargin: 6 + card.outT; leftMargin: 6 + card.outL }
                         width: 22; height: 22; radius: 7
-                        color: root.rotating ? Theme.alpha(Theme.accent, 0.18)
+                        color: rotArea.pressed ? Theme.alpha(Theme.accent, 0.18)
                              : rotArea.containsMouse ? Theme.alpha(Theme.text, 0.12)
                              : "transparent"
-                        opacity: (cardHover.hovered || root.rotating)
-                                 ? (rotArea.containsMouse || root.rotating ? 1 : 0.6) : 0
+                        opacity: (card.hovering || rotArea.pressed)
+                                 ? (rotArea.containsMouse || rotArea.pressed ? 1 : 0.6) : 0
                         visible: opacity > 0
                         Behavior on opacity { NumberAnimation { duration: 120 } }
                         Behavior on color { ColorAnimation { duration: 120 } }
@@ -531,7 +781,7 @@ Scope {
                             font.family: "Symbols Nerd Font"
                             font.pixelSize: 14
                             font.bold: true
-                            color: root.rotating ? Theme.accent : (rotArea.containsMouse ? Theme.text : Theme.textDim)
+                            color: rotArea.pressed ? Theme.accent : (rotArea.containsMouse ? Theme.text : Theme.textDim)
                         }
 
                         MouseArea {
@@ -567,15 +817,47 @@ Scope {
                         }
                     }
 
+                    // duplicate button (left of the pin button): bars and wave only
+                    Rectangle {
+                        z: 10
+                        anchors { top: da.top; right: da.right; topMargin: 6 + card.outT; rightMargin: 34 + card.outR }
+                        width: 22; height: 22; radius: 7
+                        color: root.dupOn ? Theme.alpha(Theme.accent, 0.18)
+                             : dupBtnArea.containsMouse ? Theme.alpha(Theme.text, 0.12)
+                             : "transparent"
+                        opacity: (root.style !== "ring" && card.hovering) ? (dupBtnArea.containsMouse ? 1 : 0.6) : 0
+                        visible: opacity > 0
+                        Behavior on opacity { NumberAnimation { duration: 120 } }
+                        Behavior on color { ColorAnimation { duration: 120 } }
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "\uDB80\uDD8F"
+                            font.family: "Symbols Nerd Font"
+                            font.pixelSize: 14
+                            font.bold: true
+                            color: root.dupOn ? Theme.accent : (dupBtnArea.containsMouse ? Theme.text : Theme.textDim)
+                        }
+
+                        MouseArea {
+                            id: dupBtnArea
+                            anchors.fill: parent
+                            anchors.margins: -3
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.setDup(!root.dupOn)
+                        }
+                    }
+
                     // pin button (top right), declared last so it sits above the drag area
                     Rectangle {
                         z: 10
-                        anchors { top: parent.top; right: parent.right; margins: 6 }
+                        anchors { top: da.top; right: da.right; topMargin: 6 + card.outT; rightMargin: 6 + card.outR }
                         width: 22; height: 22; radius: 7
                         color: root.pinnedHere ? Theme.alpha(Theme.accent, 0.18)
                              : pinArea.containsMouse ? Theme.alpha(Theme.text, 0.12)
                              : "transparent"
-                        opacity: cardHover.hovered ? (pinArea.containsMouse ? 1 : 0.6) : 0
+                        opacity: card.hovering ? (pinArea.containsMouse ? 1 : 0.6) : 0
                         visible: opacity > 0
                         Behavior on opacity { NumberAnimation { duration: 120 } }
                         Behavior on color { ColorAnimation { duration: 120 } }

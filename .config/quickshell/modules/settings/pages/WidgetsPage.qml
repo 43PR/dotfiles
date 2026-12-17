@@ -55,11 +55,12 @@ Item {
 
     readonly property var lyricsDefaults: ({
         showTrackInfo: false, showContext: true, borderWidth: 1, clickToHide: true, pinToWorkspace: false,
+        onTop: false,
         wordSync: true, wobble: 0, fontFamily: "",
         cardWidth: 600, cardRadius: 24, textSize: 16, bottomGap: 80,
         bgOpacity: 0, borderOpacity: 0, dimOpacity: 35,
         bgColor: "bg", borderColor: "accent2", textColor: "text", dimColor: "textDim",
-        animMs: 400
+        animMs: 400, nextRows: 1, prevRows: 0
     })
     readonly property var clockDefaults: ({
         showSeconds: true, use24h: true, showAmPm: false, showDate: false, bold: false,
@@ -72,13 +73,16 @@ Item {
         clockGradient: false, gradStart: 0, gradEnd: 100, gradColorA: "white", gradColorB: "textDim"
     })
     readonly property var vizDefaults: ({
-        style: "ring", vizRotation: 0, mirror: false, roundCaps: true,
+        style: "ring", vizRotation: 0, mirror: true, roundCaps: true,
+        offsetX: 0, offsetY: 0,
+        customWidth: false,
+        dupOn: false, dupOffsetX: 0, dupOffsetY: 152, dupRotation: 0,
         ringInnerBars: true, innerBarSize: 90,
         clickToHide: false, onTop: false, showOnStartup: false, pinToWorkspace: false,
-        vizWidth: 680, vizHeight: 100, ringSize: 500, ringInner: 45,
-        barCount: 56, barSpacing: 11, barFps: 30, sensitivity: 100,
+        vizWidth: page.maxScreenW, vizHeight: 100, ringSize: 500, ringInner: 45,
+        barCount: 56, barSpacing: 10, barFps: 30, sensitivity: 100,
         lineWidth: 1, fillOpacity: 25,
-        padding: 16, cardRadius: 24, vizOpacity: 70, bgOpacity: 0, borderOpacity: 0, borderWidth: 1,
+        padding: 0, cardRadius: 24, vizOpacity: 70, bgOpacity: 0, borderOpacity: 0, borderWidth: 1,
         vizColor: "accent2", bgColor: "bg", borderColor: "accent2"
     })
     readonly property var shotDefaults: ({
@@ -175,19 +179,21 @@ Item {
     ]
 
     readonly property var lyricsToggles: [
-        { k: "showTrackInfo", l: "TRACK INFO" }, { k: "showContext", l: "NEXT LINE" },
+        { k: "showTrackInfo", l: "TRACK INFO" }, { k: "showContext", l: "CONTEXT LINES" },
         { k: "clickToHide", l: "CLICK TO HIDE" }, { k: "pinToWorkspace", l: "PIN TO WORKSPACE" },
-        { k: "wordSync", l: "WORD BY WORD" }
+        { k: "wordSync", l: "WORD BY WORD" }, { k: "onTop", l: "ABOVE WINDOWS" }
     ]
     readonly property var lyricsSliders: [
         { k: "cardWidth", l: "WIDTH", min: 200, max: 1400, step: 10, unit: " px" },
         { k: "textSize", l: "TEXT SIZE", min: 8, max: 48, step: 1, unit: " px" },
+        { k: "prevRows", l: "PREVIOUS LINES", min: 0, max: 10, step: 1, unit: "", dep: "showContext" },
+        { k: "nextRows", l: "FOLLOWING LINES", min: 0, max: 10, step: 1, unit: "", dep: "showContext" },
         { k: "bottomGap", l: "DISTANCE FROM BOTTOM", min: 0, max: 1000, step: 10, unit: " px" },
         { k: "cardRadius", l: "CORNER RADIUS", min: 0, max: 80, step: 2, unit: " px" },
         { k: "bgOpacity", l: "BACKGROUND", min: 0, max: 100, step: 5, unit: "%" },
         { k: "borderWidth", l: "BORDER WIDTH", min: 0, max: 4, step: 1, unit: " px" },
         { k: "borderOpacity", l: "BORDER OPACITY", min: 0, max: 100, step: 1, unit: "%", dep: "borderWidth" },
-        { k: "dimOpacity", l: "NEXT LINE BRIGHTNESS", min: 0, max: 100, step: 5, unit: "%", dep: "showContext" },
+        { k: "dimOpacity", l: "CONTEXT BRIGHTNESS", min: 0, max: 100, step: 5, unit: "%", dep: "showContext" },
         { k: "wobble", l: "WORD WOBBLE", min: 0, max: 100, step: 5, unit: "%", dep: "wordSync" }
     ]
     readonly property var lyricsColors: [
@@ -243,13 +249,30 @@ Item {
         { k: "clickToHide", l: "CLICK TO HIDE" }, { k: "onTop", l: "ABOVE WINDOWS" },
         { k: "showOnStartup", l: "SHOW ON STARTUP" }, { k: "pinToWorkspace", l: "PIN TO WORKSPACE" }
     ]
+    // shown for bars + wave
+    readonly property var vizDupToggles: [
+        { k: "dupOn", l: "DUPLICATE" }, { k: "customWidth", l: "CUSTOM WIDTH" }
+    ]
+    readonly property int maxScreenDiag: {
+        var d = 1000
+        for (var i = 0; i < Quickshell.screens.length; i++)
+            d = Math.max(d, Math.ceil(Math.hypot(Quickshell.screens[i].width, Quickshell.screens[i].height)))
+        return d
+    }
     // shown for ring
     readonly property var vizRingToggles: [
         { k: "ringInnerBars", l: "INNER BARS" }
     ]
+    // widest screen of this setup (logical px), so the WIDTH slider can reach the screen corners
+    readonly property int maxScreenW: {
+        var w = 800
+        for (var i = 0; i < Quickshell.screens.length; i++)
+            w = Math.max(w, Quickshell.screens[i].width)
+        return w
+    }
     // shown for bars + wave
     readonly property var vizRectSliders: [
-        { k: "vizWidth", l: "WIDTH", min: 60, max: 1400, step: 10, unit: " px" },
+        { k: "vizWidth", l: "WIDTH", min: 60, max: page.maxScreenDiag, step: 10, unit: " px", dep: "customWidth" },
         { k: "vizHeight", l: "HEIGHT", min: 20, max: 600, step: 5, unit: " px" }
     ]
     // shown for ring
@@ -1061,6 +1084,7 @@ Item {
                     Divider {}
                     GroupLabel { text: "SIZE & SHAPE" }
                     SliderGrid { visible: viz.val("style") !== "ring"; store: viz; specs: page.vizRectSliders }
+                    ToggleGrid { visible: viz.val("style") !== "ring"; store: viz; specs: page.vizDupToggles }
                     ToggleGrid { visible: viz.val("style") === "ring"; store: viz; specs: page.vizRingToggles }
                     SliderGrid { visible: viz.val("style") === "ring"; store: viz; specs: page.vizRingSliders }
                     SliderGrid { visible: viz.val("style") !== "wave"; store: viz; specs: page.vizBarSliders }
@@ -1080,7 +1104,8 @@ Item {
                         cols: 2
                         SmallButton {
                             width: parent.cellWidth; label: "RESET POSITION"
-                            onClicked: viz.setMany({ offsetX: 0, offsetY: 0, vizRotation: 0 })
+                            onClicked: viz.setMany({ offsetX: 0, offsetY: 0, vizRotation: 0,
+                                dupOffsetX: 0, dupOffsetY: 152, dupRotation: 0 })
                         }
                         SmallButton {
                             width: parent.cellWidth; label: "RESET ALL"
