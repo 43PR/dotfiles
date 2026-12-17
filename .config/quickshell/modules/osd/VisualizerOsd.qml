@@ -191,7 +191,8 @@ Scope {
                     if (typeof s[k] === "string" && root.colorChoices.indexOf(s[k]) >= 0) root[k] = s[k]
                 })
                 if (typeof s.style === "string" && root.styleChoices.indexOf(s.style) >= 0) root.style = s.style
-                if (typeof s.dupRotation === "number") root.dupRotation = s.dupRotation
+                root.vizRotation = typeof s.vizRotation === "number" ? s.vizRotation : 0
+                root.dupRotation = typeof s.dupRotation === "number" ? s.dupRotation : 0
             } catch (e) {
                 console.warn("visualizerosd: could not read saved state:", e)
             }
@@ -379,6 +380,7 @@ Scope {
                     readonly property real outL: Math.max(0, -(x + dupDa.x))
                     readonly property real outT: Math.max(0, -(y + dupDa.y))
                     readonly property real outR: Math.max(0, x + dupDa.x + dupDa.width - scene.width)
+                    readonly property bool hovering: dupHover.hovered || dupDaHover.hovered
                         || dupRotArea.containsMouse || dupCloseArea.containsMouse
 
                     HoverHandler { id: dupHover }

@@ -29,6 +29,8 @@ PanelWindow {
         edgeScale:          { min: 0.1,  max: 1.0,  def: 0.7,  step: 0.05, dec: 0, mult: 100, unit: "%" },
         edgeSpacing:        { min: -200, max: 600,  def: 130,  step: 5,   dec: 0, mult: 1,   unit: " px" },
         edgeCurve:          { min: 1,    max: 4,    def: 1,    step: 0.25, dec: 2, mult: 1,   unit: "" },
+        edgeFade:           { min: 0,    max: 1,    def: 0,    step: 0.05, dec: 0, mult: 100, unit: "%" },
+        edgeFadeWidth:      { min: 0.05, max: 1,    def: 0.35, step: 0.05, dec: 0, mult: 100, unit: "%" },
         baseSpacing:        { min: -100,    max: 100,  def: 0,    step: 2,    dec: 0, mult: 1,   unit: " px" },
         skewFactor:         { min: -0.5, max: 0.5,  def: 0,    step: 0.05, dec: 2, mult: 1,   unit: "" },
         parallax:           { min: 0,    max: 1,    def: 0.4,  step: 0.05, dec: 0, mult: 100, unit: "%" },
@@ -117,6 +119,8 @@ PanelWindow {
     property real edgeScale: numSpec.edgeScale.def
     property real edgeSpacing: numSpec.edgeSpacing.def   // px @1920 wide, how far outer tiles are pulled inward
     property real edgeCurve: numSpec.edgeCurve.def       // 1 = linear, 2 = quadratic, 4 = only the very edge
+    property real edgeFade: numSpec.edgeFade.def             // 0 = off, 1 = invisible at the border
+    property real edgeFadeWidth: numSpec.edgeFadeWidth.def   // part of the center-to-border distance that fades
     // How tile size falls off from center to the screen edge: 1 = steady (linear), higher = stay big
     // longer then shrink near the edges, lower = shrink quickly near the center.
     property real sizeCurve: numSpec.sizeCurve.def
@@ -881,6 +885,12 @@ PanelWindow {
             readonly property real drawnFraction: Math.min(1, Math.abs(drawnCenter - list.viewportCenter) / list.falloffRadius)
             readonly property real scaleFactor:
                 main.zoomScale + (main.edgeScale - main.zoomScale) * Math.pow(drawnFraction, main.sizeCurve)
+            readonly property real fadeFactor: {
+                if (!(main.edgeFade > 0)) return 1
+                const w = main.edgeFadeWidth > 0 ? main.edgeFadeWidth : 0.35
+                const t = Math.max(0, Math.min(1, (drawnFraction - (1 - w)) / w))
+                return 1 - main.edgeFade * t * t * (3 - 2 * t)
+            }
 
             // Size of every tile in this cell (all lanes share it)
             readonly property real contentW: main.vertical ? list.laneCross * Math.min(1, scaleFactor)
@@ -937,6 +947,7 @@ PanelWindow {
                     Timer { id: videoDelay; interval: 250; onTriggered: content.videoArmed = true }
 
                     z: active ? 1 : 0
+                    opacity: delegateItem.fadeFactor
                     width: delegateItem.contentW
                     height: delegateItem.contentH
                     x: main.vertical ? laneStart + (list.laneCross - width) / 2
@@ -1316,6 +1327,8 @@ PanelWindow {
                         section: "edges"
                         SliderRow { key: "edgeSpacing"; label: "Edge pull-in" }
                         SliderRow { key: "edgeCurve"; label: "Edge curve" }
+                        SliderRow { key: "edgeFade"; label: "Edge fade" }
+                        SliderRow { key: "edgeFadeWidth"; label: "Fade width"; enabled: main.edgeFade > 0 }
                     }
 
                     FoldHeader { section: "tilt3d"; title: "3D" }
