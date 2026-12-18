@@ -96,7 +96,6 @@ Item {
     // state/custom_binds.lua (the Lua file is what Hyprland reads)
     property var customBinds: []
     property bool formOpen: false
-    property bool helpOpen: false
     property string formId: ""      // "" = creating, otherwise editing that id
     property string formName: ""
     property string formCmd: ""
@@ -755,7 +754,72 @@ Item {
     // ------------------------------------------------------------------
     // Components
     // ------------------------------------------------------------------
+    // ---- collapsed sections (remembered between sessions) ----
+    property var collapsed: ({})
+    function isCollapsed(k) { return collapsed[k] === true }
+    function toggleSection(k) {
+        const o = Object.assign({}, collapsed)
+        if (o[k]) delete o[k]; else o[k] = true
+        collapsed = o
+        uiSaveTimer.restart()
+    }
+    FileView {
+        id: uiFile
+        path: page.home + "/.config/quickshell/state/keybinds-page-ui.json"
+        blockLoading: true
+        printErrors: false
+        onLoaded: {
+            try {
+                const j = JSON.parse(uiFile.text())
+                page.collapsed = (j && typeof j === "object") ? j : ({})
+            } catch (error) {}
+        }
+    }
+    Timer {
+        id: uiSaveTimer
+        interval: 300
+        onTriggered: { try { uiFile.setText(JSON.stringify(page.collapsed)) } catch (error) {} }
+    }
 
+    // Section title with a fold chevron on the right. Folding hides the section's Card.
+    component SectionHeader: Item {
+        id: sh
+        property string title: ""
+        property string key: ""
+        readonly property bool folded: page.isCollapsed(key)
+        width: parent.width
+        height: 24
+
+        function apply() {
+            for (const c of parent.children)
+                if (c !== sh && c.isCard === true) c.visible = !folded
+        }
+        onFoldedChanged: apply()
+        Component.onCompleted: apply()
+
+        SectionTitle {
+            anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
+            text: sh.title
+        }
+        MouseArea {
+            id: hdrMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: page.toggleSection(sh.key)
+        }
+        Text {
+            anchors.right: parent.right
+            anchors.rightMargin: 10
+            anchors.verticalCenter: parent.verticalCenter
+            text: "\uf077"
+            font.family: Theme.iconFont
+            font.pixelSize: Theme.textSizeBody
+            color: hdrMouse.containsMouse ? Theme.accent : Theme.textDim
+            rotation: sh.folded ? 180 : 0
+            Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+        }
+    }
     component SectionTitle: Text {
         color: Theme.text
         font.family: Theme.fontFamily
@@ -784,6 +848,7 @@ Item {
 
     component Card: Rectangle {
         id: card
+        readonly property bool isCard: true
         default property alias contentData: cardColumn.data
         width: parent.width
         height: cardColumn.implicitHeight + 28
@@ -1080,6 +1145,8 @@ Item {
                 spacing: 10
                 topPadding: 6
 
+                SectionHeader { title: "CHEATSHEET"; key: "binds" }
+
                 Card {
                     Column {
                         width: parent.width
@@ -1287,7 +1354,7 @@ Item {
                 spacing: 10
                 topPadding: 6
 
-                SectionTitle { text: "DEFAULT BROWSER" }
+                SectionHeader { title: "DEFAULT BROWSER"; key: "browser" }
 
                 Card {
                     Flow {
@@ -1317,7 +1384,7 @@ Item {
                 spacing: 10
                 topPadding: 6
 
-                SectionTitle { text: "SCREENSHOTS" }
+                SectionHeader { title: "SCREENSHOTS"; key: "screenshots" }
 
                 Card {
                     Column {
@@ -1344,7 +1411,6 @@ Item {
 
                         HelpText {
                             text: "Screenshots are saved to ~/Pictures/Screenshots. At least one option stays on. "
-                                  + "Changes apply to the next screenshot, no reload needed."
                         }
                     }
                 }
@@ -1355,7 +1421,7 @@ Item {
                 spacing: 10
                 topPadding: 6
 
-                SectionTitle { text: "OCR LANGUAGES" }
+                SectionHeader { title: "OCR LANGUAGES"; key: "ocr" }
 
                 Card {
                     Column {
@@ -1418,7 +1484,6 @@ Item {
                                   + "Languages marked + are not installed; clicking one installs "
                                   + "tesseract-data-<code> with pacman (asks for your password via pkexec). "
                                   + "Using several languages at once can be slower and less accurate. "
-                                  + "Changes apply to the next OCR, no reload needed."
                         }
                     }
                 }
@@ -1429,37 +1494,26 @@ Item {
                 spacing: 10
                 topPadding: 6
 
-                SectionTitle { text: "HELP" }
+                SectionHeader { title: "TIPS"; key: "tips" }
 
                 Card {
                     Column {
                         width: parent.width
                         spacing: 10
 
-                        Row {
+                        Text {
                             width: parent.width
-                            Text {
-                                width: parent.width - helpToggle.width
-                                height: helpToggle.height
-                                verticalAlignment: Text.AlignVCenter
-                                text: "NEW KEYBINDS"
-                                color: Theme.text
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.textSizeGroup
-                                font.bold: true
-                                font.letterSpacing: 1
-                            }
-                            TinyButton {
-                                id: helpToggle
-                                label: page.helpOpen ? "HIDE" : "SHOW"
-                                onClicked: page.helpOpen = !page.helpOpen
-                            }
+                            text: "NEW KEYBINDS"
+                            color: Theme.text
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.textSizeGroup
+                            font.bold: true
+                            font.letterSpacing: 1
                         }
 
                         Column {
                             width: parent.width
                             spacing: 10
-                            visible: page.helpOpen
 
                             Rectangle { width: parent.width; height: 1; color: Theme.border }
 

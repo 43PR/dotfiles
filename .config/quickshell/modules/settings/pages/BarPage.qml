@@ -18,7 +18,7 @@ Item {
     readonly property string stateDir: Quickshell.env("HOME") + "/.config/quickshell/state"
     // Bar config (shared with the bar through state/bar-state.json)
     readonly property var defaults: ({
-        position: "left", style: "strip", thickness: 21, margin: 4, insetH: 5, insetV: 5,
+        position: "left", style: "strip", thickness: 22, margin: 4, insetH: 5, insetV: 5,
         reserveSpace: true, noReserve: "top,bottom", allScreens: true, dragModules: true, autoFit: true,
         scale: 1, barScale: 0.8, bgOpacity: 0.45, syncOpacity: true, border: true, borderOpacity: 0.3, radius: 15, calRadius: 15, calScale: 0.9,
         tooltips: true, tooltipHints: true, tooltipBorder: false, tipDelay: 450, tooltipScale: 0.85,
@@ -28,10 +28,10 @@ Item {
         statsRing: true, statsNumbers: false, statsPercent: false, statsIcons: false, statsScale: 1, statsBorder: false, statsRadius: 24, statsGap: 0, statsWarn: 85, tempWarn: 85, batLowPct: 15,
         batNumber: false, batPercent: false, batRing: true, batLabel: false, batScale: 1,
         volStep: 5, volMax: 100, volScale: 1, volNumber: false, volPercent: false, volRing: true, volLabel: false,
-        trayArrow: true, lightIcons: "star", brightStep: 5, nightStep: 100, brightRing: true, nightRing: true,
+        trayArrowScale: 1, lightIcons: "star", brightStep: 5, nightStep: 100, brightRing: true, nightRing: true,
         clock24: true, clockScale: 1, clockBold: true, dateBold: false, clockSeconds: false, clockPadHour: true, clockAmPm: true, clockDate: true, clockDay: true, clockDot: true, clockDivider: "dot", clockDayOnly: false, clockCase: "normal", dateOrder: "md", weekMonday: true,
         weatherIcon: true, weatherF: false, weatherCity: "", weatherCase: "normal", weatherSymbol: true, weatherNumber: false,
-        mediaMaxW: 110, mediaScroll: true, mediaMusicOnly: true, mediaStyle: "text", hoverFx: "dot",
+        mediaMaxW: 80, mediaScroll: true, mediaMusicOnly: true, mediaStyle: "text", hoverFx: "dot",
         mediaVizBars: 10, mediaVizWidth: 40, mediaVizDot: 2, mediaVizHeight: 11, mediaVizSens: 100, mediaVizRound: true, mediaVizFade: true,
         stripCorner: "tab", stripAngle: 18, stripRadius: 11, stripFlare: 14, stripDivide: "wings", stripPad: 3, stripFrame: true, frameRadius: 13, frameMargin: 4, borderWidth: 1,
         posTop: 0, posBottom: 0, posLeft: 0, posRight: 0,
@@ -720,7 +720,7 @@ Item {
                         }
                         BarSlider {
                             label: "THICKNESS"
-                            from: 16; to: 40; step: 1; unit: " px"
+                            from: 16; to: 40; step: 2; unit: " px"
                             value: page.val("thickness")
                             onMoved: v => page.set("thickness", v)
                         }
@@ -1162,9 +1162,11 @@ Item {
                     enabled: page.isOn("tray")
 
                     Cols {
-                        ToggleRow {
-                            label: "ARROW + FLYOUT"; checked: page.val("trayArrow")
-                            onToggled: v => page.set("trayArrow", v)
+                        BarSlider {
+                            label: "ARROW SIZE"
+                            from: 0.6; to: 2.0; step: 0.05; unit: "×"; decimals: 2
+                            value: page.val("trayArrowScale")
+                            onMoved: v => page.set("trayArrowScale", v)
                         }
                     }
                 }

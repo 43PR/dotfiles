@@ -110,7 +110,7 @@ Scope {
         if (mode === "clipboard") refreshClip();
         open = true;
     }
-    function hide() { open = false; }
+    function hide() { open = false; query = ""; clipItems = []; }
     function toggle(m) {
         const want = modes.indexOf(m) >= 0 ? m : cfg.startMode;
         if (open && mode === want) hide(); else show(want);
@@ -569,6 +569,14 @@ Scope {
         Quickshell.execDetached(["cliphist", "wipe"]);
         clipItems = [];
     }
+    // deletes everything except the newest `keep` entries (cliphist list is newest first)
+    readonly property int clipKeep: 20
+    function trimClip(keep) {
+        Quickshell.execDetached(["sh", "-c",
+            'cliphist list | tail -n +"$(($1 + 1))" | cliphist delete', "sh", String(keep)]);
+        clipItems = clipItems.slice(0, keep);
+        sel = 0;
+    }
     // deletes a clipboard or calc history row and keeps the selection where it was
     function removeEntry(it) {
         if (!it) return;
@@ -735,10 +743,39 @@ Scope {
                                 }
                             }
                         }
+                        // ---- trim clipboard button (clipboard mode only): click twice to confirm ----
+                        Text {
+                            id: trimBtn
+                            property bool armed: false
+                            visible: root.mode === "clipboard"
+                            z: 20   // above the input bar's drag area so it receives clicks
+                            anchors.right: parent.right; anchors.rightMargin: root.s(15)
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: armed ? "SURE?" : "TRIM TO " + root.clipKeep
+                            color: armed || trimMa.containsMouse ? Theme.accent : Theme.textDim
+                            opacity: armed || trimMa.containsMouse ? 1 : 0.5
+                            font.family: Theme.fontFamily; font.pixelSize: root.s(9)
+                            font.bold: armed; font.letterSpacing: 1
+                            Timer { id: trimTimer; interval: 2500; onTriggered: trimBtn.armed = false }
+                            MouseArea {
+                                id: trimMa
+                                anchors.fill: parent; anchors.margins: -root.s(3)
+                                hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (trimBtn.armed) {
+                                        trimTimer.stop(); trimBtn.armed = false;
+                                        root.trimClip(root.clipKeep);
+                                    } else {
+                                        trimBtn.armed = true; trimTimer.restart();
+                                    }
+                                    input.forceActiveFocus();
+                                }
+                            }
+                        }
                         RowLayout {
                             anchors.fill: parent; anchors.leftMargin: root.s(15)
                             // leave room for the RAD / DEG toggle in calc mode
-                            anchors.rightMargin: root.s(15) + (root.mode === "calc" ? root.s(52) : 0)
+                            anchors.rightMargin: root.s(15) + (root.mode === "calc" ? root.s(52) : root.mode === "clipboard" ? root.s(80) : 0)
                             spacing: root.s(12)
                             Text {
                                 text: root.modeGlyphs[root.mode]; color: Theme.accent; opacity: cfg.iconAlpha
@@ -858,14 +895,14 @@ Scope {
                                 }
                                 Text {
                                     Layout.fillWidth: true; Layout.alignment: Qt.AlignVCenter
-                                    text: row.modelData.title; elide: Text.ElideRight
+                                    text: row.modelData.title; textFormat: Text.PlainText; elide: Text.ElideRight
                                     color: row.selected || row.modelData.current ? Theme.accent : Theme.text
                                     font.family: Theme.fontFamily; font.pixelSize: root.s(13)
                                     font.bold: row.modelData.current === true
                                 }
                                 Text {
                                     visible: (row.modelData.sub ?? "") !== ""
-                                    text: row.modelData.sub; color: Theme.textDim
+                                    text: row.modelData.sub; textFormat: Text.PlainText; color: Theme.textDim
                                     Layout.maximumWidth: parent.width * 0.4; elide: Text.ElideRight
                                     font.family: Theme.fontFamily; font.pixelSize: root.s(11)
                                 }

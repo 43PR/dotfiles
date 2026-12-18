@@ -422,6 +422,69 @@ Item {
     property bool lyricsPreviewOn: false
     property bool clockPreviewOn: false
     property bool vizPreviewOn: false
+
+    // ---- quick toggle: show/hide the selected widgets with one button ----
+    // !! Set this to the folder of your wallpaper picker (the one that has
+    // !! settings.json, reactive.sh and commands.sh in it)
+    readonly property string pickerDir: Quickshell.env("HOME") + "/.config/quickshell/modules/wallpapers"
+
+    property var quickSel: ({ clock: true, visualizer: true, lyrics: true, reactive: true })
+    function quickSelect(t, on) {
+        const o = Object.assign({}, quickSel)
+        o[t] = on
+        quickSel = o
+    }
+
+    // The picker's settings file. Only the "reactiveEnabled" key is touched; everything else is kept.
+    FileView {
+        id: pickerSettings
+        path: page.pickerDir + "/settings.json"
+        blockLoading: true
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+    }
+    Process {
+        id: reactiveProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const out = text.trim()
+                if (out === "") return
+                console.warn("REACTIVE:", out)
+                const on = out.split("\n").pop() === "on"
+                // keep the picker's settings.json in sync with what really happened
+                let s = {}
+                try { s = JSON.parse(pickerSettings.text()) } catch (error) {}
+                if (on) s.reactiveEnabled = true
+                else delete s.reactiveEnabled
+                try { pickerSettings.setText(JSON.stringify(s)) } catch (error) {}
+            }
+        }
+        stderr: StdioCollector {
+            onStreamFinished: if (text.trim() !== "") console.warn("REACTIVE ERROR:", text.trim())
+        }
+    }
+    function toggleReactive() {
+        reactiveProc.running = false
+        reactiveProc.command = ["bash", "-c",
+            'd="$1"\n' +
+            '[ -f "$d/reactive.sh" ] || { echo "reactive.sh not found in $d" >&2; exit 1; }\n' +
+            'if pgrep -f "quickshell.*[r]eactive.qml" >/dev/null; then\n' +
+            '  bash "$d/reactive.sh" stop; echo off\n' +
+            'else\n' +
+            '  bash "$d/reactive.sh" start; echo on\n' +
+            'fi',
+            "_", page.pickerDir]
+        reactiveProc.running = true
+    }
+
+    function quickToggle() {
+        const targets = ["clock", "visualizer", "lyrics"]
+        for (let i = 0; i < targets.length; i++)
+            if (quickSel[targets[i]])
+                Quickshell.execDetached(["qs", "ipc", "call", targets[i], "toggle"])
+        if (quickSel.reactive) toggleReactive()
+    }
     function stopPreview() {
         if (previewing === "") return
         const t = previewing.split(":")[0]
@@ -894,6 +957,40 @@ Item {
                 }
             }
             Rectangle { width: parent.width; height: 1; color: Theme.border }
+            // ---------------- QUICK TOGGLE ----------------
+            Card {
+                SmallButton {
+                    width: parent.width
+                    label: "⏻ TOGGLE SELECTED WIDGETS"
+                    buttonEnabled: page.quickSel.clock || page.quickSel.visualizer
+                                   || page.quickSel.lyrics || page.quickSel.reactive
+                    onClicked: page.quickToggle()
+                }
+                Cols {
+                    cols: 2
+                    ToggleRow {
+                        label: "CLOCK"
+                        checked: page.quickSel.clock
+                        onToggled: v => page.quickSelect("clock", v)
+                    }
+                    ToggleRow {
+                        label: "VISUALIZER"
+                        checked: page.quickSel.visualizer
+                        onToggled: v => page.quickSelect("visualizer", v)
+                    }
+                    ToggleRow {
+                        label: "LYRICS"
+                        checked: page.quickSel.lyrics
+                        onToggled: v => page.quickSelect("lyrics", v)
+                    }
+                    ToggleRow {
+                        label: "AUDIO REACTIVE WALLPAPER"
+                        checked: page.quickSel.reactive
+                        onToggled: v => page.quickSelect("reactive", v)
+                    }
+                }
+            }
+
             // ---------------- MEDIA ----------------
             Column {
                 id: secMedia

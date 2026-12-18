@@ -17,7 +17,7 @@ import Quickshell.Services.Mpris
 Scope {
     id: root
     readonly property var defaults: ({
-        position: "left", style: "strip", thickness: 21, margin: 4, insetH: 5, insetV: 5,
+        position: "left", style: "strip", thickness: 22, margin: 4, insetH: 5, insetV: 5,
         reserveSpace: true, noReserve: "top,bottom", allScreens: true, dragModules: true, autoFit: true,
         scale: 1, barScale: 0.8, bgOpacity: 0.45, syncOpacity: true, border: true, borderOpacity: 0.3, radius: 15, calRadius: 15, calScale: 0.9,
         tooltips: true, tooltipHints: true, tooltipBorder: false, tipDelay: 450, tooltipScale: 0.85,
@@ -27,10 +27,10 @@ Scope {
         statsRing: true, statsNumbers: false, statsPercent: false, statsIcons: false, statsScale: 1, statsBorder: false, statsRadius: 24, statsGap: 0, statsWarn: 85, tempWarn: 85, batLowPct: 15,
         batNumber: false, batPercent: false, batRing: true, batLabel: false, batScale: 1,
         volStep: 5, volMax: 100, volScale: 1, volNumber: false, volPercent: false, volRing: true, volLabel: false,
-        trayArrow: true, lightIcons: "star", brightStep: 5, nightStep: 100, brightRing: true, nightRing: true,
+        trayArrowScale: 1, lightIcons: "star", brightStep: 5, nightStep: 100, brightRing: true, nightRing: true,
         clock24: true, clockScale: 1, clockBold: true, dateBold: false, clockSeconds: false, clockPadHour: true, clockAmPm: true, clockDate: true, clockDay: true, clockDot: true, clockDivider: "dot", clockDayOnly: false, clockCase: "normal", dateOrder: "md", weekMonday: true,
         weatherIcon: true, weatherF: false, weatherCity: "", weatherCase: "normal", weatherSymbol: true, weatherNumber: false,
-        mediaMaxW: 110, mediaScroll: true, mediaMusicOnly: true, mediaStyle: "text", hoverFx: "dot",
+        mediaMaxW: 80, mediaScroll: true, mediaMusicOnly: true, mediaStyle: "text", hoverFx: "dot",
         mediaVizBars: 10, mediaVizWidth: 40, mediaVizDot: 2, mediaVizHeight: 11, mediaVizSens: 100, mediaVizRound: true, mediaVizFade: true,
         stripCorner: "tab", stripAngle: 18, stripRadius: 11, stripFlare: 14, stripDivide: "wings", stripPad: 3, stripFrame: true, frameRadius: 13, frameMargin: 4, borderWidth: 1,
         posTop: 0, posBottom: 0, posLeft: 0, posRight: 0,
@@ -87,7 +87,7 @@ Scope {
             property int volMax: root.defaults.volMax; property real volScale: root.defaults.volScale; property real batScale: root.defaults.batScale; property bool volNumber: root.defaults.volNumber
             property bool volPercent: root.defaults.volPercent; property int brightStep: root.defaults.brightStep
             property int nightStep: root.defaults.nightStep; property bool brightRing: root.defaults.brightRing
-            property bool trayArrow: root.defaults.trayArrow
+            property real trayArrowScale: root.defaults.trayArrowScale
             property bool nightRing: root.defaults.nightRing; property string lightIcons: root.defaults.lightIcons
             property real clockScale: root.defaults.clockScale; property bool clockBold: root.defaults.clockBold; property bool dateBold: root.defaults.dateBold; property bool clock24: root.defaults.clock24; property bool clockSeconds: root.defaults.clockSeconds
             property bool clockPadHour: root.defaults.clockPadHour; property bool clockAmPm: root.defaults.clockAmPm
@@ -619,7 +619,7 @@ Scope {
         case "media":   return mq.held && mq.title !== "";
         case "battery": return hasBattery;
         case "bt":      return hasBt;
-        case "tray":    return cfg.trayArrow ? SystemTray.items.values.length > 0 : hasTray;
+        case "tray":    return SystemTray.items.values.length > 0;
         case "tasks":   return ToplevelManager.toplevels.values.length > 0;
         default:        return true;
         }
@@ -782,7 +782,6 @@ Scope {
         function toggle(): void { BarBus.visible = !BarBus.visible; }
         function show(): void { BarBus.visible = true; }
         function hide(): void { BarBus.visible = false; }
-        function setTrayArrow(on: bool): void { cfg.trayArrow = on; root.save(); }
         function setPosition(pos: string): void { root.setHome(pos); }
         function cyclePosition(): void { root.setHome(root.edges[(root.edges.indexOf(root.home) + 1) % 4]); }
         function setStyle(st: string): void {
@@ -1923,7 +1922,7 @@ Component {
     Interactive {
         id: ti
         required property var modelData
-        readonly property bool flyout: cfg.trayArrow
+        readonly property bool flyout: true
         readonly property bool attention: modelData.status === Status.NeedsAttention
         function hostItem() { return root.trayHostOf(ti); }
         function openMenu() { if (modelData.hasMenu) menuAnchor.open(); }
@@ -1989,7 +1988,7 @@ Component {
     Mod {
         id: arrow
         property bool open: false
-        mid: "tray"; glyphSize: root.sz.icon - 2; glyph: root.trayChevron(open)
+        mid: "tray"; glyphSize: Math.round((root.sz.icon - 2) * cfg.trayArrowScale); glyph: root.trayChevron(open)
         tip: "System tray"; primaryHint: open ? "Hide tray" : "Show tray"
         noSecondary: true; noTip: open
         onPrimary: open = !open
@@ -2044,13 +2043,8 @@ Component {
     Lane {
         gap: root.taskGapPx
         Loader {
-            active: cfg.trayArrow; visible: active
             Layout.alignment: Qt.AlignCenter
             sourceComponent: trayArrowC
-        }
-        Repeater {
-            model: cfg.trayArrow ? null : SystemTray.items
-            delegate: trayIconC
         }
     }
 }

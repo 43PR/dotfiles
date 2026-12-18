@@ -439,8 +439,8 @@ Item {
                                 },
                                 {
                                     key: "cliphist", label: "CLIPHIST", action: "WIPE", title: "WIPE CLIPBOARD HISTORY?",
-                                    message: "This keeps the 20 most recent clipboard entries and permanently deletes the rest.\n\nCommand: cliphist list | tail -n +21 | cliphist delete",
-                                    command: "cliphist list | tail -n +21 | cliphist delete"
+                                    message: "This permanently deletes the entire clipboard history.\n\nCommand: cliphist wipe",
+                                    command: "cliphist wipe"
                                 },
                                 {
                                     key: "thumbs", label: "WALLPAPER PICKER", action: "CLEAR", title: "CLEAR THUMBNAIL CACHE?",
