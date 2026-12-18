@@ -473,8 +473,18 @@ Scope {
                 if (typeof s.toastSet === "boolean") root.toastSet = s.toastSet
                 if (typeof s.toastFx === "number") root.toastFx = Math.max(0, Math.min(1, s.toastFx))
                 if (typeof s.toastY === "number") root.toastY = s.toastY
-                // fixed layout: notifications, quick actions, calendar/weather
-                root.sectionOrder = root.defaultSectionOrder.slice()
+                // section order from the settings page (validated, missing ids appended)
+                {
+                    const next = []
+                    if (Array.isArray(s.sectionOrder))
+                        for (let i = 0; i < s.sectionOrder.length; i++) {
+                            const id = s.sectionOrder[i]
+                            if (root.sectionIds.indexOf(id) >= 0 && next.indexOf(id) < 0) next.push(id)
+                        }
+                    for (let i = 0; i < root.defaultSectionOrder.length; i++)
+                        if (next.indexOf(root.defaultSectionOrder[i]) < 0) next.push(root.defaultSectionOrder[i])
+                    if (next.join(",") !== root.sectionOrder.join(",")) root.sectionOrder = next
+                }
                 if (typeof s.dnd === "boolean") root.dnd = s.dnd
                 if (Array.isArray(s.collapsed)) {
                     const c = {}

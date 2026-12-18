@@ -250,6 +250,7 @@ LazyLoader {
                                 enabled: !sw.host.horizontal
                             }
                             CustomizationSettings.ToggleRow { host: sw.host; key: "autoFit"; label: "Auto fit"; checked: sw.host.autoFit }
+                            CustomizationSettings.SliderRow { host: sw.host; key: "gridColumns"; label: "Columns"; enabled: sw.host.horizontal }
                             CustomizationSettings.SliderRow { host: sw.host; key: "itemWidth"; label: "Item width"; enabled: sw.host.autoFit && sw.host.horizontal }
                             CustomizationSettings.SliderRow { host: sw.host; key: "cardWidth"; label: "Width"; enabled: !(sw.host.autoFit && sw.host.horizontal) }
                             CustomizationSettings.SliderRow { host: sw.host; key: "itemHeight"; label: "Item height" }

@@ -115,6 +115,7 @@ Scope {
         itemHeight:   { min: 40,  max: 120, def: 52,  step: 4,  unit: "px" },
         itemWidth:    { min: 24,  max: 200, def: 52,  step: 4,  unit: "px" },
         itemSpacing:  { min: 0,   max: 24,  def: 24,  step: 2,  unit: "px" },
+        gridColumns:  { min: 1,   max: 6,   def: 6,   step: 1,  unit: "" },
         panelPadding: { min: 0,   max: 24,  def: 0,   step: 2,  unit: "px" },
         topGap:       { min: 0,   max: 120, def: 12,  step: 4,  unit: "px" },
         sideGap:      { min: 0,   max: 120, def: 24,  step: 4,  unit: "px" },
@@ -128,7 +129,7 @@ Scope {
         panelOpacity: { min: 0,   max: 100, def: 0,   step: 5,  unit: "%" },
         itemOpacity:  { min: 0,   max: 100, def: 30,  step: 5,  unit: "%" },
         hoverBoost:   { min: 0,   max: 40,  def: 20,  step: 2,  unit: "%" },
-        dimOpacity:   { min: 0,   max: 100, def: 50,  step: 5,  unit: "%" },
+        dimOpacity:   { min: 0,   max: 100, def: 20,  step: 5,  unit: "%" },
 
         labelOpacity:          { min: 0, max: 100, def: 100, step: 5, unit: "%" },
         labelActiveOpacity:    { min: 0, max: 100, def: 100, step: 5, unit: "%" },
@@ -203,6 +204,7 @@ Scope {
     property int itemHeight: numSpec.itemHeight.def
     property int itemWidth: numSpec.itemWidth.def
     property int itemSpacing: numSpec.itemSpacing.def
+    property int gridColumns: numSpec.gridColumns.def
     property int panelPadding: numSpec.panelPadding.def
     property int topGap: numSpec.topGap.def
     property int sideGap: numSpec.sideGap.def
@@ -343,9 +345,14 @@ Scope {
     // so: right edge = winW - sideGap + offsetX, top edge = topGap + offsetY.
     // Horizontal + auto fit: width follows the number of buttons, so each
     // button stays itemWidth wide. Otherwise the Width slider is used.
+    // columns actually used: the slider, capped by the number of visible buttons
+    readonly property int effCols: horizontal
+        ? Math.max(1, Math.min(gridColumns, visibleActions.length))
+        : 1
+
     readonly property int panelWidth: (autoFit && horizontal)
-        ? visibleActions.length * itemWidth
-          + Math.max(0, visibleActions.length - 1) * itemSpacing
+        ? effCols * itemWidth
+          + Math.max(0, effCols - 1) * itemSpacing
           + 2 * effPad
         : cardWidth
 
@@ -967,7 +974,7 @@ Scope {
                         Grid {
                             id: actionGrid
                             width: parent.width
-                            columns: root.horizontal ? Math.max(1, root.visibleActions.length) : 1
+                            columns: root.effCols
                             rowSpacing: root.itemSpacing
                             columnSpacing: root.itemSpacing
 
@@ -992,7 +999,7 @@ Scope {
 
                                     z: entryTip.shown ? 100 : (entry.active ? 10 : 0)
                                     width: root.horizontal
-                                        ? Math.max(0, (actionGrid.width - root.itemSpacing * (count - 1)) / count)
+                                        ? Math.max(0, (actionGrid.width - root.itemSpacing * (root.effCols - 1)) / root.effCols)
                                         : actionGrid.width
                                     height: root.itemHeight
                                     radius: root.itemRadius
