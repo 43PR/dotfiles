@@ -77,13 +77,15 @@ Item {
         offsetX: 0, offsetY: 0,
         customWidth: false,
         dupOn: false, dupOffsetX: 0, dupOffsetY: 152, dupRotation: 0,
+        dupCustomWidth: false, dupVizWidth: page.maxScreenW,
         ringInnerBars: true, innerBarSize: 90,
         clickToHide: false, onTop: false, showOnStartup: false, pinToWorkspace: false,
         vizWidth: page.maxScreenW, vizHeight: 100, ringSize: 500, ringInner: 45,
         barCount: 56, barSpacing: 10, barFps: 30, sensitivity: 100,
         lineWidth: 1, fillOpacity: 25,
         padding: 0, cardRadius: 24, vizOpacity: 70, bgOpacity: 0, borderOpacity: 0, borderWidth: 1,
-        vizColor: "accent2", bgColor: "bg", borderColor: "accent2"
+        vizColor: "accent2", bgColor: "bg", borderColor: "accent2",
+        vizCustom: false, vizHex: "#ffffff"
     })
     readonly property var shotDefaults: ({
         uiScale: 85, osdWidth: 320, osdHeight: 70, radius: 20, thumbSize: 60, imageRadius: 20,
@@ -251,7 +253,8 @@ Item {
     ]
     // shown for bars + wave
     readonly property var vizDupToggles: [
-        { k: "dupOn", l: "DUPLICATE" }, { k: "customWidth", l: "CUSTOM WIDTH" }
+        { k: "dupOn", l: "DUPLICATE" }, { k: "customWidth", l: "CUSTOM WIDTH" },
+        { k: "dupCustomWidth", l: "DUPLICATE CUSTOM WIDTH", dep: "dupOn" }
     ]
     readonly property int maxScreenDiag: {
         var d = 1000
@@ -273,6 +276,7 @@ Item {
     // shown for bars + wave
     readonly property var vizRectSliders: [
         { k: "vizWidth", l: "WIDTH", min: 60, max: page.maxScreenDiag, step: 10, unit: " px", dep: "customWidth" },
+        { k: "dupVizWidth", l: "DUPLICATE WIDTH", min: 60, max: page.maxScreenDiag, step: 10, unit: " px", dep: "dupCustomWidth" },
         { k: "vizHeight", l: "HEIGHT", min: 20, max: 600, step: 5, unit: " px" }
     ]
     // shown for ring
@@ -727,6 +731,62 @@ Item {
         }
     }
 
+    // Text field for a #RRGGBB colour. Only a complete, valid value is emitted (the "#" is optional when typing).
+    component HexField: Item {
+        id: hx
+        property string label: ""
+        property string value: "#ffffff"
+        signal accepted(string v)
+        readonly property string normalized: field.text.startsWith("#") ? field.text : "#" + field.text
+        readonly property bool valid: /^#[0-9a-fA-F]{6}$/.test(normalized)
+
+        width: parent.cellWidth ?? parent.width
+        height: hxLabel.implicitHeight + 3 + 26
+        opacity: enabled ? 1.0 : 0.4
+
+        Binding { target: field; property: "text"; value: hx.value; when: !field.activeFocus }
+
+        Text {
+            id: hxLabel
+            text: hx.label
+            color: Theme.textDim
+            font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody; font.letterSpacing: 1
+        }
+        Rectangle {
+            y: hxLabel.implicitHeight + 3
+            width: hx.width; height: 26; radius: Theme.radius
+            color: "#00000000"
+            border.width: 1
+            border.color: !hx.valid ? Theme.danger : field.activeFocus ? Theme.accent : Theme.border
+
+            Rectangle {
+                id: swatch
+                anchors.left: parent.left; anchors.leftMargin: 8
+                anchors.verticalCenter: parent.verticalCenter
+                width: 14; height: 14; radius: 3
+                color: hx.valid ? hx.normalized : "transparent"
+                border.width: 1; border.color: Theme.border
+            }
+            TextInput {
+                id: field
+                anchors.left: swatch.right; anchors.leftMargin: 8
+                anchors.right: parent.right; anchors.rightMargin: 8
+                anchors.verticalCenter: parent.verticalCenter
+                color: Theme.text
+                selectionColor: Theme.accent
+                font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody; font.bold: true
+                maximumLength: 7
+                clip: true
+                selectByMouse: true
+                validator: RegularExpressionValidator { regularExpression: /^#?[0-9a-fA-F]{0,6}$/ }
+                onTextEdited: if (hx.valid) hx.accepted(hx.normalized.toLowerCase())
+                onAccepted: page.searchFocusReleased()
+                onEditingFinished: { if (!hx.valid) text = hx.value }
+                Keys.onEscapePressed: page.closeRequested()
+            }
+        }
+    }
+
     // ---- data-driven groups: build a whole block of controls from a spec list ----
     component ToggleGrid: Grid {
         id: tgr
@@ -1098,6 +1158,17 @@ Item {
                     Divider {}
                     SubHeader { title: "COLORS"; key: "vizColors" }
                     ColorGrid { visible: !page.isCollapsed("vizColors"); store: viz; specs: page.vizColors }
+                    Column {
+                        width: parent.width; spacing: 8
+                        visible: !page.isCollapsed("vizColors")
+                        ToggleGrid { cols: 1; store: viz; specs: [{ k: "vizCustom", l: "CUSTOM VISUALIZER COLOR (HEX)" }] }
+                        HexField {
+                            label: "HEX COLOR"
+                            enabled: viz.val("vizCustom")
+                            value: viz.val("vizHex")
+                            onAccepted: v => viz.set("vizHex", v)
+                        }
+                    }
 
                     Divider {}
                     Cols {

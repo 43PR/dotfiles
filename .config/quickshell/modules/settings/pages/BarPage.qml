@@ -32,6 +32,7 @@ Item {
         clock24: true, clockScale: 1, clockBold: true, dateBold: false, clockSeconds: false, clockPadHour: true, clockAmPm: true, clockDate: true, clockDay: true, clockDot: true, clockDivider: "dot", clockDayOnly: false, clockCase: "normal", dateOrder: "md", weekMonday: true,
         weatherIcon: true, weatherF: false, weatherCity: "", weatherCase: "normal", weatherSymbol: true, weatherNumber: false,
         mediaMaxW: 110, mediaScroll: true, mediaMusicOnly: true, mediaStyle: "text", hoverFx: "dot",
+        mediaVizBars: 10, mediaVizWidth: 40, mediaVizDot: 2, mediaVizHeight: 11, mediaVizSens: 100, mediaVizRound: true, mediaVizFade: true,
         stripCorner: "tab", stripAngle: 18, stripRadius: 11, stripFlare: 14, stripDivide: "wings", stripPad: 3, stripFrame: true, frameRadius: 13, frameMargin: 4, borderWidth: 1,
         posTop: 0, posBottom: 0, posLeft: 0, posRight: 0,
         clockPrimary: "calendar", clockSecondary: "settings", clockTertiary: "barsettings",
@@ -1101,6 +1102,50 @@ Item {
                             from: 60; to: 400; step: 10; unit: " px"
                             value: page.val("mediaMaxW")
                             onMoved: v => page.set("mediaMaxW", v)
+                        }
+                    }
+
+                    Divider {}
+                    GroupLabel { text: "VISUALIZER" }
+                    Cols {
+                        enabled: page.val("mediaStyle") === "minimal"
+                        BarSlider {
+                            label: "WIDTH"
+                            from: 20; to: 400; step: 2; unit: " px"
+                            value: page.val("mediaVizWidth")
+                            onMoved: v => page.set("mediaVizWidth", v)
+                        }
+                        BarSlider {
+                            label: "BARS"
+                            from: 4; to: 32; step: 1; unit: ""
+                            value: page.val("mediaVizBars")
+                            onMoved: v => page.set("mediaVizBars", v)
+                        }
+                        BarSlider {
+                            label: "BAR THICKNESS"
+                            from: 1; to: 8; step: 1; unit: " px"
+                            value: page.val("mediaVizDot")
+                            onMoved: v => page.set("mediaVizDot", v)
+                        }
+                        BarSlider {
+                            label: "MAX HEIGHT"
+                            from: 4; to: 40; step: 1; unit: " px"
+                            value: page.val("mediaVizHeight")
+                            onMoved: v => page.set("mediaVizHeight", v)
+                        }
+                        BarSlider {
+                            label: "SENSITIVITY"
+                            from: 20; to: 300; step: 10; unit: "%"
+                            value: page.val("mediaVizSens")
+                            onMoved: v => page.set("mediaVizSens", v)
+                        }
+                        ToggleRow {
+                            label: "ROUND ENDS"; checked: page.val("mediaVizRound")
+                            onToggled: v => page.set("mediaVizRound", v)
+                        }
+                        ToggleRow {
+                            label: "FADE EDGES"; checked: page.val("mediaVizFade")
+                            onToggled: v => page.set("mediaVizFade", v)
                         }
                     }
                 }

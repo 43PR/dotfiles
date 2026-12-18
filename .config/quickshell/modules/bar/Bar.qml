@@ -31,6 +31,7 @@ Scope {
         clock24: true, clockScale: 1, clockBold: true, dateBold: false, clockSeconds: false, clockPadHour: true, clockAmPm: true, clockDate: true, clockDay: true, clockDot: true, clockDivider: "dot", clockDayOnly: false, clockCase: "normal", dateOrder: "md", weekMonday: true,
         weatherIcon: true, weatherF: false, weatherCity: "", weatherCase: "normal", weatherSymbol: true, weatherNumber: false,
         mediaMaxW: 110, mediaScroll: true, mediaMusicOnly: true, mediaStyle: "text", hoverFx: "dot",
+        mediaVizBars: 10, mediaVizWidth: 40, mediaVizDot: 2, mediaVizHeight: 11, mediaVizSens: 100, mediaVizRound: true, mediaVizFade: true,
         stripCorner: "tab", stripAngle: 18, stripRadius: 11, stripFlare: 14, stripDivide: "wings", stripPad: 3, stripFrame: true, frameRadius: 13, frameMargin: 4, borderWidth: 1,
         posTop: 0, posBottom: 0, posLeft: 0, posRight: 0,
         clockPrimary: "calendar", clockSecondary: "settings", clockTertiary: "barsettings",
@@ -109,6 +110,13 @@ Scope {
             property int mediaMaxW: root.defaults.mediaMaxW; property bool mediaScroll: root.defaults.mediaScroll
             property bool mediaMusicOnly: root.defaults.mediaMusicOnly
             property string mediaStyle: root.defaults.mediaStyle
+            property int mediaVizBars: root.defaults.mediaVizBars
+            property int mediaVizWidth: root.defaults.mediaVizWidth
+            property int mediaVizDot: root.defaults.mediaVizDot
+            property int mediaVizHeight: root.defaults.mediaVizHeight
+            property int mediaVizSens: root.defaults.mediaVizSens
+            property bool mediaVizRound: root.defaults.mediaVizRound
+            property bool mediaVizFade: root.defaults.mediaVizFade
             property string hoverFx: root.defaults.hoverFx
             property string stripCorner: root.defaults.stripCorner
             property int stripAngle: root.defaults.stripAngle
@@ -198,12 +206,19 @@ Scope {
         readonly property bool cavaOn: root.barVisible && root.hosts("media")
                                        && cfg.mediaStyle === "minimal" && playing
         onCavaOnChanged: if (!cavaOn) levels = []
+        // cava is restarted when the bar count changes (its config is rewritten on start)
+        property bool cavaPaused: false
+        Timer { id: cavaResume; interval: 350; onTriggered: mq.cavaPaused = false }
+        Connections {
+            target: cfg
+            function onMediaVizBarsChanged() { if (mq.cavaOn) { mq.cavaPaused = true; cavaResume.restart() } }
+        }
         Process {
-            running: mq.cavaOn
+            running: mq.cavaOn && !mq.cavaPaused
             command: [
                 "sh", "-c",
                 "printf '%s\\n' " +
-                "'[general]' 'bars = 10' 'framerate = 30' " +
+                "'[general]' 'bars = " + cfg.mediaVizBars + "' 'framerate = 30' " +
                 "'[smoothing]' 'noise_reduction = 20' 'monstercat = 0' " +
                 "'[input]' 'method = pipewire' " +
                 "'[output]' 'method = raw' 'raw_target = /dev/stdout' " +
@@ -213,9 +228,9 @@ Scope {
             ]
             stdout: SplitParser {
                 onRead: data => {
-                    console.log("cava:", data)
-                    const p = data.split(";"), out = new Array(10);
-                    for (let i = 0; i < 10; i++) out[i] = (parseInt(p[i]) || 0) / 100;
+                    const n = cfg.mediaVizBars;
+                    const p = data.split(";"), out = new Array(n);
+                    for (let i = 0; i < n; i++) out[i] = (parseInt(p[i]) || 0) / 100;
                     mq.levels = out;
                 }
             }
@@ -2045,19 +2060,20 @@ Component {
             readonly property bool playing: mq.playing
             readonly property bool minimal: cfg.mediaStyle === "minimal"
             readonly property real len: minimal ? dots.width : strip.totalW
-            implicitWidth: root.vertical ? root.panelThick : len + 20; implicitHeight: root.vertical ? len + 20 : 18
+            implicitWidth: root.vertical ? root.panelThick : len + 20; implicitHeight: root.vertical ? len + 20 : Math.max(18, minimal ? dots.height : 0)
             tip: mq.text; primaryHint: playing ? "Pause" : "Play"; secondaryHint: "Next track"
             tertiaryHint: "Previous track"; onPrimary: root.mediaAct("toggle"); onSecondary: root.mediaAct("next")
             onTertiary: root.mediaAct("prev")
             Item {
                 id: dots
                 visible: minimal
-                readonly property int count: 10
-                readonly property int dotPx: Math.max(2, Math.round(3 * root.bs))
-                readonly property int gap: Math.max(2, Math.round(3 * root.bs))
-                readonly property int maxH: Math.round(14 * root.bs)
-                width: count * dotPx + (count - 1) * gap
-                height: 22
+                readonly property int count: cfg.mediaVizBars
+                readonly property int dotPx: cfg.mediaVizDot
+                readonly property int maxH: Math.max(cfg.mediaVizHeight, cfg.mediaVizDot)
+                // never narrower than the bars themselves (1 px gaps)
+                width: Math.max(cfg.mediaVizWidth, count * dotPx + (count - 1))
+                readonly property real gap: count > 1 ? (width - count * dotPx) / (count - 1) : 0
+                height: Math.max(22, maxH)
                 anchors.centerIn: parent
                 anchors.horizontalCenterOffset: strip.tn.x
                 anchors.verticalCenterOffset: strip.tn.y
@@ -2073,15 +2089,15 @@ Component {
                         readonly property real raw: live ? (mq.levels[index] ?? 0) : 0
                         // gain, then a curve that lifts quiet parts so small changes are visible
                         readonly property real level: live
-                            ? Math.pow(Math.min(1, raw * 1.2), 1.0)
+                            ? Math.min(1, raw * 1.2 * cfg.mediaVizSens / 100)
                             : env * 0.3          // resting taper when paused / before the first frame
                         x: index * (dots.dotPx + dots.gap)
                         width: dots.dotPx
                         height: dots.dotPx + (dots.maxH - dots.dotPx) * level
-                        radius: width / 2
+                        radius: cfg.mediaVizRound ? width / 2 : 0
                         anchors.verticalCenter: parent.verticalCenter
                         color: Theme.text
-                        opacity: 0.45 + 0.55 * env
+                        opacity: cfg.mediaVizFade ? 0.45 + 0.55 * env : 1
                         Behavior on height { NumberAnimation { duration: 33 } }
                     }
                 }

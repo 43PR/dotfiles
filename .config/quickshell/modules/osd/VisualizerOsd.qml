@@ -25,12 +25,15 @@ Scope {
     property bool roundCaps: true        // rounded bar ends
     property real vizRotation: 0         // degrees, set with the rotate button
     property bool rotating: false
+    property bool resizing: false
 
     // ---- duplicate (bars / wave only) ---------------------------------------------
     property bool dupOn: false
     property real dupOffsetX: 0
     property real dupOffsetY: 150
     property real dupRotation: 0         // degrees, the duplicate's own angle
+    property int dupVizWidth: 16384      // duplicate's own width (when dupCustomWidth is on)
+    property bool dupCustomWidth: false  // false = duplicate fills the screen width
     readonly property bool dupActive: dupOn && style !== "ring"
 
     // ---- behaviour ---------------------------------------------------------------
@@ -61,6 +64,8 @@ Scope {
     property int borderWidth: 1
 
     property string vizColor: "accent2"
+    property bool vizCustom: false       // use vizHex instead of the theme colour
+    property string vizHex: "#ffffff"    // #RRGGBB
     property string bgColor: "bg"
     property string borderColor: "accent2"
 
@@ -113,6 +118,9 @@ Scope {
         }
         return Theme.text
     }
+    // theme colour, or the custom hex when it is switched on and valid
+    readonly property color vizBase: (vizCustom && /^#[0-9a-fA-F]{6}$/.test(vizHex)) ? vizHex : themeColor(vizColor)
+
     // size of the upright box around a rotated card (used for grabbing and clamping)
     function boxW(w, h, deg) {
         if (style === "ring") return w
@@ -148,6 +156,7 @@ Scope {
     // ---- saved settings (written by the Widgets page) ----------------------------
     readonly property var numSpec: ({
         vizWidth:      { min: 60, max: 16384, def: 16384 },
+        dupVizWidth:   { min: 60, max: 16384, def: 16384 },
         vizHeight:     { min: 20, max: 600,  def: 100 },
         ringSize:      { min: 80, max: 800,  def: 500 },
         ringInner:     { min: 10, max: 90,   def: 45 },
@@ -165,7 +174,7 @@ Scope {
         borderOpacity: { min: 0,  max: 100,  def: 0 },
         borderWidth:   { min: 0,  max: 4,    def: 1 }
     })
-    readonly property var boolKeys: ["mirror", "roundCaps", "ringInnerBars", "clickToHide", "onTop", "showOnStartup", "pinToWorkspace", "dupOn", "customWidth"]
+    readonly property var boolKeys: ["mirror", "roundCaps", "ringInnerBars", "clickToHide", "onTop", "showOnStartup", "pinToWorkspace", "dupOn", "customWidth", "dupCustomWidth", "vizCustom"]
     readonly property var colorKeys: ["vizColor", "bgColor", "borderColor"]
 
     FileView {
@@ -173,7 +182,7 @@ Scope {
         path: Quickshell.env("HOME") + "/.config/quickshell/state/visualizerosd-state.json"
         printErrors: false
         watchChanges: true
-        onFileChanged: { if (!root.dragging && !root.rotating) reload() }
+        onFileChanged: { if (!root.dragging && !root.rotating && !root.resizing) reload() }
 
         onLoaded: {
             try {
@@ -191,6 +200,7 @@ Scope {
                     if (typeof s[k] === "string" && root.colorChoices.indexOf(s[k]) >= 0) root[k] = s[k]
                 })
                 if (typeof s.style === "string" && root.styleChoices.indexOf(s.style) >= 0) root.style = s.style
+                if (typeof s.vizHex === "string" && /^#[0-9a-fA-F]{6}$/.test(s.vizHex)) root.vizHex = s.vizHex
                 root.vizRotation = typeof s.vizRotation === "number" ? s.vizRotation : 0
                 root.dupRotation = typeof s.dupRotation === "number" ? s.dupRotation : 0
             } catch (e) {
@@ -220,6 +230,10 @@ Scope {
         s.offsetY = Math.round(offsetY)
         s.vizRotation = Math.round(vizRotation * 10) / 10
         s.dupRotation = Math.round(dupRotation * 10) / 10
+        s.vizWidth = vizWidth
+        s.customWidth = customWidth
+        s.dupVizWidth = dupVizWidth
+        s.dupCustomWidth = dupCustomWidth
         s.dupOn = dupOn
         s.dupOffsetX = Math.round(dupOffsetX)
         s.dupOffsetY = Math.round(dupOffsetY)
@@ -240,6 +254,8 @@ Scope {
     function setDup(on) {
         if (on && !dupOn) {
             dupRotation = vizRotation
+            dupCustomWidth = customWidth
+            dupVizWidth = vizWidth
             var w = boxW(cardW, cardH, vizRotation), h = boxH(cardW, cardH, vizRotation)
             var sx = Math.min(w + 20, winW / 4), sy = Math.min(h + 20, winH / 4)
             if (h > w) setDupPosition(offsetX + (offsetX > 0 ? -sx : sx), offsetY, w, h)
@@ -255,7 +271,7 @@ Scope {
 
     onShownChanged: {
         if (!shown) {
-            pinned = false; windowPinned = false; dragging = false; rotating = false; previewing = false
+            pinned = false; windowPinned = false; dragging = false; rotating = false; resizing = false; previewing = false
             levels = []
         }
     }
@@ -335,7 +351,7 @@ Scope {
 
             mask: Region {
                 Region { item: root.windowPinned ? null : cardHit }
-                Region { item: (root.dragging || root.rotating) ? scene : null }
+                Region { item: (root.dragging || root.rotating || root.resizing) ? scene : null }
                 Region { item: root.dupActive ? dupHit : null }
             }
 
@@ -368,7 +384,12 @@ Scope {
                 Rectangle {
                     id: dupCard
                     visible: root.dupActive
-                    width: card.width
+                    readonly property real contentW: {
+                        if (!(root.winW > 0)) return root.dupVizWidth
+                        if (!root.dupCustomWidth) return Math.max(1, root.winW - root.padding * 2)
+                        return Math.min(root.dupVizWidth, Math.ceil(Math.hypot(root.winW, root.winH)))
+                    }
+                    width: contentW + root.padding * 2
                     height: card.height
                     x: (scene.width - width) / 2 + root.dupOffsetX
                     y: (scene.height - height) / 2 + root.dupOffsetY
@@ -433,18 +454,78 @@ Scope {
                     Canvas {
                         id: dupCanvas
                         anchors.centerIn: parent
-                        width: card.contentW
+                        width: dupCard.contentW
                         height: card.contentH
                         rotation: root.dupRotation
 
                         // repaint with the original, and when the card becomes visible
-                        readonly property string key: canvas.paintKey + "|" + dupCard.visible
+                        readonly property string key: canvas.paintKey + "|" + dupCard.visible + "|" + width
                         onKeyChanged: requestPaint()
                         onPaint: canvas.paintInto(getContext("2d"), width, height)
 
                         Connections {
                             target: root
                             function onLevelsChanged() { if (dupCard.visible) dupCanvas.requestPaint() }
+                        }
+
+                        // width handles for the duplicate (left / right edge).
+                        // Width is shared with the original; this card's own position shifts so the opposite edge stays put.
+                        Repeater {
+                            model: [-1, 1]
+
+                            delegate: MouseArea {
+                                id: dupEdge
+                                readonly property int side: modelData
+                                property real pressX: 0; property real pressY: 0
+                                property real startW: 0
+                                property real startOX: 0; property real startOY: 0
+
+                                x: side < 0 ? 0 : dupCanvas.width - width
+                                y: 0
+                                width: 14
+                                height: dupCanvas.height
+                                enabled: dupCard.visible
+                                hoverEnabled: true
+                                preventStealing: true
+                                cursorShape: Qt.SizeHorCursor
+
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: 4
+                                    height: Math.min(40, parent.height - 8)
+                                    radius: 2
+                                    color: dupEdge.pressed ? Theme.accent : Theme.text
+                                    opacity: (dupCard.hovering || dupEdge.pressed)
+                                             ? (dupEdge.containsMouse || dupEdge.pressed ? 0.9 : 0.35) : 0
+                                    Behavior on opacity { NumberAnimation { duration: 120 } }
+                                }
+
+                                onPressed: mouse => {
+                                    var p = dupEdge.mapToItem(scene, mouse.x, mouse.y)
+                                    pressX = p.x; pressY = p.y
+                                    startW = dupCard.contentW
+                                    startOX = root.dupOffsetX; startOY = root.dupOffsetY
+                                    root.resizing = true
+                                }
+                                onPositionChanged: mouse => {
+                                    if (!root.resizing || !pressed) return
+                                    var p = dupEdge.mapToItem(scene, mouse.x, mouse.y)
+                                    var a = root.dupRotation * Math.PI / 180
+                                    var ux = Math.cos(a), uy = Math.sin(a)
+                                    // cursor movement along the duplicate's own horizontal axis
+                                    var m = (p.x - pressX) * ux + (p.y - pressY) * uy
+                                    var maxW = Math.ceil(Math.hypot(root.winW, root.winH))
+                                    var nw = Math.round(Math.max(60, Math.min(maxW, startW + side * m)))
+                                    var shift = side * (nw - startW) / 2
+                                    root.dupCustomWidth = true
+                                    root.dupVizWidth = nw
+                                    root.setDupPosition(startOX + ux * shift, startOY + uy * shift, dupDa.width, dupDa.height)
+                                }
+                                onReleased: { root.resizing = false; root.savePosition() }
+                                onCanceled: { root.resizing = false; root.savePosition() }
+                                // double-click a handle: duplicate back to full screen width
+                                onDoubleClicked: { root.dupCustomWidth = false; root.savePosition() }
+                            }
                         }
                     }
 
@@ -630,7 +711,7 @@ Scope {
                             root.style, root.barCount, root.barSpacing, root.lineWidth, root.fillOpacity,
                             root.sensitivity, root.mirror, root.roundCaps, root.ringInner,
                             root.ringInnerBars, root.innerBarSize,
-                            root.css(root.themeColor(root.vizColor), root.vizOpacity / 100),
+                            root.css(root.vizBase, root.vizOpacity / 100),
                             width, height
                         ].join("|")
                         onPaintKeyChanged: requestPaint()
@@ -638,6 +719,67 @@ Scope {
                         Connections {
                             target: root
                             function onLevelsChanged() { canvas.requestPaint() }
+                        }
+
+                        // width handles (left / right edge): drag to resize, the opposite edge stays put.
+                        // They live inside the canvas, so they rotate with it.
+                        Repeater {
+                            model: [-1, 1]
+
+                            delegate: MouseArea {
+                                id: edge
+                                readonly property int side: modelData
+                                property real pressX: 0; property real pressY: 0
+                                property real startW: 0
+                                property real startOX: 0; property real startOY: 0
+
+                                x: side < 0 ? 0 : canvas.width - width
+                                y: 0
+                                width: 14
+                                height: canvas.height
+                                visible: root.style !== "ring" && !root.windowPinned
+                                enabled: visible
+                                hoverEnabled: true
+                                preventStealing: true
+                                cursorShape: Qt.SizeHorCursor
+
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: 4
+                                    height: Math.min(40, parent.height - 8)
+                                    radius: 2
+                                    color: edge.pressed ? Theme.accent : Theme.text
+                                    opacity: (card.hovering || edge.pressed)
+                                             ? (edge.containsMouse || edge.pressed ? 0.9 : 0.35) : 0
+                                    Behavior on opacity { NumberAnimation { duration: 120 } }
+                                }
+
+                                onPressed: mouse => {
+                                    var p = edge.mapToItem(scene, mouse.x, mouse.y)
+                                    pressX = p.x; pressY = p.y
+                                    startW = card.contentW
+                                    startOX = root.offsetX; startOY = root.offsetY
+                                    root.resizing = true
+                                }
+                                onPositionChanged: mouse => {
+                                    if (!root.resizing || !pressed) return
+                                    var p = edge.mapToItem(scene, mouse.x, mouse.y)
+                                    var a = root.vizRotation * Math.PI / 180
+                                    var ux = Math.cos(a), uy = Math.sin(a)
+                                    // cursor movement along the card's own horizontal axis
+                                    var m = (p.x - pressX) * ux + (p.y - pressY) * uy
+                                    var maxW = Math.ceil(Math.hypot(root.winW, root.winH))
+                                    var nw = Math.round(Math.max(60, Math.min(maxW, startW + side * m)))
+                                    var shift = side * (nw - startW) / 2   // centre moves half the change
+                                    root.customWidth = true
+                                    root.vizWidth = nw
+                                    root.setPosition(startOX + ux * shift, startOY + uy * shift, da.width, da.height)
+                                }
+                                onReleased: { root.resizing = false; root.savePosition() }
+                                onCanceled: { root.resizing = false; root.savePosition() }
+                                // double-click a handle: back to full screen width
+                                onDoubleClicked: { root.customWidth = false; root.savePosition() }
+                            }
                         }
 
                         onPaint: paintInto(getContext("2d"), width, height)
@@ -652,7 +794,7 @@ Scope {
                             var k = root.sensitivity / 100
                             var lv = root.levels
                             var round = root.roundCaps
-                            var base = root.themeColor(root.vizColor)
+                            var base = root.vizBase
                             var col = root.css(base, root.vizOpacity / 100)
                             var fillCol = root.css(base, root.vizOpacity / 100 * root.fillOpacity / 100)
 
