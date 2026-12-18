@@ -17,35 +17,40 @@
 
 <p align="center">
   <sub>
-    <b>English</b> · <a href="docs/README.es.md">Español</a> · <a href="docs/README.ru.md">Русский</a> · <a href="docs/README.zh-CN.md">中文</a> · <a href="docs/README.ja.md">日本語</a> · <a href="docs/README.pt.md">Português</a> · <a href="docs/README.fr.md">Français</a> · <a href="docs/README.de.md">Deutsch</a>
+    <b>English</b> · <a href="docs/README.es.md">Español</a> · <a href="docs/README.ru.md">Русский</a>
   </sub>
 </p>
 
 <details>
-<summary><b>✧ What is this? Requirements?</b></summary>
+<summary><b>✧ Q&A</b></summary>
 
 <br>
 
-A full customizable Linux desktop: bar, system settings and menus to customize your desktop. Built on **Hyprland** (window manager) and **Quickshell** (what the bar and menus are made with). 
+**What is this?**
+A full customizable Linux desktop: bar, system settings and menus to customize your desktop. Built on **Hyprland** (window manager) and **Quickshell** (what the bar and menus are made with).
 
-This setup aims to keep things simple, fast, practical, and easy to make your own without editing config files.
+**Where can I get help?**
+Join the Discord (button above). Issues are solved faster there.
 
-### Requirements
+**Goals?**
+Keeping things simple, fast, practical, and easy to make your own without editing config files.
 
-- **Arch-based distro:** Arch, CachyOS, EndeavourOS, Manjaro, etc.
-- **A mostly clean install.** Replaced configs are backed up automatically.
+**Which distros are supported?**
+Arch, CachyOS, EndeavourOS, Manjaro, etc.
 
-> New to Linux? I recommend watching this [CachyOS Tutorial](https://www.youtube.com/watch?v=rJcrb7vxoCo). 
+**Do I need a fresh install?**
+A mostly clean install is recommended. Replaced configs are backed up automatically.
 
-**Need help?** Join the Discord (button above).
-
-### Hardware
-
+**What hardware do I need?**
 - RAM: 4 GB minimum, 8 GB recommended.
-- GPU: Intel, AMD or NVIDIA with compatible wayland drivers.
-- Display: FHD or > recommended.
+- GPU: Intel, AMD or NVIDIA with compatible Wayland drivers.
+- Display: FHD or higher recommended.
 
-For reference, I made this project on a 6th-gen i5 Dell laptop with integrated graphics, so it should run really smoothly on other potatoes too :).
+**Will it run on my old laptops?**
+Yes. I made this project on a 6th-gen i5 Dell laptop with integrated graphics, so it should run really smoothly on other potatoes too :).
+
+**I'm new to Linux, where do I start?**
+I recommend watching this [CachyOS Tutorial](https://www.youtube.com/watch?v=8WVk2ntV9Mo).
 
 </details>
 

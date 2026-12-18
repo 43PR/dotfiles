@@ -1,118 +1,70 @@
 <div align="center">
 
-### 43PR Desktop
-
-Una configuración de Hyprland simple y ligera, enfocada en la productividad, con atajos prácticos y fácil de personalizar.
+<img width="2171" height="724" alt="43pr_dotfiles_combined" src="../assets/banner.png" />
 
 <p align="center">
-  <img src="https://img.shields.io/badge/HYPRLAND-0.56.2-8b9aaf?style=flat&labelColor=101418" height="20" alt="Hyprland">
-  <a href="https://discord.gg/HQwU9SzHj"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscord.com%2Fapi%2Finvites%2FHQwU9SzHj%3Fwith_counts%3Dtrue&query=%24.approximate_member_count&style=flat&logo=discord&logoColor=ffffff&label=DISCORD&labelColor=101418&color=7289a8" height="20" alt="Discord"></a>
-  <a href="https://www.youtube.com/@43PR2"><img src="https://img.shields.io/badge/YOUTUBE-SUSCRIBIRSE-b05a63?style=flat&logo=youtube&logoColor=ffffff&labelColor=101418" height="20" alt="YouTube"></a>
-  <a href="https://ko-fi.com/43pr"><img src="https://img.shields.io/badge/DONAR-KOFI?style=flat&logo=ko-fi&logoColor=ffffff&label=KO-FI&labelColor=101418&color=9a6570" height="20" alt="Ko-Fi"></a>
+<img src="https://img.shields.io/badge/HYPRLAND-0.57-667A82?style=flat&labelColor=101418" height="20" alt="Hyprland">
+<a href="https://discord.gg/j32UAE4WFP"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscord.com%2Fapi%2Finvites%2Fj32UAE4WFP%3Fwith_counts%3Dtrue&query=%24.approximate_member_count&style=flat&logo=discord&logoColor=ffffff&label=DISCORD&labelColor=101418&color=7289a8" height="20" alt="Discord"></a>
+<a href="https://www.youtube.com/@43PR"><img src="https://img.shields.io/badge/YOUTUBE-SUSCRIBIRSE-b05a63?style=flat&logo=youtube&logoColor=ffffff&labelColor=101418" height="20" alt="YouTube"></a>
+<a href="https://ko-fi.com/43pr"><img src="https://img.shields.io/badge/DONAR-KOFI?style=flat&logo=ko-fi&logoColor=ffffff&label=KO--FI&labelColor=101418&color=9a6570" height="20" alt="Ko-Fi"></a>
 </p>
 
-<b><a href="#características">Características</a>  ·  <a href="#atajos-de-teclado">Atajos</a>  ·  <a href="#instalación">Instalación</a></b>
+<b><a href="#características">Características</a>  ·  <a href="#instalación">Instalación</a></b>
 
 </div>
 
-<img width="1920" height="1080" alt="1792462138" src="https://github.com/user-attachments/assets/10324a99-1038-431f-9f64-0183e2e04276" />
+<img width="1920" height="1080" alt="1793227457" src="../assets/desktop.png" />
 
 <p align="center">
   <sub>
-    <a href="../README.md">English</a> · <b>Español</b> · <a href="README.ru.md">Русский</a> · <a href="README.zh-CN.md">中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.pt.md">Português</a> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a>
+    <a href="../README.md">English</a> · <b>Español</b> · <a href="README.ru.md">Русский</a>
   </sub>
 </p>
 
 <details>
-<summary><b>✨ ¿Qué es esto?</b></summary>
+<summary><b>✧ Preguntas frecuentes</b></summary>
 
 <br>
 
-Un escritorio de Linux completo y personalizable: barra, ajustes del sistema y menús para personalizar tu escritorio. Construido sobre **Hyprland** (gestor de ventanas) y **Quickshell** (con lo que esta hecho la barra y los menús).
+**¿Qué es esto?**
+Un escritorio de Linux completo y personalizable: barra, ajustes del sistema y menús para personalizar tu escritorio. Construido sobre **Hyprland** (gestor de ventanas) y **Quickshell** (con lo que están hechos la barra y los menús).
 
-Esta configuración se centra en mantenerse simple, rápido, práctico, y fácil de personalizar sin editar archivos.
+**¿Dónde puedo obtener ayuda?**
+Únete al Discord (botón de arriba). Los problemas se resuelven más rápido ahí.
 
-### 📋 Requisitos
+**¿Objetivos?**
+Mantener todo simple, rápido, práctico y fácil de personalizar sin editar archivos de configuración.
 
-- **Distribución basada en Arch:** Arch, CachyOS, EndeavourOS, Manjaro, etc.
-- **Una instalación limpia en su mayoría.** Las configuraciones reemplazadas se respaldan automáticamente.
+**¿Qué distribuciones son compatibles?**
+Arch, CachyOS, EndeavourOS, Manjaro, etc.
 
-> 💡 ¿Nuevo en Linux? Recomiendo [CachyOS](https://youtu.be/eo9MejbzWto). Sáltate la parte de configuración del video y solo ejecuta el comando de instalación después de instalar el sistema.
+**¿Necesito una instalación nueva?**
+Se recomienda una instalación mayormente limpia. Las configuraciones reemplazadas se respaldan automáticamente.
 
-**¿Necesitas ayuda?** Únete al Discord (botón de arriba).
+**¿Qué hardware necesito?**
+- RAM: 4 GB mínimo, 8 GB recomendado.
+- GPU: Intel, AMD o NVIDIA con controladores compatibles con Wayland.
+- Pantalla: se recomienda FHD o superior.
 
-### 🎮 ¿Es difícil de usar?
+**¿Funcionará en mi laptop vieja?**
+Sí. Hice este proyecto en una laptop Dell con un i5 de 6.ª generación y gráficos integrados, así que debería funcionar muy fluido en otras papas también :).
 
-No mucho. Casi todo es un atajo de teclado, con alternativas para el mouse.
-
-| Acción | Teclado | Mouse |
-|---|---|---|
-| Abrir acciones rápidas | `Super + S` | Clic derecho en el reloj |
-| Abrir ajustes | `Super + I` | Clic central en el reloj |
-
-Incluye opciones para cambiar los atajos.
-
-Mira todos los [Atajos de teclado](#atajos-de-teclado), o pasa el cursor sobre los elementos de la barra para ver sus acciones.
+**Soy nuevo en Linux, ¿por dónde empiezo?**
+Recomiendo ver este [tutorial de CachyOS](https://youtu.be/eo9MejbzWto). Sáltate la parte de configuración del video y solo ejecuta el comando de instalación después de instalar el sistema.
 
 </details>
 
 ## Características
 
-- **Quickshell rápido y ligero** — Componentes de escritorio optimizados para ser rápidos y fáciles de personalizar.
-- **Barra superior** - Barra personalizable con menú de ajustes y accesos rápidos.
-- **Ajustes** — Ajustes del sistema, apariencia de Hyprland, barra y temas.
-- **Selector de fondos y colores dinámicos** — Generación de colores a partir del fondo y soporte para fondos animados.
-- **Temas predefinidos** — Monochrome, Nord, Tokyo Night y otros populares, con soporte para crear los tuyos.
-- **Lanzador de aplicaciones** — Búsqueda de aplicaciones con **Rofi**, historial del portapapeles y control de opacidad.
-- **Zsh + Starship** — Shell personalizable con autosugerencias e historial.
-- **Notas y recordatorios** — Notas rápidas, tareas y recordatorios.
-- **Acciones rápidas** - Acciones rápidas personalizables para Wi-Fi, Bluetooth, luz nocturna y más.
-- **Menú de apagado** — Menú personalizable para apagar, reiniciar, cerrar sesión, etc.
-- **Hyprlock** — Pantalla de bloqueo personalizada.
-- **Spotify + Spicetify** — Tema personalizado basado en **text - darkthemer** (modificado).
+- **Quickshell** — Componentes de escritorio rápidos, ligeros y personalizables.
+- **Barra superior** — Barra personalizable con ajustes y accesos rápidos.
+- **Ajustes** — Ajustes del sistema, apariencia de Hyprland y temas.
+- **Selector de fondos** — Personalizable | Colores generados a partir del fondo y fondos animados.
+- **Temas predefinidos** — Monochrome, Nord, Tokyo Night y más, con soporte para temas propios.
+- **Lanzador de aplicaciones** — Personalizable | Búsqueda de apps, historial del portapapeles y control de opacidad.
+- **Zsh + Starship** — Shell mejorado con autosugerencias e historial de comandos.
 
-> Todos los programas: [packages.txt](../packages.txt)
-
-### Selector de fondos de pantalla
-
-Le hice unos ajustes. Dale algo de cariño: [hyprquickpaper](https://github.com/iamsurjog/hyprquickpaper)
-
-## Atajos de teclado
-
-Haz clic central en el reloj para abrir los ajustes. Para cerrar los componentes usa la tecla Esc o el mismo atajo. Pasa el cursor sobre los elementos para ver sus acciones.
-
-| Atajo                     | Acción                                  |
-| ------------------------- | --------------------------------------- |
-| `Super + T`               | Terminal                                |
-| `Super + Q`               | Cerrar la ventana activa                |
-| `Super + D`               | Lanzador de aplicaciones                |
-| `Super + Space`           | Alternar ventana flotante               |
-| `Super + F`               | Alternar pantalla completa              |
-| `Super + 1, 2, 3..`       | Cambiar de espacio de trabajo           |
-| `Super + Shift + 1, 2..`  | Mover ventana a otro espacio            |
-| `Super + E`               | Gestor de archivos                      |
-| `Super + B`               | Navegador                               |
-| `Super + V`               | Historial del portapapeles              |
-| `Super + I`               | Menú de ajustes                         |
-| `Super + S`               | Acciones rápidas                        |
-| `Super + O`               | Cambiar opacidad                        |
-| `Super + C`               | Notas y recordatorios                   |
-| `Super + W`               | Selector de fondos de pantalla          |
-| `Super + Shift + C`       | Selector de color                       |
-| `Super + Rueda del mouse` | Acercar/alejar                          |
-| `Super + Shift + W`       | Mostrar/ocultar la barra                |
-| `Super + Grave`           | Menú de cierre de sesión                |
-| `Super + Tab`             | Bloquear pantalla                       |
-| `Super + N`               | Notificaciones                          |
-| `Super + R`               | Activar/desactivar grabador de pantalla |
-| `Delete`                  | Captura de pantalla completa            |
-| `SHIFT + Delete`          | Captura de un área seleccionada         |
-
-> [!note]
->
-> Mueve y redimensiona ventanas con Super + arrastrar con el botón izquierdo/derecho del mouse.
->
-> Todos los atajos: [.config/hypr/keybinds.lua](../.config/hypr/keybinds.lua)
+> Pasa el cursor sobre los elementos para ver sus acciones.
 
 ---
 ## Instalación
@@ -138,7 +90,11 @@ chmod +x install.sh
 
 Cuando la instalación termine, cierra sesión y vuelve a iniciarla.
 
-Descarga y mueve los fondos de pantalla a Pictures/Wallpapers. Selector de fondos: Super + W.
+> Revisa primero los ajustes y los atajos de teclado.
+>
+> Haz clic derecho en los componentes del escritorio para personalizarlos.
+>
+> Para cerrar los componentes usa la tecla Esc o el mismo atajo.
 
 > [!important]
 > **No muevas ni borres el repositorio dotfiles después de la instalación.**
@@ -151,6 +107,12 @@ Descarga y mueve los fondos de pantalla a Pictures/Wallpapers. Selector de fondo
 > ./install.sh
 > ```
 >
-> El instalador actualizará automáticamente los enlaces existentes para que apunten a la nueva ubicación.
+> El instalador actualizará los enlaces existentes para que apunten a la nueva ubicación.
 
 ---
+
+### Créditos
+
+**Selector de fondos:** modificado, originalmente basado en [hyprquickpaper](https://github.com/iamsurjog/hyprquickpaper) de iamsurjog.
+
+**Arte del banner:** por cherry✟ ([@aletiune](https://x.com/aletiune)).
