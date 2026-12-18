@@ -23,6 +23,20 @@ Scope {
     //   iconOffsetH horizontal nudge in the horizontal layout (default 0)
     property real iconOffsetX: 1   // nudge in the vertical layout
 
+    property var pendingCmd: []
+
+    // runs a delayed action (e.g. lock) only after the menu has fully faded
+    // out and unmounted, so the lock screen never captures a half-faded menu
+    Timer {
+        id: delayedCmdTimer
+        interval: root.animMs + 40   // just past the fade-out (panel + dim finish by animMs)
+        onTriggered: {
+            if (root.pendingCmd.length > 0)
+                Quickshell.execDetached({ command: root.pendingCmd })
+            root.pendingCmd = []
+        }
+    }
+
     onShowingChanged: {
         if (showing) {
             unmountTimer.stop()
@@ -367,7 +381,7 @@ Scope {
         { name: "shutdown",  label: "Shut down", glyph: "\udb81\udc25", key: "s", danger: true,  iconScale: 1.1, cmd: ["systemctl", "poweroff"] },
         { name: "reboot",    label: "Reboot",    glyph: "\uead2",       key: "r", danger: true,  iconScale: 1.1, cmd: ["systemctl", "reboot"] },
         { name: "suspend",   label: "Suspend",   glyph: "\uf186",       key: "z", danger: false, iconScale: 1, cmd: ["systemctl", "suspend"] },
-        { name: "lock",      label: "Lock",      glyph: "\uf456",       key: "l", danger: false, cmd: ["qs", "ipc", "call", "lock", "lock"] },
+        { name: "lock",      label: "Lock",      glyph: "\uf456",       key: "l", danger: false, delayed: true, cmd: ["qs", "ipc", "call", "lock", "lock"] },
         { name: "logout",    label: "Log out",   glyph: "\udb80\udf43", key: "e", danger: true,  iconOffsetH: 1, dispatch: "hl.dsp.exit()" },
         { name: "hibernate", label: "Hibernate", glyph: "\udb82\udd01", key: "h", danger: false, iconScale: 1.1, cmd: ["systemctl", "hibernate"] }
     ]
@@ -443,6 +457,13 @@ Scope {
         // so never fire real actions from it
         if (root.settingsOpen)
             return
+        if (a.delayed && a.cmd) {
+            // let the menu fade out and unmount before the command runs
+            root.pendingCmd = a.cmd
+            root.closeMenu()
+            delayedCmdTimer.restart()
+            return
+        }
         if (a.dispatch)
             Hyprland.dispatch(a.dispatch)
         else if (a.cmd)

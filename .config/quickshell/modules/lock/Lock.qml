@@ -674,6 +674,9 @@ Scope {
         resetInput()
         refreshKb()
         shotMode = mode
+        shotTaken = false
+        shotDone = false
+        shotTimeout.restart()
         const names = Quickshell.screens.map(s => s.name)
         const dir = Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
         shot.command = ["sh", "-c",
@@ -683,6 +686,8 @@ Scope {
     }
 
     property bool unlocking: false
+    property bool shotTaken: false
+    property bool shotDone: false
 
     function lockNow() {
         if (sessionLock.locked || shot.running || unlocking) return
@@ -725,17 +730,38 @@ Scope {
         resetInput()
     }
 
+    function afterShot() {
+        if (shotDone) return
+        shotDone = true
+        shotTimeout.stop()
+        if (shotMode === "lock") {
+            sessionLock.locked = true
+        } else {
+            previewing = true
+            if (wantSettings && previewScreen)
+                openSettings(previewScreen.name, previewScreen.width, previewScreen.height)
+        }
+    }
+
+    // grim can stall on an idle (empty) workspace, so don't wait for it forever
+    Timer {
+        id: shotTimeout
+        interval: 150
+        onTriggered: {
+            if (root.shotDone) return
+            root.shotTaken = false          // fade from the wallpaper instead
+            root.afterShot()
+            shot.running = false
+            Quickshell.execDetached(["pkill", "-x", "grim"])
+        }
+    }
+
     Process {
         id: shot
-        // proceed even if grim fails: the background falls back to a flat colour
-        onExited: {
-            if (root.shotMode === "lock") {
-                sessionLock.locked = true
-            } else {
-                root.previewing = true
-                if (root.wantSettings && root.previewScreen)
-                    root.openSettings(root.previewScreen.name, root.previewScreen.width, root.previewScreen.height)
-            }
+        onExited: (code, status) => {
+            if (root.shotDone) return       // deadline already passed
+            root.shotTaken = (code === 0)
+            root.afterShot()
         }
     }
 
@@ -1667,7 +1693,9 @@ Scope {
         Image {
             id: shotImg
             anchors.fill: parent
-            source: "file://" + root.shotPath(lv.screenName)
+            source: root.shotTaken
+                ? "file://" + root.shotPath(lv.screenName)
+                : (root.wallpaperSrc !== "" ? root.fileUrl(root.wallpaperSrc) : "")
             fillMode: Image.PreserveAspectCrop
             cache: false
             asynchronous: false        // loaded before the first frame -> no black flash
