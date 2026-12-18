@@ -251,10 +251,17 @@ bind(mainMod .. " + code:86", function() zoomfunction(0.3) end, { repeating = tr
 bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl set 5%+"), { locked = true, repeating = true })
 bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl set 5%-"), { locked = true, repeating = true })
 
+-- Workspace binds use keycodes (physical keys) so they work on any layout
+-- (AZERTY, QWERTY, ...) and regardless of Num Lock.
+-- Index 1..10 = keys 1..9, 0.
+local numrow_codes = { 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 }
+local numpad_codes = { 87, 88, 89, 83, 84, 85, 79, 80, 81, 90 }
+
 for i = 1, 10 do
-    local key = i % 10
-    bind(mainMod .. " + " .. key, hl.dsp.focus({ workspace = i }))
-    bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))
+    for _, code in ipairs({ numrow_codes[i], numpad_codes[i] }) do
+        bind(mainMod .. " + code:" .. code, hl.dsp.focus({ workspace = i }))
+        bind(mainMod .. " + SHIFT + code:" .. code, hl.dsp.window.move({ workspace = i }))
+    end
 end
 
 bind(mainMod .. " + SHIFT + E", hl.dsp.exit())
