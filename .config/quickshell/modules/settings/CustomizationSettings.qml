@@ -394,7 +394,7 @@ QtObject {
 
         Text {
             anchors.left: parent.left
-            anchors.right: srValue.left
+            anchors.right: srReset.visible ? srReset.left : srValue.left
             anchors.rightMargin: 6 * sr.u
             y: 4 * sr.u
             text: sr.label
@@ -413,6 +413,33 @@ QtObject {
             font.family: sr.th.fontFamily
             font.pixelSize: sr.th.textSizeBody * sr.u
             color: Theme.textDim
+        }
+
+        // Reset this slider to its default (only shown when it was changed)
+        Text {
+            id: srReset
+            readonly property bool hasDef: typeof sr.host.defOf === "function"
+            visible: hasDef && Math.abs(sr.host[sr.key] - sr.host.defOf(sr.key)) > 1e-6
+            anchors.right: srValue.left
+            anchors.rightMargin: 8 * sr.u
+            y: 4 * sr.u
+            text: "\uf0e2"
+            font.family: Theme.iconFont
+            font.pixelSize: sr.th.textSizeBody * sr.u
+            color: srResetArea.containsMouse ? sr.cAccent : Theme.textDim
+
+            MouseArea {
+                id: srResetArea
+                anchors.fill: parent
+                anchors.margins: -5 * sr.u
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                enabled: sr.enabled
+                onClicked: {
+                    sr.host.setNumber(sr.key, sr.host.defOf(sr.key))
+                    sr.host.saveState()
+                }
+            }
         }
 
         Rectangle {

@@ -2052,7 +2052,7 @@ Scope {
                                                 text: entry.collapsed ? "⌵" : "⌃"
                                                 font.pixelSize: root.fpx(12)
                                                 color: collapseArea.containsMouse ? Theme.accent : Theme.textDim
-                                                opacity: (hoverArea.containsMouse || collapseArea.containsMouse) ? 1 : 0.4
+                                                opacity: collapseArea.containsMouse ? 1 : 0.4
                                                 Behavior on opacity { NumberAnimation { duration: 120 } }
                                             }
 
@@ -2074,11 +2074,10 @@ Scope {
                                             Text {
                                                 anchors.centerIn: parent
                                                 text: "\ueaa2"
+                                                font.family: Theme.iconFont
                                                 font.pixelSize: root.fpx(12)
                                                 color: Theme.textDim
-                                                opacity: (entry.remindAt > 0 && !entry.notified) || entry.picking ? 1
-                                                         : (hoverArea.containsMouse || bellArea.containsMouse) ? 0.9
-                                                         : 0.4
+                                                opacity: (bellArea.containsMouse || entry.picking) ? 1 : 0.4
                                                 Behavior on opacity { NumberAnimation { duration: 120 } }
                                             }
 
@@ -2106,9 +2105,7 @@ Scope {
                                                 text: "#"
                                                 font.pixelSize: root.fpx(12)
                                                 color: Theme.textDim
-                                                opacity: (entry.tagging || entry.category !== "") ? 1
-                                                         : (hoverArea.containsMouse || tagArea.containsMouse) ? 0.9
-                                                         : 0.4
+                                                opacity: (tagArea.containsMouse || entry.tagging) ? 1 : 0.4
                                                 Behavior on opacity { NumberAnimation { duration: 120 } }
                                             }
 
@@ -2131,7 +2128,7 @@ Scope {
                                                 text: "✕"
                                                 font.pixelSize: root.fpx(12)
                                                 color: delArea.containsMouse ? Theme.danger : Theme.textDim
-                                                opacity: (hoverArea.containsMouse || delArea.containsMouse) ? 1 : 0.4
+                                                opacity: delArea.containsMouse ? 1 : 0.4
                                                 Behavior on opacity { NumberAnimation { duration: 120 } }
                                             }
 

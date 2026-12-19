@@ -12,6 +12,7 @@ Item {
     property var sdaUsageData: null
     property real marginLeft: 0
     property real marginRight: 10
+    readonly property int sideMargin: 20
     property real marginTop: 0
     property real marginBottom: 0
     property string pendingAction: ""
@@ -32,6 +33,11 @@ Item {
         G:1073741824, GB:1073741824, GIB:1073741824,
         T:1099511627776, TB:1099511627776, TIB:1099511627776
     })
+
+    component PageScroll: SettingsKit.PageScroll {
+        marginLeft: page.marginLeft; marginTop: page.marginTop
+        marginBottom: page.marginBottom; sideMargin: page.sideMargin
+    }
 
     function formatBytes(b) {
         if (!isFinite(b) || b < 0) return "0 B"
@@ -260,39 +266,9 @@ Item {
     }
     Component.onCompleted: page.refreshAll()
 
-    Column {
-        anchors.fill: parent
-        anchors.leftMargin: page.marginLeft; anchors.rightMargin: page.marginRight
-        anchors.topMargin: page.marginTop; anchors.bottomMargin: page.marginBottom
-        spacing: 14
-
-        Text {
-            text: "STORAGE"; color: Theme.text
-            font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeTitle; font.letterSpacing: 3
-        }
-
-        Rectangle { width: parent.width; height: 1; color: Theme.border }
-
-        Item {
-            width: parent.width; height: parent.height - y
-
-            Flickable {
-                id: flick
-                anchors.fill: parent; clip: true
-                contentWidth: width; contentHeight: list.height
-                boundsBehavior: Flickable.StopAtBounds
-
-                ScrollBar.vertical: ScrollBar {
-                    id: scrollBar
-                    background: Rectangle {
-                        color: Theme.alpha(Theme.border, 0)
-                        radius: width / 2
-                    }
-                    contentItem: Rectangle {
-                        color: Theme.accent
-                        radius: width / 2
-                    }
-                }
+    PageScroll {
+        id: flick
+        title: "STORAGE"
 
                 Column {
                     id: list
@@ -502,8 +478,6 @@ Item {
                         }
                     }
                 }
-            }
-        }
     }
 
     component ToolButton: Rectangle {

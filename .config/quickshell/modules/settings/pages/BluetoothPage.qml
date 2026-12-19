@@ -11,7 +11,10 @@ Item {
 
     // ── Config ────────────────────────────────────────────────
     readonly property string mono: "JetBrainsMono Nerd Font"
-    readonly property int rightMargin: 10
+    readonly property int sideMargin: 20
+    property real marginLeft: 0
+    property real marginTop: 0
+    property real marginBottom: 0
 
     // ── State ─────────────────────────────────────────────────
     readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
@@ -151,6 +154,12 @@ Item {
         ctx.moveTo(L, h - 0.75); ctx.lineTo(0.75, h - 0.75); ctx.lineTo(0.75, h - L)
         ctx.stroke()
         ctx.globalAlpha = 1
+    }
+
+    // ── Shared kit ────────────────────────────────────────────
+    component PageScroll: SettingsKit.PageScroll {
+        marginLeft: page.marginLeft; marginTop: page.marginTop
+        marginBottom: page.marginBottom; sideMargin: page.sideMargin
     }
 
     // ── Components ────────────────────────────────────────────
@@ -335,13 +344,22 @@ Item {
     }
 
     // ── UI ────────────────────────────────────────────────────
-    Flickable {
+    PageScroll {
         id: scrollArea
-        anchors.fill: parent
-        clip: true
-        contentWidth: width
-        contentHeight: contentColumn.implicitHeight
-        boundsBehavior: Flickable.StopAtBounds
+        title: "BLUETOOTH"
+        contentSpacing: 14
+
+        titleContent: Text {
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            text: page.statusText
+            color: Theme.accent
+            font.family: page.mono
+            font.pixelSize: Theme.textSizeSmall
+            font.letterSpacing: 1
+            elide: Text.ElideLeft
+            width: Math.min(implicitWidth, parent.width - 180)
+        }
 
         WheelHandler {
             onWheel: function(event) {
@@ -350,48 +368,6 @@ Item {
                 event.accepted = true
             }
         }
-
-        Column {
-            id: contentColumn
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.rightMargin: page.rightMargin
-            spacing: 14
-
-            // top bar: title (left) + status (right), scrolls away with the content
-            Item {
-                width: parent.width
-                height: titleText.implicitHeight
-
-                Text {
-                    id: titleText
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "BLUETOOTH"
-                    color: Theme.text
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.textSizeTitle
-                    font.letterSpacing: 3
-                }
-
-                Text {
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: page.statusText
-                    color: Theme.accent
-                    font.family: page.mono
-                    font.pixelSize: Theme.textSizeSmall
-                    font.letterSpacing: 1
-                    elide: Text.ElideLeft
-                    width: Math.min(implicitWidth, parent.width - titleText.implicitWidth - 20)
-                }
-            }
-
-            Rectangle {
-                width: parent.width
-                height: 1
-                color: Theme.border
-            }
 
             // ── Adapter block ────────────────────────────────
             Column {
@@ -607,6 +583,5 @@ Item {
                     }
                 }
             }
-        }
     }
 }

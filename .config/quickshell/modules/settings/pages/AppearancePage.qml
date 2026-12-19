@@ -11,6 +11,7 @@ Item {
 
     property real marginLeft: 0
     property real marginRight: 10
+    readonly property int sideMargin: 20
     property real marginTop: 0
     property real marginBottom: 0
     property real labelWidth: 200   // kept for compatibility with callers; no longer used internally
@@ -102,6 +103,14 @@ Item {
 
     property var installedFonts: ({})
     property bool fontsKnown: false
+
+    // installed fonts first, each group keeps the catalog order
+    readonly property var sortedFonts: {
+        const have = [], missing = []
+        for (const f of fontCatalog)
+            (installedFonts[f.family] === true ? have : missing).push(f)
+        return have.concat(missing)
+    }
 
     // fc-list prints one line per face, e.g. "JetBrains Mono,JetBrains Mono NL"
     Process {
@@ -223,53 +232,29 @@ Item {
         if (p === "~" || p.indexOf("~/") === 0) p = Quickshell.env("HOME") + p.substring(1)
         return p
     }
+    // ---- shared kit (SettingsKit.qml) ----
+    SettingsKit.FoldState { id: foldState; file: "appearance-page-ui.json" }
+    // Settings.qml calls these on the page when you jump to a header from the search
+    function isCollapsed(k) { return foldState.isCollapsed(k) }
+    function toggleSection(k) { foldState.toggle(k) }
 
-    // ---- collapsed sections (remembered between sessions) ----
-    property var collapsed: ({})
-    function isCollapsed(k) { return collapsed[k] === true }
-    function toggleSection(k) {
-        const o = Object.assign({}, collapsed)
-        if (o[k]) delete o[k]; else o[k] = true
-        collapsed = o
-        uiSaveTimer.restart()
+    component PageScroll: SettingsKit.PageScroll {
+        marginLeft: page.marginLeft; marginTop: page.marginTop
+        marginBottom: page.marginBottom; sideMargin: page.sideMargin
     }
-    FileView {
-        id: uiFile
-        path: page.stateDir + "/appearance-page-ui.json"
-        blockLoading: true
-        printErrors: false
-        onLoaded: {
-            try {
-                const j = JSON.parse(uiFile.text())
-                page.collapsed = (j && typeof j === "object") ? j : ({})
-            } catch (error) {}
-        }
-    }
-    Timer {
-        id: uiSaveTimer
-        interval: 300
-        onTriggered: { try { uiFile.setText(JSON.stringify(page.collapsed)) } catch (error) {} }
-    }
-    // ------------------------------------------------------------------
-    // Quick jump (section chips at the top of the page)
-    // ------------------------------------------------------------------
-
-    NumberAnimation {
-        id: jumpAnim
-        target: flick
-        property: "contentY"
-        duration: 220
-        easing.type: Easing.OutCubic
-    }
-
-    function jumpTo(item) {
-        if (!item) return
-        jumpAnim.stop()
-        jumpAnim.from = flick.contentY
-        jumpAnim.to = Math.max(0, Math.min(item.y, flick.contentHeight - flick.height))
-        jumpAnim.start()
-    }
-
+    component Section: SettingsKit.Section { host: page }
+    component SectionHeader: SettingsKit.SectionHeader { host: page }
+    component SubHeader: SettingsKit.SubHeader { host: page }
+    component Card: SettingsKit.Card {}
+    component FoldBody: SettingsKit.FoldBody {}
+    component Cols: SettingsKit.Cols {}
+    component SectionTitle: SettingsKit.SectionTitle {}
+    component GroupLabel: SettingsKit.GroupLabel {}
+    component Note: SettingsKit.Note {}
+    component Divider: SettingsKit.Divider {}
+    component SmallButton: SettingsKit.SmallButton {}
+    component ToggleRow: SettingsKit.ToggleRow {}
+    component BarChoice: SettingsKit.BarChoice {}
     // ------------------------------------------------------------------
     // Reusable inline components (same pattern as BarPage)
     //
@@ -277,211 +262,9 @@ Item {
     // take one cell (parent.cellWidth), anywhere else they take the full width.
     // ------------------------------------------------------------------
 
-    component Cols: Grid {
-        property int cols: 2
-        readonly property real cellWidth: Math.floor((width - (cols - 1) * columnSpacing) / cols)
-        width: parent.width
-        columns: cols
-        columnSpacing: 12
-        rowSpacing: 6
-    }
-
-    component SectionTitle: Text {
-        color: Theme.text
-        font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeSection; font.bold: true; font.letterSpacing: 2
-    }
-
-    component GroupLabel: Text {
-        color: Theme.accent2
-        font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeGroup; font.bold: true; font.letterSpacing: 1
-    }
-
-    component Note: Text {
-        width: parent.width
-        wrapMode: Text.WordWrap
-        color: Theme.textDim
-        font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeSmall
-    }
-
-    component Divider: Rectangle {
-        width: parent.width; height: 1
-        color: Theme.border
-        opacity: 0.5
-    }
-
-    component Card: Rectangle {
-        id: card
-        readonly property bool isCard: true
-        default property alias contentData: cardColumn.data
-        width: parent.width
-        height: cardColumn.implicitHeight + 20
-        radius: Theme.radius
-        color: "#00000000"; border.width: Theme.borderWidth; border.color: Theme.border
-
-        Column {
-            id: cardColumn
-            x: 10; y: 10
-            width: parent.width - 20
-            spacing: 8
-        }
-    }
-
-    component SmallButton: Rectangle {
-        id: sb
-        property string label: ""
-        property bool current: false
-        property bool buttonEnabled: true
-        signal clicked()
-        height: 26; radius: Theme.radius
-        opacity: buttonEnabled ? 1.0 : 0.35
-        color: current ? Theme.alpha(Theme.accent, 0.10) : (sbMouse.containsMouse ? Theme.alpha(Theme.accent, 0.08) : "#00000000")
-        border.width: Theme.borderWidth
-        border.color: current || sbMouse.containsMouse ? Theme.accent : Theme.border
-
-        Text {
-            anchors.centerIn: parent
-            width: Math.min(implicitWidth, sb.width - 8)
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideRight
-            text: sb.label
-            color: sb.current ? Theme.accent : Theme.text
-            font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody; font.bold: true; font.letterSpacing: 1
-        }
-
-        MouseArea {
-            id: sbMouse
-            anchors.fill: parent; hoverEnabled: true
-            enabled: sb.buttonEnabled
-            cursorShape: Qt.PointingHandCursor
-            onClicked: sb.clicked()
-        }
-    }
-
-    // Section chip: sized to its text, scrolls the page to `target`.
-    component NavChip: SmallButton {
-        property Item target: null
-        width: Math.ceil(navMetrics.advanceWidth) + 20
-        height: 22
-
-        TextMetrics {
-            id: navMetrics
-            text: label
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.textSizeBody
-            font.bold: true
-            font.letterSpacing: 1
-        }
-
-        onClicked: page.jumpTo(target)
-    }
-
-    // On/off switch as a single button: filled dot + highlight = on.
-    component ToggleRow: Item {
-        id: tg
-        property string label: ""
-        property bool checked: false
-        signal toggled(bool v)
-
-        width: parent.cellWidth ?? parent.width
-        height: 26
-        opacity: enabled ? 1.0 : 0.4
-
-        SmallButton {
-            width: tg.width; height: tg.height
-            label: (tg.checked ? "● " : "○ ") + tg.label
-            current: tg.checked
-            buttonEnabled: tg.enabled
-            onClicked: tg.toggled(!tg.checked)
-        }
-    }
     component BarSlider: ValueSlider {
         onEditFinished: page.searchFocusReleased()
         onEscapePressed: page.closeRequested()
-    }
-
-    // Label on top, one button per option side by side (wraps after `maxCols`).
-    component BarChoice: Item {
-        id: ch
-        property string label: ""
-        property var options: []
-        property string current: ""
-        property int maxCols: 4
-        property var labels: ({})          // optional id → display text (default: id in upper case)
-        property var disabledOptions: []   // ids shown dimmed and not clickable
-        signal picked(string v)
-
-        readonly property int cols: Math.max(1, Math.min(options.length, maxCols))
-
-        width: parent.cellWidth ?? parent.width
-        height: lbl.implicitHeight + 3 + flow.implicitHeight
-        opacity: enabled ? 1.0 : 0.4
-
-        Text {
-            id: lbl
-            text: ch.label
-            color: Theme.textDim
-            font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody; font.letterSpacing: 1
-        }
-
-        Flow {
-            id: flow
-            y: lbl.implicitHeight + 3
-            width: parent.width
-            spacing: 6
-
-            Repeater {
-                model: ch.options
-                delegate: SmallButton {
-                    required property string modelData
-                    width: Math.floor((ch.width - (ch.cols - 1) * 6) / ch.cols)
-                    label: ch.labels[modelData] ?? modelData.toUpperCase()
-                    current: modelData === ch.current
-                    buttonEnabled: ch.enabled && ch.disabledOptions.indexOf(modelData) < 0
-                    onClicked: ch.picked(modelData)
-                }
-            }
-        }
-    }
-
-    // Header inside a card. Clicking it folds the Fold block below it.
-    component SubHeader: Item {
-        id: subh
-        property string title: ""
-        property string key: ""
-        readonly property bool folded: page.isCollapsed(key)
-        width: parent.width
-        height: 22
-
-        GroupLabel {
-            y: (22 - height) / 2
-            text: subh.title
-        }
-        MouseArea {
-            id: subhMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: page.toggleSection(subh.key)
-        }
-        Text {
-            anchors.right: parent.right
-            anchors.rightMargin: 8
-            y: (22 - implicitHeight) / 2
-            text: "\uf077"
-            font.family: Theme.iconFont
-            font.pixelSize: Theme.textSizeBody
-            color: subhMouse.containsMouse ? Theme.accent : Theme.textDim
-            rotation: subh.folded ? 180 : 0
-            Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-        }
-    }
-
-    // Holds the content of a card below its SubHeader and hides when that is folded.
-    component Fold: Column {
-        property string key: ""
-        width: parent.width
-        spacing: 8
-        visible: !page.isCollapsed(key)
     }
 
     // Font button: name on top, sample text below drawn in the font itself (once installed).
@@ -599,103 +382,11 @@ Item {
             }
         }
     }
-    // Header row of a section: title and fold chevron on top row.
-    // The action button (e.g. RESET) sits right below the title and is only shown while the section is open.
-    component SectionHeader: Item {
-        id: sh
-        property string title: ""
-        property string key: ""
-        property string actionLabel: ""
-        readonly property bool folded: page.isCollapsed(key)
-        readonly property bool showAction: actionLabel !== "" && !folded
-        signal action()
-        width: parent.width
-        height: 24 + (showAction ? 28 : 0)
 
-        function apply() {
-            for (const c of parent.children)
-                if (c !== sh && c.isCard === true) c.visible = !folded
-        }
-        onFoldedChanged: apply()
-        Component.onCompleted: apply()
-
-        SectionTitle {
-            x: 0
-            y: (24 - height) / 2
-            text: sh.title
-        }
-        // covers only the top row, so it never sits under the action button
-        MouseArea {
-            id: hdrMouse
-            x: 0; y: 0
-            width: parent.width; height: 24
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: page.toggleSection(sh.key)
-        }
-        Text {
-            id: chev
-            anchors.right: parent.right
-            anchors.rightMargin: 20
-            y: (24 - implicitHeight) / 2
-            text: "\uf077"
-            font.family: Theme.iconFont
-            font.pixelSize: Theme.textSizeBody
-            color: hdrMouse.containsMouse ? Theme.accent : Theme.textDim
-            rotation: sh.folded ? 180 : 0
-            Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-        }
-        SmallButton {
-            visible: sh.showAction
-            x: 0; y: 28
-            width: 80; height: 22
-            label: sh.actionLabel
-            onClicked: sh.action()
-        }
-    }
     // UI
-    Flickable {
+    PageScroll {
         id: flick
-        anchors.fill: parent 
-        anchors.leftMargin: page.marginLeft
-        anchors.rightMargin: 0    
-        anchors.topMargin: page.marginTop
-        anchors.bottomMargin: page.marginBottom
-        contentWidth: width
-        contentHeight: content.implicitHeight
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        
-        ScrollBar.vertical: ScrollBar {
-            id: scrollBar
-            implicitWidth: 8
-            leftPadding: 4
-            rightPadding: 0
-            topPadding: 35
-            bottomPadding: 8
-            background: Rectangle { color: "transparent" }
-            contentItem: Rectangle {
-                implicitWidth: 4
-                radius: width / 2
-                color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.3)
-            }
-        }
-        Column {
-            id: content
-            width: flick.width - page.marginRight
-            spacing: 8
-
-            // ---------------- TITLE + QUICK JUMP ----------------
-            Item {
-                width: parent.width; height: 26
-                Text {
-                    anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
-                    text: "APPEARANCE"; color: Theme.text
-                    font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeTitle; font.letterSpacing: 3
-                }
-            }
-
-            Rectangle { width: parent.width; height: 1; color: Theme.border }
+        title: "APPEARANCE"
 
             // ---------------- PERFORMANCE ----------------
             Column {
@@ -731,28 +422,23 @@ Item {
                     }
 
                     Cols {
+                        cols: 1
                         ToggleRow {
                             label: "GAME MODE"; checked: page.gameMode
                             onToggled: v => page.setGameMode(v)
                         }
                     }
                     Note {
-                        text: "Turns off animations, blur, shadows, rounding, gaps and borders. Your saved look is kept and restored when you turn it off."
+                        text: "Game mode turns off animations, blur, shadows, rounding, gaps and borders."
                     }
                 }
             }
 
             // ---------------- HUB ----------------
-            Column {
-                id: secHub
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader {
-                    title: "HUB"; key: "hub"
-                    actionLabel: "RESET"
-                    onAction: Theme.resetHub()
-                }
+            Section {
+                title: "HUB"; key: "hub"
+                actionLabel: "RESET"
+                onAction: Theme.resetHub()
 
                 Card {
                     Cols {
@@ -826,12 +512,12 @@ Item {
                 Card {
                     SubHeader { title: "MORE FONTS (ARCH / AUR)"; key: "fonts" }
 
-                    Fold {
-                        key: "fonts"
+                    FoldBody {
+                        open: !page.isCollapsed("fonts")
 
                         Cols {
                             Repeater {
-                                model: page.fontCatalog
+                                model: page.sortedFonts
                                 delegate: FontButton {
                                     required property var modelData
                                     readonly property bool have: page.installedFonts[modelData.family] === true
@@ -855,9 +541,11 @@ Item {
                         }
                     }
                 }
+            }
+
             // ---------------- BACKGROUND IMAGE ----------------
             Column {
-                id: secImage; readonly property bool isCard: true
+                id: secImage
                 width: parent.width; spacing: 6
                 topPadding: 2
                 bottomPadding: 6
@@ -973,18 +661,11 @@ Item {
                     }
                 }
             }
-            }
             // ---------------- WINDOWS & GAPS ----------------
-            Column {
-                id: secWindows
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader {
-                    title: "WINDOWS & GAPS"; key: "windows"
-                    actionLabel: "RESET"
-                    onAction: page.resetLook()
-                }
+            Section {
+                title: "WINDOWS & GAPS"; key: "windows"
+                actionLabel: "RESET"
+                onAction: page.resetLook()
 
                 Card {
                     GroupLabel { text: "GAPS" }
@@ -1301,7 +982,6 @@ Item {
                     }
                 }
             }
-        }
     }
 
     Component.onCompleted: {

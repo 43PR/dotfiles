@@ -10,6 +10,7 @@ Item {
 
     property real marginLeft: 0
     property real marginRight: 10
+    readonly property int sideMargin: 20
     property real marginTop: 0
     property real marginBottom: 0
     property real labelWidth: 70
@@ -97,37 +98,19 @@ Item {
     }
 
     Component.onCompleted: refreshPorts()
+    // ---- shared kit (SettingsKit.qml) ----
+    SettingsKit.FoldState { id: foldState; file: "audio-page-ui.json" }
+    // Settings.qml calls these on the page when you jump to a header from the search
+    function isCollapsed(k) { return foldState.isCollapsed(k) }
+    function toggleSection(k) { foldState.toggle(k) }
 
-    // ------------------------------------------------------------------
-    // Reusable inline components
-    // ------------------------------------------------------------------
-
-    component SectionTitle: Text {
-        color: Theme.text
-        font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeSection; font.bold: true; font.letterSpacing: 2
+    component PageScroll: SettingsKit.PageScroll {
+        marginLeft: page.marginLeft; marginTop: page.marginTop
+        marginBottom: page.marginBottom; sideMargin: page.sideMargin
     }
-
-    component GroupLabel: Text {
-        color: Theme.text
-        font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeGroup; font.bold: true; font.letterSpacing: 1
-    }
-
-    component Card: Rectangle {
-        id: card
-        default property alias contentData: cardColumn.data
-        width: parent.width
-        height: cardColumn.implicitHeight + 28
-        radius: Theme.radius
-        color: "#00000000"; border.width: 1; border.color: Theme.border
-
-        Column {
-            id: cardColumn
-            x: 14; y: 14
-            width: parent.width - 28
-            spacing: 16
-        }
-    }
-
+    component Section: SettingsKit.Section { host: page }
+    component Card: SettingsKit.Card {}
+    component GroupLabel: SettingsKit.GroupLabel {}
     // 28x28 mute toggle (speaker / mic icon), turns red while muted
     component MuteButton: Rectangle {
         id: mb
@@ -374,51 +357,20 @@ Item {
         }
     }
 
-    // ------------------------------------------------------------------
     // UI
-    // ------------------------------------------------------------------
-
-    Flickable {
+    PageScroll {
         id: flick
-        anchors.fill: parent
-        anchors.leftMargin: page.marginLeft; anchors.rightMargin: page.marginRight
-        anchors.topMargin: page.marginTop; anchors.bottomMargin: page.marginBottom
-        contentWidth: width
-        contentHeight: content.implicitHeight
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-
-        ScrollBar.vertical: ScrollBar {
-            id: scrollBar
-
-            background: Rectangle {
-                color: "transparent"
-                radius: width / 2
-            }
-            contentItem: Rectangle {
-                color: "transparent"
-                radius: width / 2
-            }
-        }
+        title: "AUDIO"
+        showScrollBar: false
+        contentSpacing: 14
 
         Column {
-            id: content
-            width: flick.width
+            width: parent.width
             spacing: 14
 
-            Text {
-                text: "AUDIO"; color: Theme.text
-                font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeTitle; font.letterSpacing: 3
-            }
-
-            Rectangle { width: parent.width; height: 1; color: Theme.border }
-
             // ---------------- OUTPUT ----------------
-            Column {
-                width: parent.width; spacing: 10
-                topPadding: 6
-
-                SectionTitle { text: "OUTPUT" }
+            Section {
+                title: "OUTPUT"; key: "OUTPUT"
 
                 Card {
                     Column {
@@ -500,11 +452,8 @@ Item {
             }
 
             // ---------------- INPUT ----------------
-            Column {
-                width: parent.width; spacing: 10
-                topPadding: 6
-
-                SectionTitle { text: "INPUT" }
+            Section {
+                title: "INPUT"; key: "INPUT"
 
                 Card {
                     Column {
@@ -588,22 +537,9 @@ Item {
             }
 
             // ---------------- PER-APP VOLUME ----------------
-            Column {
-                width: parent.width; spacing: 10
-                topPadding: 6
-                bottomPadding: 6
-
-                Row {
-                    spacing: 10
-                    SectionTitle { text: "PER-APP VOLUME" }
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: page.appStreams.length
-                        color: Theme.textDim
-                        font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeSmall
-                    }
-                }
-
+            Section {
+                title: "PER-APP VOLUME"; key: "apps"
+                
                 Card {
                     Column {
                         width: parent.width; spacing: 8

@@ -19,6 +19,7 @@ Item {
 
     property real marginLeft: 0
     property real marginRight: 10
+    readonly property int sideMargin: 20
     property real marginTop: 0
     property real marginBottom: 0
     signal searchFocusReleased()
@@ -512,32 +513,10 @@ Item {
     }
     onVisibleChanged: if (!visible) { stopPreview(); setNotifPinned(false) }
     Component.onDestruction: { stopPreview(); setNotifPinned(false) }
-    // ---- collapsed sections (remembered between sessions) ----
-    property var collapsed: ({})
-    function isCollapsed(k) { return collapsed[k] === true }
-    function toggleSection(k) {
-        const o = Object.assign({}, collapsed)
-        if (o[k]) delete o[k]; else o[k] = true
-        collapsed = o
-        uiSaveTimer.restart()
-    }
-    FileView {
-        id: uiFile
-        path: page.stateDir + "/widgets-page-ui.json"
-        blockLoading: true
-        printErrors: false
-        onLoaded: {
-            try {
-                const j = JSON.parse(uiFile.text())
-                page.collapsed = (j && typeof j === "object") ? j : ({})
-            } catch (error) {}
-        }
-    }
-    Timer {
-        id: uiSaveTimer
-        interval: 300
-        onTriggered: { try { uiFile.setText(JSON.stringify(page.collapsed)) } catch (error) {} }
-    }
+    // ---- shared kit (SettingsKit.qml) ----
+    SettingsKit.FoldState { id: foldState; file: "widgets-page-ui.json" }
+    function isCollapsed(k) { return foldState.isCollapsed(k) }
+    function toggleSection(k) { foldState.toggle(k) }
 
     // ------------------------------------------------------------------
     // Reusable inline components (same look as BarPage)
@@ -592,208 +571,29 @@ Item {
         // ignore the file-change echo of our own write
         Timer { id: selfTimer; interval: 600; onTriggered: st.selfWrite = false }
     }
+    // ---- shared kit aliases ----
+    component PageScroll: SettingsKit.PageScroll {
+        marginLeft: page.marginLeft; marginTop: page.marginTop
+        marginBottom: page.marginBottom; sideMargin: page.sideMargin
+    }
+    component Section: SettingsKit.Section { host: page }
+    component SectionHeader: SettingsKit.SectionHeader { host: page }
+    component SubHeader: SettingsKit.SubHeader { host: page }
+    component Card: SettingsKit.Card {}
+    component FoldBody: SettingsKit.FoldBody {}
+    component Cols: SettingsKit.Cols {}
+    component SectionTitle: SettingsKit.SectionTitle {}
+    component GroupLabel: SettingsKit.GroupLabel {}
+    component Note: SettingsKit.Note {}
+    component Divider: SettingsKit.Divider {}
+    component SmallButton: SettingsKit.SmallButton {}
+    component ToggleRow: SettingsKit.ToggleRow {}
+    component CycleChoice: SettingsKit.CycleChoice {}
 
-    // Grid of N equal columns.
-    component Cols: Grid {
-        property int cols: 2
-        readonly property real cellWidth: Math.floor((width - (cols - 1) * columnSpacing) / cols)
-        width: parent.width
-        columns: cols
-        columnSpacing: 12
-        rowSpacing: 6
-    }
-
-    component SectionTitle: Text {
-        color: Theme.text
-        font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeSection; font.bold: true; font.letterSpacing: 2
-    }
-    component SectionHeader: Item {
-        id: sh
-        property string title: ""
-        property string key: ""
-        property bool small: false
-        readonly property bool folded: page.isCollapsed(key)
-        width: parent.width
-        height: small ? 20 : 24
-
-        function apply() {
-            for (const c of parent.children)
-                if (c !== sh && c.isCard === true) c.visible = !folded
-        }
-        onFoldedChanged: apply()
-        Component.onCompleted: apply()
-
-        SectionTitle {
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            text: sh.title
-            font.pixelSize: sh.small ? Theme.textSizeGroup : Theme.textSizeSection
-        }
-        Text {
-            anchors.right: parent.right
-            anchors.rightMargin: 30
-            anchors.verticalCenter: parent.verticalCenter
-            text: ""
-            font.family: Theme.iconFont
-            font.pixelSize: Theme.textSizeBody
-            color: hdrMouse.containsMouse ? Theme.accent : Theme.textDim
-            rotation: sh.folded ? 180 : 0
-            Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-        }
-        MouseArea {
-            id: hdrMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: page.toggleSection(sh.key)
-        }
-    }
-    component GroupLabel: Text {
-        color: Theme.accent2
-        font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeGroup; font.bold: true; font.letterSpacing: 1
-    }
-    component SubHeader: Item {
-        id: sub
-        property string title: ""
-        property string key: ""
-        readonly property bool folded: page.isCollapsed(key)
-        width: parent.width
-        height: 24
-
-        GroupLabel {
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            text: sub.title
-        }
-        Text {
-            anchors.right: parent.right
-            anchors.rightMargin: 20
-            anchors.verticalCenter: parent.verticalCenter
-            text: ""
-            font.family: Theme.iconFont
-            font.pixelSize: Theme.textSizeBody
-            color: subMouse.containsMouse ? Theme.accent : Theme.textDim
-            rotation: sub.folded ? 180 : 0
-            Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-        }
-        MouseArea {
-            id: subMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: page.toggleSection(sub.key)
-        }
-    }
-    component Note: Text {
-        width: parent.width
-        wrapMode: Text.WordWrap
-        color: Theme.textDim
-        font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeSmall
-    }
-    component Divider: Rectangle {
-        width: parent.width; height: 1
-        color: Theme.border
-        opacity: 0.5
-    }
-    component Card: Rectangle {
-        id: card
-        readonly property bool isCard: true
-        default property alias contentData: cardColumn.data
-        width: parent.width
-        height: cardColumn.implicitHeight + 20
-        radius: Theme.radius
-        color: "#00000000"; border.width: 1; border.color: Theme.border
-
-        Column {
-            id: cardColumn
-            x: 10; y: 10
-            width: parent.width - 20
-            spacing: 8
-        }
-    }
-    component SmallButton: Rectangle {
-        id: sb
-        property string label: ""
-        property bool current: false
-        property bool buttonEnabled: true
-        property string labelFont: Theme.fontFamily
-        signal clicked()
-        height: 26; radius: Theme.radius
-        opacity: buttonEnabled ? 1.0 : 0.35
-        color: current ? Theme.alpha(Theme.accent, 0.10) : (sbMouse.containsMouse ? Theme.alpha(Theme.accent, 0.08) : "#00000000")
-        border.width: 1
-        border.color: current || sbMouse.containsMouse ? Theme.accent : Theme.border
-
-        Text {
-            anchors.centerIn: parent
-            width: Math.min(implicitWidth, sb.width - 8)
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideRight
-            text: sb.label
-            color: sb.current ? Theme.accent : Theme.text
-            font.family: sb.labelFont; font.pixelSize: Theme.textSizeBody; font.bold: true; font.letterSpacing: 1
-        }
-        MouseArea {
-            id: sbMouse
-            anchors.fill: parent; hoverEnabled: true
-            enabled: sb.buttonEnabled
-            cursorShape: Qt.PointingHandCursor
-            onClicked: sb.clicked()
-        }
-    }
-    component ToggleRow: Item {
-        id: tg
-        property string label: ""
-        property bool checked: false
-        property bool locked: false
-        signal toggled(bool v)
-
-        width: parent.cellWidth ?? parent.width
-        height: 26
-        opacity: enabled ? 1.0 : 0.4
-
-        SmallButton {
-            width: tg.width; height: 26
-            label: (tg.checked ? "● " : "○ ") + tg.label
-            current: tg.checked
-            buttonEnabled: !tg.locked
-            onClicked: tg.toggled(!tg.checked)
-        }
-    }
     component BarSlider: ValueSlider {
         onEditFinished: page.searchFocusReleased()
         onEscapePressed: page.closeRequested()
     }
-    component CycleChoice: Item {
-        id: cy
-        property string label: ""
-        property var options: []
-        property string current: ""
-        property var labels: ({})
-        signal picked(string v)
-
-        width: parent.cellWidth ?? parent.width
-        height: cyLabel.implicitHeight + 3 + 26
-        opacity: enabled ? 1.0 : 0.4
-
-        Text {
-            id: cyLabel
-            text: cy.label
-            color: Theme.textDim
-            font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody; font.letterSpacing: 1
-        }
-        SmallButton {
-            y: cyLabel.implicitHeight + 3
-            width: cy.width
-            label: (cy.labels[cy.current] ?? cy.current.toUpperCase()) + "  ›"
-            buttonEnabled: cy.enabled
-            onClicked: {
-                const i = cy.options.indexOf(cy.current)
-                cy.picked(cy.options[(i + 1) % cy.options.length])
-            }
-        }
-    }
-
     // Text field for a #RRGGBB colour. Only a complete, valid value is emitted (the "#" is optional when typing).
     component HexField: Item {
         id: hx
@@ -888,6 +688,7 @@ Item {
                 decimals: modelData.dec ?? 0
                 displayScale: modelData.scale ?? 1
                 value: sgr.store.val(modelData.k)
+                defaultValue: sgr.store.defaults[modelData.k] ?? NaN
                 onMoved: v => sgr.store.set(modelData.k, v)
             }
         }
@@ -912,51 +713,10 @@ Item {
         }
     }
 
-    // ------------------------------------------------------------------
     // UI
-    // ------------------------------------------------------------------
-
-    Flickable {
+    PageScroll {
         id: flick
-        anchors.fill: parent
-        anchors.leftMargin: page.marginLeft
-        anchors.rightMargin: 0
-        anchors.topMargin: page.marginTop
-        anchors.bottomMargin: page.marginBottom
-        contentWidth: width
-        contentHeight: content.implicitHeight
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-
-        ScrollBar.vertical: ScrollBar {
-            implicitWidth: 8
-            leftPadding: 4
-            rightPadding: 0
-            topPadding: 35
-            bottomPadding: 8
-            background: Rectangle { color: "transparent" }
-            contentItem: Rectangle {
-                implicitWidth: 4
-                radius: width / 2
-                color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.3)
-            }
-        }
-
-        Column {
-            id: content
-            width: flick.width
-            spacing: 8
-
-            // ---------------- TITLE ----------------
-            Item {
-                width: parent.width; height: 26
-                Text {
-                    anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
-                    text: "WIDGETS"; color: Theme.text
-                    font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeTitle; font.letterSpacing: 3
-                }
-            }
-            Rectangle { width: parent.width; height: 1; color: Theme.border }
+        title: "WIDGETS"
             // ---------------- QUICK TOGGLE ----------------
             Card {
                 SmallButton {
@@ -992,12 +752,9 @@ Item {
             }
 
             // ---------------- MEDIA ----------------
-            Column {
+            Section {
                 id: secMedia
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "MEDIA"; key: "media" }
+                title: "MEDIA"; key: "media" 
 
                 Card {
                     SmallButton {
@@ -1064,12 +821,9 @@ Item {
             }
 
             // ---------------- LYRICS ----------------
-            Column {
+            Section {
                 id: secLyrics
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "LYRICS"; key: "lyrics" }
+                title: "LYRICS"; key: "lyrics" 
 
                 Card {
                     SmallButton {
@@ -1103,6 +857,7 @@ Item {
                         label: "FADE LENGTH"
                         from: 0; to: 1000; step: 25; unit: " ms"
                         value: lyrics.val("animMs")
+                        defaultValue: page.lyricsDefaults["animMs"]
                         onMoved: v => lyrics.set("animMs", v)
                     }
 
@@ -1126,12 +881,9 @@ Item {
                 }
             }
             // ---------------- CLOCK ----------------
-            Column {
+            Section {
                 id: secClock
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "CLOCK"; key: "clock" }
+                title: "CLOCK"; key: "clock" 
 
                 Card {
                     SmallButton {
@@ -1210,12 +962,9 @@ Item {
                 }
             }
             // ---------------- VISUALIZER ----------------
-            Column {
+            Section {
                 id: secViz
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "VISUALIZER"; key: "visualizer" }
+                title: "VISUALIZER"; key: "visualizer" 
 
                 Card {
                     SmallButton {
@@ -1284,24 +1033,19 @@ Item {
                 }
             }
             // ---------------- OSDs (group) ----------------
-            Column {
+            Section {
                 id: secOsds
-                width: parent.width; spacing: 8
-                topPadding: 2
-
-                SectionHeader { title: "OSDs"; key: "osds" }
+                spacing: 8
+                title: "OSDs"; key: "osds"
 
                 Column {
                     width: parent.width; spacing: 8
                     visible: !page.isCollapsed("osds")
 
             // ---------------- SYSTEM OSD ----------------
-            Column {
+            Section {
                 id: secShot
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "SYSTEM"; key: "screenshot"; small: true }
+                title: "SYSTEM"; key: "screenshot"; small: true 
 
                 Card {
                     SmallButton {
@@ -1337,12 +1081,9 @@ Item {
             }
 
             // ---------------- NOTIFICATIONS ----------------
-            Column {
+            Section {
                 id: secNotif
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "NOTIFICATIONS"; key: "notifications"; small: true }
+                title: "NOTIFICATIONS"; key: "notifications"; small: true 
 
                 Card {
                     Cols {
@@ -1385,12 +1126,9 @@ Item {
             }
     
             // ---------------- VOLUME & BRIGHTNESS ----------------
-            Column {
+            Section {
                 id: secVolume
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "VOLUME & BRIGHTNESS"; key: "volume"; small: true }
+                title: "VOLUME & BRIGHTNESS"; key: "volume"; small: true 
 
                 Card {
                     Cols {
@@ -1443,7 +1181,6 @@ Item {
             }
                 }   // inner Column
             }       // secOsds
-        }
     }
 
     Component.onCompleted: {

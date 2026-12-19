@@ -11,6 +11,7 @@ Item {
 
     property real marginLeft: 0
     property real marginRight: 10
+    readonly property int sideMargin: 20
     property real marginTop: 0
     property real marginBottom: 0
     // Settings.qml listens for this and gives keyboard focus back to the window (so Esc works)
@@ -110,6 +111,45 @@ Item {
         saveTimer.restart()
     }
 
+    // Per-section reset: drop the overrides so the keys fall back to defaults.
+    // Keys match the section `key:`. "position" is left out of the bar section
+    // on purpose (it moves the whole bar through IPC).
+    readonly property var sectionKeys: ({
+        bar: ["style", "autoFit", "stripDivide", "stripCorner", "stripFrame", "stripPad",
+              "stripRadius", "stripAngle", "stripFlare", "frameRadius", "frameMargin",
+              "barScale", "bgOpacity", "modPad", "islandGap", "radius", "thickness",
+              "insetH", "insetV", "margin", "scale", "borderOpacity", "borderWidth",
+              "border", "allScreens", "dragModules", "syncOpacity", "noReserve"],
+        modules: ["hidden"],
+        clock: ["clockScale", "clockBold", "dateBold", "clock24", "clockSeconds", "clockPadHour",
+                "clockAmPm", "clockDate", "clockDay", "clockDot", "clockDayOnly", "clockCase",
+                "dateOrder", "clockDivider"],
+        weather: ["weatherF", "weatherSymbol", "weatherNumber", "weatherIcon", "weatherCase"],
+        workspaces: ["wsStyle", "wsText", "wsTextScale", "wsDot", "wsGap",
+                     "tasksScale", "tasksGap", "tasksColor"],
+        media: ["mediaStyle", "mediaScroll", "mediaMusicOnly", "mediaMaxW", "mediaVizWidth",
+                "mediaVizBars", "mediaVizDot", "mediaVizHeight", "mediaVizSens",
+                "mediaVizRound", "mediaVizFade"],
+        tray: ["trayArrowScale"],
+        stats: ["statsRing", "statsNumbers", "statsIcons", "statsPercent", "statsBorder",
+                "statsScale", "statsRadius", "statsGap", "statsWarn", "tempWarn"],
+        battvol: ["batRing", "batLabel", "batNumber", "batPercent", "batScale", "batLowPct",
+                  "volRing", "volLabel", "volNumber", "volPercent", "volScale", "volStep", "volMax"],
+        light: ["lightIcons", "brightRing", "nightRing", "brightStep", "nightStep"],
+        nudge: ["posTop", "posBottom", "posLeft", "posRight"],
+        hover: ["hoverFx"],
+        tooltips: ["tooltips", "tooltipHints", "tooltipBorder", "tipDelay", "tooltipScale"],
+        actions: ["clockPrimary", "clockSecondary", "clockTertiary",
+                  "settingsPrimary", "settingsSecondary", "settingsTertiary"]
+    })
+
+    function resetSection(key) {
+        const o = Object.assign({}, s)
+        for (const k of (sectionKeys[key] || [])) delete o[k]
+        s = o
+        saveTimer.restart()
+    }
+
     readonly property bool modified: Object.keys(defaults).some(k => val(k) !== defaults[k])
     readonly property bool vertical: val("position") === "left" || val("position") === "right"
     readonly property bool strip: val("style") === "strip"
@@ -179,32 +219,6 @@ Item {
 
     // ignore the file-change echo of our own write
     Timer { id: selfTimer; interval: 600; onTriggered: page.selfWrite = false }
-    // ---- collapsed sections (remembered between sessions) ----
-    property var collapsed: ({})
-    function isCollapsed(k) { return collapsed[k] === true }
-    function toggleSection(k) {
-        const o = Object.assign({}, collapsed)
-        if (o[k]) delete o[k]; else o[k] = true
-        collapsed = o
-        uiSaveTimer.restart()
-    }
-    FileView {
-        id: uiFile
-        path: page.stateDir + "/bar-page-ui.json"
-        blockLoading: true
-        printErrors: false
-        onLoaded: {
-            try {
-                const j = JSON.parse(uiFile.text())
-                page.collapsed = (j && typeof j === "object") ? j : ({})
-            } catch (error) {}
-        }
-    }
-    Timer {
-        id: uiSaveTimer
-        interval: 300
-        onTriggered: { try { uiFile.setText(JSON.stringify(page.collapsed)) } catch (error) {} }
-    }
     // ------------------------------------------------------------------
     // Quick jump (section chips at the top of the page)
     // ------------------------------------------------------------------
@@ -232,285 +246,37 @@ Item {
     // take one cell (parent.cellWidth), anywhere else they take the full width.
     // ------------------------------------------------------------------
 
-    // Grid of N equal columns. Put sliders / toggles / cycle buttons inside.
-    component Cols: Grid {
-        property int cols: 2
-        readonly property real cellWidth: Math.floor((width - (cols - 1) * columnSpacing) / cols)
-        width: parent.width
-        columns: cols
-        columnSpacing: 12
-        rowSpacing: 6
+    // ---- shared kit (SettingsKit.qml) ----
+    SettingsKit.FoldState { id: foldState; file: "bar-page-ui.json" }
+    // Settings.qml calls these on the page when you jump to a header from the search
+    function isCollapsed(k) { return foldState.isCollapsed(k) }
+    function toggleSection(k) { foldState.toggle(k) }
+
+    component PageScroll: SettingsKit.PageScroll {
+        marginLeft: page.marginLeft; marginTop: page.marginTop
+        marginBottom: page.marginBottom; sideMargin: page.sideMargin
     }
+    component Section: SettingsKit.Section { host: page }
+    component SectionHeader: SettingsKit.SectionHeader { host: page }
+    component SubHeader: SettingsKit.SubHeader { host: page }
+    component Card: SettingsKit.Card {}
+    component FoldBody: SettingsKit.FoldBody {}
+    component Cols: SettingsKit.Cols {}
+    component SectionTitle: SettingsKit.SectionTitle {}
+    component GroupLabel: SettingsKit.GroupLabel {}
+    component Note: SettingsKit.Note {}
+    component Divider: SettingsKit.Divider {}
+    component SmallButton: SettingsKit.SmallButton {}
+    component ToggleRow: SettingsKit.ToggleRow {}
+    component BarChoice: SettingsKit.BarChoice {}
+    component CycleChoice: SettingsKit.CycleChoice {}
+    component InputField: SettingsKit.InputField {}
 
-    component SectionTitle: Text {
-        color: Theme.text
-        font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeSection; font.bold: true; font.letterSpacing: 2
-    }
-    // Section title + minimal chevron (no border, no background). Folds the Card(s) next to it.
-    component SectionHeader: Item {
-        id: sh
-        property string title: ""
-        property string key: ""
-        readonly property bool folded: page.isCollapsed(key)
-        width: parent.width
-        height: 24
-
-        function apply() {
-            for (const c of parent.children)
-                if (c !== sh && c.isCard === true) c.visible = !folded
-        }
-        onFoldedChanged: apply()
-        Component.onCompleted: apply()
-
-        SectionTitle {
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            text: sh.title
-        }
-        Text {
-            id: chev
-            anchors.right: parent.right
-            anchors.rightMargin: 30
-            anchors.verticalCenter: parent.verticalCenter
-            text: "\uf077"
-            font.family: Theme.iconFont
-            font.pixelSize: Theme.textSizeBody
-            color: hdrMouse.containsMouse ? Theme.accent : Theme.textDim
-            rotation: sh.folded ? 180 : 0
-            Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-        }
-        MouseArea {
-            id: hdrMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: page.toggleSection(sh.key)
-        }
-    }
-    component GroupLabel: Text {
-        color: Theme.accent2
-        font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeGroup; font.bold: true; font.letterSpacing: 1
-    }
-
-    // Collapsible sub-header inside a Card. Click to fold the group that follows it.
-    component SubHeader: Item {
-        id: sub
-        property string title: ""
-        property string key: ""
-        readonly property bool folded: page.isCollapsed(key)
-        width: parent.width
-        height: 24
-
-        GroupLabel {
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            text: sub.title
-        }
-        Text {
-            anchors.right: parent.right
-            anchors.rightMargin: 20
-            anchors.verticalCenter: parent.verticalCenter
-            text: "\uf077"
-            font.family: Theme.iconFont
-            font.pixelSize: Theme.textSizeBody
-            color: subMouse.containsMouse ? Theme.accent : Theme.textDim
-            rotation: sub.folded ? 180 : 0
-            Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-        }
-        MouseArea {
-            id: subMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: page.toggleSection(sub.key)
-        }
-    }
-
-    // small grey explanation under a section title
-    component Note: Text {
-        width: parent.width
-        wrapMode: Text.WordWrap
-        color: Theme.textDim
-        font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeSmall
-    }
-
-    component Divider: Rectangle {
-        width: parent.width; height: 1
-        color: Theme.border
-        opacity: 0.5
-    }
-
-    component Card: Rectangle {
-        id: card
-        readonly property bool isCard: true
-        default property alias contentData: cardColumn.data
-        width: parent.width
-        height: cardColumn.implicitHeight + 20
-        radius: Theme.radius
-        color: "#00000000"; border.width: 1; border.color: Theme.border
-
-        Column {
-            id: cardColumn
-            x: 10; y: 10
-            width: parent.width - 20
-            spacing: 8
-        }
-    }
-
-    component SmallButton: Rectangle {
-        id: sb
-        property string label: ""
-        property bool current: false
-        property bool buttonEnabled: true
-        property string labelFont: Theme.fontFamily
-        signal clicked()
-        height: 26; radius: Theme.radius
-        opacity: buttonEnabled ? 1.0 : 0.35
-        color: current ? Theme.alpha(Theme.accent, 0.10) : (sbMouse.containsMouse ? Theme.alpha(Theme.accent, 0.08) : "#00000000")
-        border.width: 1
-        border.color: current || sbMouse.containsMouse ? Theme.accent : Theme.border
-
-        Text {
-            anchors.centerIn: parent
-            width: Math.min(implicitWidth, sb.width - 8)
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideRight
-            text: sb.label
-            color: sb.current ? Theme.accent : Theme.text
-            font.family: sb.labelFont; font.pixelSize: Theme.textSizeBody; font.bold: true; font.letterSpacing: 1
-        }
-
-        MouseArea {
-            id: sbMouse
-            anchors.fill: parent; hoverEnabled: true
-            enabled: sb.buttonEnabled
-            cursorShape: Qt.PointingHandCursor
-            onClicked: sb.clicked()
-        }
-    }
-
-    // Section chip: sized to its text, scrolls the page to `target`.
-    component NavChip: SmallButton {
-        property Item target: null
-        width: Math.ceil(navMetrics.advanceWidth) + 20
-        height: 22
-
-        TextMetrics {
-            id: navMetrics
-            text: label
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.textSizeBody
-            font.bold: true
-            font.letterSpacing: 1
-        }
-
-        onClicked: page.jumpTo(target)
-    }
-
-    // On/off switch as a single button: filled dot + highlight = on.
-    component ToggleRow: Item {
-        id: tg
-        property string label: ""
-        property bool checked: false
-        property bool locked: false
-        signal toggled(bool v)
-
-        width: parent.cellWidth ?? parent.width
-        height: 26
-        opacity: enabled ? 1.0 : 0.4
-
-        SmallButton {
-            y: tg.height - 26
-            width: tg.width; height: 26
-            label: (tg.checked ? "● " : "○ ") + tg.label
-            current: tg.checked
-            buttonEnabled: !tg.locked
-            onClicked: tg.toggled(!tg.checked)
-        }
-    }
     component BarSlider: ValueSlider {
         onEditFinished: page.searchFocusReleased()
         onEscapePressed: page.closeRequested()
     }
     signal closeRequested()
-    // Label on top, one button per option side by side (wraps after `maxCols`).
-    // Use for short lists where seeing every option at once helps.
-    component BarChoice: Item {
-        id: ch
-        property string label: ""
-        property var options: []
-        property string current: ""
-        property int maxCols: 4
-        property var labels: ({})       // optional id → display text (default: id in upper case)
-        signal picked(string v)
-
-        readonly property int cols: Math.max(1, Math.min(options.length, maxCols))
-
-        width: parent.cellWidth ?? parent.width
-        height: lbl.implicitHeight + 3 + flow.implicitHeight
-        opacity: enabled ? 1.0 : 0.4
-
-        Text {
-            id: lbl
-            text: ch.label
-            color: Theme.textDim
-            font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody; font.letterSpacing: 1
-        }
-
-        Flow {
-            id: flow
-            y: lbl.implicitHeight + 3
-            width: parent.width
-            spacing: 6
-
-            Repeater {
-                model: ch.options
-                delegate: SmallButton {
-                    required property string modelData
-                    width: Math.floor((ch.width - (ch.cols - 1) * 6) / ch.cols)
-                    label: ch.labels[modelData] ?? modelData.toUpperCase()
-                    current: modelData === ch.current
-                    buttonEnabled: ch.enabled
-                    onClicked: ch.picked(modelData)
-                }
-            }
-        }
-    }
-
-    // Label on top, ONE button below that shows the current option; click = next option.
-    // Compact replacement for long option lists.
-    component CycleChoice: Item {
-        id: cy
-        property string label: ""
-        property var options: []
-        property string current: ""
-        property var labels: ({})
-        signal picked(string v)
-
-        width: parent.cellWidth ?? parent.width
-        property string valueFont: Theme.fontFamily
-        height: cyLabel.implicitHeight + 3 + 26
-        opacity: enabled ? 1.0 : 0.4
-
-        Text {
-            id: cyLabel
-            text: cy.label
-            color: Theme.textDim
-            font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody; font.letterSpacing: 1
-        }
-
-        SmallButton {
-            y: cyLabel.implicitHeight + 3
-            width: cy.width
-            labelFont: cy.valueFont
-            label: (cy.labels[cy.current] ?? cy.current.toUpperCase()) + "  ›"
-            buttonEnabled: cy.enabled
-            onClicked: {
-                const i = cy.options.indexOf(cy.current)
-                cy.picked(cy.options[(i + 1) % cy.options.length])
-            }
-        }
-    }
 
     // ------------------------------------------------------------------
     // UI
@@ -521,66 +287,23 @@ Item {
     // Options that belong to a module are dimmed while that module is off.
     // ------------------------------------------------------------------
 
-    Flickable {
+    PageScroll {
         id: flick
-        anchors.fill: parent 
-        anchors.leftMargin: page.marginLeft
-        anchors.rightMargin: 0    
-        anchors.topMargin: page.marginTop
-        anchors.bottomMargin: page.marginBottom
-        contentWidth: width
-        contentHeight: content.implicitHeight
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        
-        ScrollBar.vertical: ScrollBar {
-            id: scrollBar
-            implicitWidth: 8
-            leftPadding: 4
-            rightPadding: 0
-            topPadding: 35
-            bottomPadding: 8
-            background: Rectangle { color: "transparent" }
-            contentItem: Rectangle {
-                implicitWidth: 4
-                radius: width / 2
-                color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.3)
-            }
+        title: "BAR"
+        titleContent: SmallButton {
+            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+            width: 110; height: 22
+            label: "RESET ALL"
+            buttonEnabled: page.modified
+            onClicked: page.resetAll()
         }
-        Column {
-            id: content
-            width: flick.width
-            spacing: 8
-
-            // ---------------- TITLE + RESET ----------------
-            Item {
-                width: parent.width; height: 26
-
-                Text {
-                    anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
-                    text: "BAR"; color: Theme.text
-                    font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeTitle; font.letterSpacing: 3
-                }
-
-                SmallButton {
-                    anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                    width: 110; height: 22
-                    label: "RESET ALL"
-                    buttonEnabled: page.modified
-                    onClicked: page.resetAll()
-                }
-            }
-
-            Rectangle { width: parent.width; height: 1; color: Theme.border }
 
             // ---------------- LAYOUT + APPEARANCE ----------------
             // Where the bar sits, how big it is, and how it looks.
-            Column {
+            Section {
                 id: secBar
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "LAYOUT & APPEARANCE"; key: "bar" }
+                title: "LAYOUT & APPEARANCE"; key: "bar"
+                actionLabel: "RESET"; onAction: page.resetSection("bar")
 
                 Card {
                     BarChoice {
@@ -607,10 +330,8 @@ Item {
                     Divider { visible: page.strip }
                     SubHeader { title: "STRIP OPTIONS"; key: "stripOpts"; visible: page.strip }
 
-                    Column {
-                        width: parent.width
-                        spacing: 8
-                        visible: page.strip && !page.isCollapsed("stripOpts")
+                    FoldBody {
+                        open: page.strip && !page.isCollapsed("stripOpts")
 
                         BarChoice {
                             label: "STRIP DIVIDE"
@@ -641,6 +362,7 @@ Item {
                                 label: "SECTION PADDING"
                                 from: 0; to: 60; step: 1; unit: " px"
                                 value: page.val("stripPad")
+                                defaultValue: page.defaults.stripPad
                                 onMoved: v => page.set("stripPad", v)
                             }
                             BarSlider {
@@ -648,6 +370,7 @@ Item {
                                 visible: page.val("stripCorner") !== "square"
                                 from: 0; to: 40; step: 1; unit: " px"
                                 value: page.val("stripRadius")
+                                defaultValue: page.defaults.stripRadius
                                 onMoved: v => page.set("stripRadius", v)
                             }
                             BarSlider {
@@ -655,6 +378,7 @@ Item {
                                 visible: page.val("stripCorner") === "angle"
                                 from: 10; to: 60; step: 1; unit: "°"
                                 value: page.val("stripAngle")
+                                defaultValue: page.defaults.stripAngle
                                 onMoved: v => page.set("stripAngle", v)
                             }
                             BarSlider {
@@ -662,6 +386,7 @@ Item {
                                 visible: page.val("stripCorner") === "tab"
                                 from: 0; to: 40; step: 1; unit: " px"
                                 value: page.val("stripFlare")
+                                defaultValue: page.defaults.stripFlare
                                 onMoved: v => page.set("stripFlare", v)
                             }
                             BarSlider {
@@ -669,6 +394,7 @@ Item {
                                 visible: page.val("stripFrame")
                                 from: 0; to: 20; step: 1; unit: " px"
                                 value: page.val("frameRadius")
+                                defaultValue: page.defaults.frameRadius
                                 onMoved: v => page.set("frameRadius", v)
                             }
                             BarSlider {
@@ -676,6 +402,7 @@ Item {
                                 visible: page.val("stripFrame")
                                 from: 0; to: 20; step: 1; unit: " px"
                                 value: page.val("frameMargin")
+                                defaultValue: page.defaults.frameMargin
                                 onMoved: v => page.set("frameMargin", v)
                             }
                         }
@@ -689,6 +416,7 @@ Item {
                             label: "BAR SCALE"
                             from: 0.8; to: 1.1; step: 0.05; unit: "×"; decimals: 2
                             value: page.val("barScale")
+                            defaultValue: page.defaults.barScale
                             onMoved: v => page.set("barScale", v)
                         }
                         BarSlider {
@@ -696,12 +424,14 @@ Item {
                             enabled: !page.val("syncOpacity")
                             from: 0; to: 1; step: 0.05; unit: "%"; displayScale: 100
                             value: page.val("bgOpacity")
+                            defaultValue: page.defaults.bgOpacity
                             onMoved: v => page.set("bgOpacity", v)
                         }
                         BarSlider {
                             label: "MODULE PADDING"
                             from: 0; to: 40; step: 1; unit: " px"
                             value: page.val("modPad")
+                            defaultValue: page.defaults.modPad
                             onMoved: v => page.set("modPad", v)
                         }
                         BarSlider {
@@ -709,6 +439,7 @@ Item {
                             enabled: page.val("style") === "islands" && !page.val("autoFit")
                             from: 0; to: 40; step: 1; unit: " px"
                             value: page.val("islandGap")
+                            defaultValue: page.defaults.islandGap
                             onMoved: v => page.set("islandGap", v)
                         }
                         BarSlider {
@@ -716,24 +447,28 @@ Item {
                             enabled: !page.strip
                             from: 0; to: 40; step: 1; unit: " px"
                             value: page.val("radius")
+                            defaultValue: page.defaults.radius
                             onMoved: v => page.set("radius", v)
                         }
                         BarSlider {
                             label: "THICKNESS"
                             from: 16; to: 40; step: 2; unit: " px"
                             value: page.val("thickness")
+                            defaultValue: page.defaults.thickness
                             onMoved: v => page.set("thickness", v)
                         }
                         BarSlider {
                             label: "H-BAR END INSET"
                             from: -20; to: 600; step: 1; unit: " px"
                             value: page.val("insetH")
+                            defaultValue: page.defaults.insetH
                             onMoved: v => page.set("insetH", v)
                         }
                         BarSlider {
                             label: "V-BAR END INSET"
                             from: -20; to: 600; step: 1; unit: " px"
                             value: page.val("insetV")
+                            defaultValue: page.defaults.insetV
                             onMoved: v => page.set("insetV", v)
                         }
                         BarSlider {
@@ -741,12 +476,14 @@ Item {
                             enabled: !page.strip && !page.val("autoFit")
                             from: 0; to: 16; step: 1; unit: " px"
                             value: page.val("margin")
+                            defaultValue: page.defaults.margin
                             onMoved: v => page.set("margin", v)
                         }
                         BarSlider {
                             label: "TEXT SCALE"
                             from: 0.8; to: 1.1; step: 0.1; unit: "×"; decimals: 2
                             value: page.val("scale")
+                            defaultValue: page.defaults.scale
                             onMoved: v => page.set("scale", v)
                         }
                         BarSlider {
@@ -754,6 +491,7 @@ Item {
                             enabled: page.val("border")
                             from: 0; to: 1; step: 0.05; unit: "%"; displayScale: 100
                             value: page.val("borderOpacity")
+                            defaultValue: page.defaults.borderOpacity
                             onMoved: v => page.set("borderOpacity", v)
                         }
                         BarSlider {
@@ -761,6 +499,7 @@ Item {
                             enabled: page.val("border")
                             from: 0.5; to: 4; step: 0.5; unit: " px"; decimals: 1
                             value: page.val("borderWidth")
+                            defaultValue: page.defaults.borderWidth
                             onMoved: v => page.set("borderWidth", v)
                         }
                     }
@@ -811,12 +550,9 @@ Item {
             // --------------- MODULES ----------------
             // One compact on/off button per module, four per row.
             // Highlighted = shown on the bar. Reorder by dragging modules on the bar.
-            Column {
-                id: secModules
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "MODULES"; key: "modules" }
+            Section {
+                title: "MODULES"; key: "modules"
+                actionLabel: "RESET"; onAction: page.resetSection("modules")
 
                 Card {
                     Grid {
@@ -842,12 +578,10 @@ Item {
 
             // ---------------- CLOCK ----------------
             // Calendar / side panel appearance is configured inside SidePanel settings.
-            Column {
+            Section {
                 id: secClock
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "CLOCK"; key: "clock" }
+                title: "CLOCK"; key: "clock"
+                actionLabel: "RESET"; onAction: page.resetSection("clock")
 
                 Card {
                     enabled: page.isOn("clock")
@@ -858,6 +592,7 @@ Item {
                             label: "CLOCK TEXT SCALE"
                             from: 0.6; to: 1.6; step: 0.05; unit: "×"; decimals: 2
                             value: page.val("clockScale")
+                            defaultValue: page.defaults.clockScale
                             onMoved: v => page.set("clockScale", v)
                         }
                         ToggleRow {
@@ -936,12 +671,10 @@ Item {
                 }
             }
             // ---------------- WEATHER ----------------
-            Column {
+            Section {
                 id: secWeather
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "WEATHER"; key: "weather" }
+                title: "WEATHER"; key: "weather"
+                actionLabel: "RESET"; onAction: page.resetSection("weather")
 
                 Card {
                     enabled: page.isOn("weather")
@@ -987,12 +720,10 @@ Item {
                 }
             }
             // ---------------- WORKSPACES + OPEN APPS ----------------
-            Column {
+            Section {
                 id: secWorkspaces
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "WORKSPACES & OPEN APPS"; key: "workspaces" }
+                title: "WORKSPACES & OPEN APPS"; key: "workspaces"
+                actionLabel: "RESET"; onAction: page.resetSection("workspaces")
 
                 Card {
                     Column {
@@ -1020,18 +751,21 @@ Item {
                                 enabled: page.val("wsText")
                                 from: 0.5; to: 2.0; step: 0.05; unit: "×"; decimals: 2
                                 value: page.val("wsTextScale")
+                                defaultValue: page.defaults.wsTextScale
                                 onMoved: v => page.set("wsTextScale", v)
                             }
                             BarSlider {
                                 label: "DOT SIZE"
                                 from: 6; to: 30; step: 1; unit: " px"
                                 value: page.val("wsDot")
+                                defaultValue: page.defaults.wsDot
                                 onMoved: v => page.set("wsDot", v)
                             }
                             BarSlider {
                                 label: "DOT SPACING"
                                 from: 0; to: 20; step: 1; unit: " px"
                                 value: page.val("wsGap")
+                                defaultValue: page.defaults.wsGap
                                 onMoved: v => page.set("wsGap", v)
                             }
                         }
@@ -1050,12 +784,14 @@ Item {
                                 label: "ICON SCALE"
                                 from: 0.5; to: 1.5; step: 0.05; unit: "×"; decimals: 2
                                 value: page.val("tasksScale")
+                                defaultValue: page.defaults.tasksScale
                                 onMoved: v => page.set("tasksScale", v)
                             }
                             BarSlider {
                                 label: "ICON SPACING"
                                 from: 0; to: 16; step: 1; unit: " px"
                                 value: page.val("tasksGap")
+                                defaultValue: page.defaults.tasksGap
                                 onMoved: v => page.set("tasksGap", v)
                             }
                             CycleChoice {
@@ -1069,12 +805,10 @@ Item {
                 }
             }
             // ---------------- MEDIA ----------------
-            Column {
+            Section {
                 id: secMedia
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "MEDIA"; key: "media" }
+                title: "MEDIA"; key: "media"
+                actionLabel: "RESET"; onAction: page.resetSection("media")
 
                 Card {
                     enabled: page.isOn("media")
@@ -1101,6 +835,7 @@ Item {
                             enabled: page.val("mediaStyle") === "text"
                             from: 60; to: 400; step: 10; unit: " px"
                             value: page.val("mediaMaxW")
+                            defaultValue: page.defaults.mediaMaxW
                             onMoved: v => page.set("mediaMaxW", v)
                         }
                     }
@@ -1113,30 +848,35 @@ Item {
                             label: "WIDTH"
                             from: 20; to: 400; step: 2; unit: " px"
                             value: page.val("mediaVizWidth")
+                            defaultValue: page.defaults.mediaVizWidth
                             onMoved: v => page.set("mediaVizWidth", v)
                         }
                         BarSlider {
                             label: "BARS"
                             from: 4; to: 32; step: 1; unit: ""
                             value: page.val("mediaVizBars")
+                            defaultValue: page.defaults.mediaVizBars
                             onMoved: v => page.set("mediaVizBars", v)
                         }
                         BarSlider {
                             label: "BAR THICKNESS"
                             from: 1; to: 8; step: 1; unit: " px"
                             value: page.val("mediaVizDot")
+                            defaultValue: page.defaults.mediaVizDot
                             onMoved: v => page.set("mediaVizDot", v)
                         }
                         BarSlider {
                             label: "MAX HEIGHT"
                             from: 4; to: 40; step: 1; unit: " px"
                             value: page.val("mediaVizHeight")
+                            defaultValue: page.defaults.mediaVizHeight
                             onMoved: v => page.set("mediaVizHeight", v)
                         }
                         BarSlider {
                             label: "SENSITIVITY"
                             from: 20; to: 300; step: 10; unit: "%"
                             value: page.val("mediaVizSens")
+                            defaultValue: page.defaults.mediaVizSens
                             onMoved: v => page.set("mediaVizSens", v)
                         }
                         ToggleRow {
@@ -1151,12 +891,10 @@ Item {
                 }
             }
             // ---------------- SYSTEM TRAY ----------------
-            Column {
+            Section {
                 id: secTray
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "SYSTEM TRAY"; key: "tray" }
+                title: "SYSTEM TRAY"; key: "tray"
+                actionLabel: "RESET"; onAction: page.resetSection("tray")
 
                 Card {
                     enabled: page.isOn("tray")
@@ -1166,6 +904,7 @@ Item {
                             label: "ARROW SIZE"
                             from: 0.6; to: 2.0; step: 0.05; unit: "×"; decimals: 2
                             value: page.val("trayArrowScale")
+                            defaultValue: page.defaults.trayArrowScale
                             onMoved: v => page.set("trayArrowScale", v)
                         }
                     }
@@ -1173,12 +912,10 @@ Item {
             }
             // ---------------- SYSTEM STATS ----------------
             // CPU / RAM / GPU / TEMP badges.
-            Column {
+            Section {
                 id: secStats
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "SYSTEM STATS"; key: "stats" }
+                title: "SYSTEM STATS"; key: "stats"
+                actionLabel: "RESET"; onAction: page.resetSection("stats")
 
                 Card {
                     enabled: page.statsOn
@@ -1213,30 +950,35 @@ Item {
                             label: "TEXT SCALE"
                             from: 0.5; to: 2.0; step: 0.05; unit: "×"; decimals: 2
                             value: page.val("statsScale")
+                            defaultValue: page.defaults.statsScale
                             onMoved: v => page.set("statsScale", v)
                         }
                         BarSlider {
                             label: "CORNER RADIUS"
                             from: 0; to: 40; step: 1; unit: " px"
                             value: page.val("statsRadius")
+                            defaultValue: page.defaults.statsRadius
                             onMoved: v => page.set("statsRadius", v)
                         }
                         BarSlider {
                             label: "SPACING"
                             from: 0; to: 24; step: 1; unit: " px"
                             value: page.val("statsGap")
+                            defaultValue: page.defaults.statsGap
                             onMoved: v => page.set("statsGap", v)
                         }
                         BarSlider {
                             label: "HIGH LOAD WARNING"
                             from: 50; to: 100; step: 5; unit: "%"
                             value: page.val("statsWarn")
+                            defaultValue: page.defaults.statsWarn
                             onMoved: v => page.set("statsWarn", v)
                         }
                         BarSlider {
                             label: "HIGH TEMP WARNING"
                             from: 50; to: 110; step: 5; unit: " °"
                             value: page.val("tempWarn")
+                            defaultValue: page.defaults.tempWarn
                             onMoved: v => page.set("tempWarn", v)
                         }
                     }
@@ -1244,12 +986,10 @@ Item {
             }
 
             // ---------------- BATTERY & VOLUME (side by side) ----------------
-            Column {
+            Section {
                 id: secBattVol
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "BATTERY & VOLUME"; key: "battvol" }
+                title: "BATTERY & VOLUME"; key: "battvol"
+                actionLabel: "RESET"; onAction: page.resetSection("battvol")
 
                 Card {
                     Cols {
@@ -1283,6 +1023,7 @@ Item {
                                 enabled: page.isOn("battery")
                                 from: 0.6; to: 1.6; step: 0.05; unit: "×"; decimals: 2
                                 value: page.val("batScale")
+                                defaultValue: page.defaults.batScale
                                 onMoved: v => page.set("batScale", v)
                             }
                             BarSlider {
@@ -1290,6 +1031,7 @@ Item {
                                 enabled: page.isOn("battery")
                                 from: 5; to: 50; step: 5; unit: "%"
                                 value: page.val("batLowPct")
+                                defaultValue: page.defaults.batLowPct
                                 onMoved: v => page.set("batLowPct", v)
                             }
                         }
@@ -1324,6 +1066,7 @@ Item {
                                 enabled: page.isOn("volume")
                                 from: 0.6; to: 1.6; step: 0.05; unit: "×"; decimals: 2
                                 value: page.val("volScale")
+                                defaultValue: page.defaults.volScale
                                 onMoved: v => page.set("volScale", v)
                             }
                             BarSlider {
@@ -1331,6 +1074,7 @@ Item {
                                 enabled: page.isOn("volume")
                                 from: 1; to: 10; step: 1; unit: "%"
                                 value: page.val("volStep")
+                                defaultValue: page.defaults.volStep
                                 onMoved: v => page.set("volStep", v)
                             }
                             BarSlider {
@@ -1338,18 +1082,17 @@ Item {
                                 enabled: page.isOn("volume")
                                 from: 100; to: 150; step: 5; unit: "%"
                                 value: page.val("volMax")
+                                defaultValue: page.defaults.volMax
                                 onMoved: v => page.set("volMax", v)
                             }
                         }
                     }
                 }
             }
-            Column {
+            Section {
                 id: secLight
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "BRIGHTNESS & NIGHT LIGHT"; key: "light" }
+                title: "BRIGHTNESS & NIGHT LIGHT"; key: "light"
+                actionLabel: "RESET"; onAction: page.resetSection("light")
 
                 Card {
                     BarChoice {
@@ -1379,6 +1122,7 @@ Item {
                             enabled: page.isOn("bright")
                             from: 1; to: 20; step: 1; unit: "%"
                             value: page.val("brightStep")
+                            defaultValue: page.defaults.brightStep
                             onMoved: v => page.set("brightStep", v)
                         }
                         BarSlider {
@@ -1386,18 +1130,17 @@ Item {
                             enabled: page.isOn("night")
                             from: 50; to: 500; step: 50; unit: " K"
                             value: page.val("nightStep")
+                            defaultValue: page.defaults.nightStep
                             onMoved: v => page.set("nightStep", v)
                         }
                     }
                 }
             }
             // ---------------- ICON / TEXT POSITION ----------------
-            Column {
+            Section {
                 id: secNudge
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "ICON POSITION"; key: "nudge" }
+                title: "ICON POSITION"; key: "nudge"
+                actionLabel: "RESET"; onAction: page.resetSection("nudge")
 
                 Card {
                     Note { text: "Moves every icon and label on that bar together, on top of the per-module values in IconTune. Top / bottom bars move up / down (+ is down). Left / right bars move sideways (+ is right)." }
@@ -1407,36 +1150,38 @@ Item {
                             label: "TOP BAR (Y)"
                             from: -10; to: 10; step: 0.5; unit: " px"; decimals: 1
                             value: page.val("posTop")
+                            defaultValue: page.defaults.posTop
                             onMoved: v => page.set("posTop", v)
                         }
                         BarSlider {
                             label: "BOTTOM BAR (Y)"
                             from: -10; to: 10; step: 0.5; unit: " px"; decimals: 1
                             value: page.val("posBottom")
+                            defaultValue: page.defaults.posBottom
                             onMoved: v => page.set("posBottom", v)
                         }
                         BarSlider {
                             label: "LEFT BAR (X)"
                             from: -10; to: 10; step: 0.5; unit: " px"; decimals: 1
                             value: page.val("posLeft")
+                            defaultValue: page.defaults.posLeft
                             onMoved: v => page.set("posLeft", v)
                         }
                         BarSlider {
                             label: "RIGHT BAR (X)"
                             from: -10; to: 10; step: 0.5; unit: " px"; decimals: 1
                             value: page.val("posRight")
+                            defaultValue: page.defaults.posRight
                             onMoved: v => page.set("posRight", v)
                         }
                     }
                 }
             }
             // ---------------- HOVER ANIMATION ----------------
-            Column {
+            Section {
                 id: secHover
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "HOVER ANIMATION"; key: "hover" }
+                title: "HOVER ANIMATION"; key: "hover"
+                actionLabel: "RESET"; onAction: page.resetSection("hover")
 
                 Card {
                     BarChoice {
@@ -1451,12 +1196,10 @@ Item {
                 }
             }
             // ---------------- TOOLTIPS ----------------
-            Column {
+            Section {
                 id: secTooltips
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "TOOLTIPS"; key: "tooltips" }
+                title: "TOOLTIPS"; key: "tooltips"
+                actionLabel: "RESET"; onAction: page.resetSection("tooltips")
 
                 Card {
                     Cols {
@@ -1483,6 +1226,7 @@ Item {
                             enabled: page.val("tooltips")
                             from: 0; to: 1500; step: 50; unit: " ms"
                             value: page.val("tipDelay")
+                            defaultValue: page.defaults.tipDelay
                             onMoved: v => page.set("tipDelay", v)
                         }
                         BarSlider {
@@ -1490,6 +1234,7 @@ Item {
                             enabled: page.val("tooltips")
                             from: 0.7; to: 2.0; step: 0.05; unit: "×"; decimals: 2
                             value: page.val("tooltipScale")
+                            defaultValue: page.defaults.tooltipScale
                             onMoved: v => page.set("tooltipScale", v)
                         }
                     }
@@ -1497,12 +1242,10 @@ Item {
             }
 
             // ---------------- CLICK ACTIONS ----------------
-            Column {
+            Section {
                 id: secActions
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "CLICK ACTIONS"; key: "actions" }
+                title: "CLICK ACTIONS"; key: "actions"
+                actionLabel: "RESET"; onAction: page.resetSection("actions")
 
                 Card {
                     GroupLabel { text: "CLOCK" }
@@ -1556,7 +1299,6 @@ Item {
                     }
                 }
             }
-        }
     }
 
     Component.onCompleted: {

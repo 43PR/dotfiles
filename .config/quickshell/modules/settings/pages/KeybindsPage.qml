@@ -12,6 +12,7 @@ Item {
     signal searchFocusReleased()
     property real marginLeft: 0
     property real marginRight: 10
+    readonly property int sideMargin: 20
     property real marginTop: 0
     property real marginBottom: 0
     property real sectionSpacing: 6
@@ -73,7 +74,7 @@ Item {
         { id: "layout",        label: "KB LAYOUT",                   def: "X" },
         { id: "mic",           label: "TOGGLE MIC MUTE",             def: "M" },
         // noSuper: bound as-is in keybinds.lua, SUPER is not prepended
-        { id: "shot",          label: "SCREENSHOT (FULL)",           def: "Delete",         noSuper: true },
+        { id: "shot",          label: "SCREENSHOT (FULL SCREEN)",           def: "Delete",         noSuper: true },
         { id: "shot_area",     label: "SCREENSHOT (AREA)",           def: "SHIFT + Delete", noSuper: true },
         { id: "ocr",           label: "TEXT EXTRACTOR (OCR)",        def: "SHIFT + F12",    noSuper: true }
     ]
@@ -521,7 +522,8 @@ Item {
         return ocrCatalog.concat(extra).filter(l =>
             !q || l.label.toLowerCase().indexOf(q) >= 0 || l.code.indexOf(q) >= 0)
     }
-
+    readonly property var ocrInstalledList: ocrList.filter(l => ocrInstalled.indexOf(l.code) >= 0)
+    readonly property var ocrAvailableList: ocrList.filter(l => ocrInstalled.indexOf(l.code) < 0)
     function parseOcr(t) {
         const m = /^\s*ocr_lang\s*=\s*(\S+)/m.exec(t || "")
         if (!m) return
@@ -754,116 +756,28 @@ Item {
     // ------------------------------------------------------------------
     // Components
     // ------------------------------------------------------------------
-    // ---- collapsed sections (remembered between sessions) ----
-    property var collapsed: ({})
-    function isCollapsed(k) { return collapsed[k] === true }
-    function toggleSection(k) {
-        const o = Object.assign({}, collapsed)
-        if (o[k]) delete o[k]; else o[k] = true
-        collapsed = o
-        uiSaveTimer.restart()
-    }
-    FileView {
-        id: uiFile
-        path: page.home + "/.config/quickshell/state/keybinds-page-ui.json"
-        blockLoading: true
-        printErrors: false
-        onLoaded: {
-            try {
-                const j = JSON.parse(uiFile.text())
-                page.collapsed = (j && typeof j === "object") ? j : ({})
-            } catch (error) {}
-        }
-    }
-    Timer {
-        id: uiSaveTimer
-        interval: 300
-        onTriggered: { try { uiFile.setText(JSON.stringify(page.collapsed)) } catch (error) {} }
-    }
+    // ---- shared kit (SettingsKit.qml) ----
+    SettingsKit.FoldState { id: foldState; file: "keybinds-page-ui.json" }
+    // Settings.qml calls these on the page when you jump to a header from the search
+    function isCollapsed(k) { return foldState.isCollapsed(k) }
+    function toggleSection(k) { foldState.toggle(k) }
 
-    // Section title with a fold chevron on the right. Folding hides the section's Card.
-    component SectionHeader: Item {
-        id: sh
-        property string title: ""
-        property string key: ""
-        readonly property bool folded: page.isCollapsed(key)
-        width: parent.width
-        height: 24
-
-        function apply() {
-            for (const c of parent.children)
-                if (c !== sh && c.isCard === true) c.visible = !folded
-        }
-        onFoldedChanged: apply()
-        Component.onCompleted: apply()
-
-        SectionTitle {
-            anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
-            text: sh.title
-        }
-        MouseArea {
-            id: hdrMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: page.toggleSection(sh.key)
-        }
-        Text {
-            anchors.right: parent.right
-            anchors.rightMargin: 10
-            anchors.verticalCenter: parent.verticalCenter
-            text: "\uf077"
-            font.family: Theme.iconFont
-            font.pixelSize: Theme.textSizeBody
-            color: hdrMouse.containsMouse ? Theme.accent : Theme.textDim
-            rotation: sh.folded ? 180 : 0
-            Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-        }
+    component PageScroll: SettingsKit.PageScroll {
+        marginLeft: page.marginLeft; marginTop: page.marginTop
+        marginBottom: page.marginBottom; sideMargin: page.sideMargin
     }
-    component SectionTitle: Text {
-        color: Theme.text
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.textSizeSection
-        font.bold: true
-        font.letterSpacing: 2
-    }
-
-    component InputField: TextField {
-        id: fld
-        height: 34
-        placeholderTextColor: Theme.textDim
-        color: Theme.text
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.textSizeGroup
-        font.bold: true
-        font.letterSpacing: 1
-        selectByMouse: true
-        background: Rectangle {
-            radius: Theme.radius
-            color: "#00000000"
-            border.width: 1
-            border.color: fld.activeFocus ? Theme.accent : Theme.border
-        }
-    }
-
-    component Card: Rectangle {
-        id: card
-        readonly property bool isCard: true
-        default property alias contentData: cardColumn.data
-        width: parent.width
-        height: cardColumn.implicitHeight + 28
-        radius: Theme.radius
-        color: "#00000000"
-        border.width: 1
-        border.color: Theme.border
-
-        Column {
-            id: cardColumn
-            x: 14; y: 14
-            width: parent.width - 28
-            spacing: 16
-        }
-    }
+    component Section: SettingsKit.Section { host: page }
+    component SectionHeader: SettingsKit.SectionHeader { host: page }
+    component SubHeader: SettingsKit.SubHeader { host: page }
+    component Card: SettingsKit.Card {}
+    component FoldBody: SettingsKit.FoldBody {}
+    component Cols: SettingsKit.Cols {}
+    component SectionTitle: SettingsKit.SectionTitle {}
+    component GroupLabel: SettingsKit.GroupLabel {}
+    component Note: SettingsKit.Note {}
+    component Divider: SettingsKit.Divider {}
+    component ToggleRow: SettingsKit.ToggleRow {}
+    component InputField: SettingsKit.InputField {}
 
     component ChoiceButton: Rectangle {
         id: choice
@@ -871,7 +785,7 @@ Item {
         property bool current: false
         signal clicked()
 
-        height: 34
+        height: 26
         radius: Theme.radius
         color: current ? Theme.alpha(Theme.accent, 0.10)
                        : (choiceMouse.containsMouse ? Theme.alpha(Theme.accent, 0.08) : "#00000000")
@@ -883,7 +797,7 @@ Item {
             text: choice.label
             color: choice.current ? Theme.accent : Theme.textDim
             font.family: Theme.fontFamily
-            font.pixelSize: Theme.textSizeGroup
+            font.pixelSize: Theme.textSizeBody
             font.bold: true
             font.letterSpacing: 1
         }
@@ -936,51 +850,13 @@ Item {
         font.family: Theme.fontFamily
         font.pixelSize: Theme.textSizeSmall
     }
-    component ShotOption: Column {
-        id: opt
-        property string title: ""
-        property bool save: true
-        property bool clip: true
-        signal saveToggled(bool value)
-        signal clipToggled(bool value)
-
-        width: parent.width
-        spacing: 8
-
-        Text {
-            text: opt.title
-            color: Theme.text
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.textSizeGroup
-            font.bold: true
-            font.letterSpacing: 1
-        }
-
-        Row {
-            width: parent.width
-            spacing: 8
-
-            ChoiceButton {
-                width: (parent.width - parent.spacing) / 2
-                label: "SAVE TO FOLDER"
-                current: opt.save
-                onClicked: opt.saveToggled(!opt.save)
-            }
-            ChoiceButton {
-                width: (parent.width - parent.spacing) / 2
-                label: "COPY TO CLIPBOARD"
-                current: opt.clip
-                onClicked: opt.clipToggled(!opt.clip)
-            }
-        }
-    }
 
     component CodeBlock: Rectangle {
         property alias text: codeText.text
         width: parent.width
         height: codeText.implicitHeight + 16
         radius: Theme.radius
-        color: Theme.alpha(Theme.accent, 0.06)
+        color: "transparent"
         border.width: 1
         border.color: Theme.border
         Text {
@@ -1108,44 +984,12 @@ Item {
     // UI
     // ------------------------------------------------------------------
 
-    Flickable {
+    PageScroll {
         id: flick
-        anchors.fill: parent
-        anchors.leftMargin: page.marginLeft
-        anchors.rightMargin: page.marginRight
-        anchors.topMargin: page.marginTop
-        anchors.bottomMargin: page.marginBottom
-        contentWidth: width
-        contentHeight: content.implicitHeight
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
+        title: "KEYBINDS"
 
-        ScrollBar.vertical: ScrollBar {
-            background: Rectangle { color: "transparent"; radius: width / 2 }
-            contentItem: Rectangle { color: "transparent"; radius: width / 2 }
-        }
-
-        Column {
-            id: content
-            width: flick.width
-            spacing: 14
-
-            Text {
-                text: "KEYBINDS"
-                color: Theme.text
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.textSizeTitle
-                font.letterSpacing: 3
-            }
-
-            Rectangle { width: parent.width; height: 1; color: Theme.border }
-
-            Column {
-                width: parent.width
-                spacing: 10
-                topPadding: 6
-
-                SectionHeader { title: "CHEATSHEET"; key: "binds" }
+            Section {
+                title: "CHEATSHEET"; key: "binds"
 
                 Card {
                     Column {
@@ -1349,18 +1193,23 @@ Item {
                     }
                 }
             }
-            Column {
-                width: parent.width
-                spacing: 10
-                topPadding: 6
-
-                SectionHeader { title: "DEFAULT BROWSER"; key: "browser" }
+            // ---------------- DEFAULT BROWSER ----------------
+            Section {
+                title: "DEFAULT BROWSER"; key: "browser"
 
                 Card {
+                    GroupLabel {
+                        text: page.browserBin !== ""
+                              ? "CURRENT: " + (page.browsers.find(b => b.bin === page.browserBin)?.label ?? "")
+                              : (page.browserDesktop !== ""
+                                 ? "CURRENT: " + page.browserDesktop.toUpperCase() + "  (NOT IN LIST)"
+                                 : "NO DEFAULT BROWSER SET")
+                    }
+
                     Flow {
                         id: browserFlow
                         width: parent.width
-                        spacing: page.sectionSpacing
+                        spacing: 6
                         readonly property int cols: 4
 
                         Repeater {
@@ -1369,7 +1218,7 @@ Item {
 
                             delegate: ChoiceButton {
                                 required property var modelData
-                                width: (browserFlow.width - browserFlow.spacing * (browserFlow.cols - 1)) / browserFlow.cols
+                                width: Math.floor((browserFlow.width - browserFlow.spacing * (browserFlow.cols - 1)) / browserFlow.cols)
                                 label: modelData.label
                                 current: page.browserBin === modelData.bin
                                 onClicked: page.setBrowser(modelData)
@@ -1379,187 +1228,177 @@ Item {
                 }
             }
 
-            Column {
-                width: parent.width
-                spacing: 10
-                topPadding: 6
-
-                SectionHeader { title: "SCREENSHOTS"; key: "screenshots" }
+            // ---------------- SCREENSHOTS ----------------
+            Section {
+                title: "SCREENSHOTS"; key: "screenshots" 
 
                 Card {
-                    Column {
-                        width: parent.width
-                        spacing: 16
+                    Cols {
+                        Column {
+                            width: parent.cellWidth
+                            spacing: 6
 
-                        ShotOption {
-                            title: "SCREENSHOT (FULL)"
-                            save: page.shotFullSave
-                            clip: page.shotFullClip
-                            onSaveToggled: v => page.setShotOpt("shotFullSave", v)
-                            onClipToggled: v => page.setShotOpt("shotFullClip", v)
-                        }
-
-                        Rectangle { width: parent.width; height: 1; color: Theme.border }
-
-                        ShotOption {
-                            title: "SCREENSHOT (AREA)"
-                            save: page.shotAreaSave
-                            clip: page.shotAreaClip
-                            onSaveToggled: v => page.setShotOpt("shotAreaSave", v)
-                            onClipToggled: v => page.setShotOpt("shotAreaClip", v)
-                        }
-
-                        HelpText {
-                            text: "Screenshots are saved to ~/Pictures/Screenshots. At least one option stays on. "
-                        }
-                    }
-                }
-            }
-
-            Column {
-                width: parent.width
-                spacing: 10
-                topPadding: 6
-
-                SectionHeader { title: "OCR LANGUAGES"; key: "ocr" }
-
-                Card {
-                    Column {
-                        width: parent.width
-                        spacing: 10
-
-                        InputField {
-                            width: parent.width
-                            placeholderText: "SEARCH LANGUAGE"
-                            onTextChanged: page.ocrQuery = text
-                            Keys.onEscapePressed: function(event) {
-                                if (text !== "") { text = ""; event.accepted = true }
-                                else { focus = false; page.closeRequested() }
+                            GroupLabel { text: "FULL SCREEN" }
+                            ToggleRow {
+                                width: parent.width
+                                label: "SAVE TO FOLDER"
+                                checked: page.shotFullSave
+                                locked: page.shotFullSave && !page.shotFullClip
+                                onToggled: v => page.setShotOpt("shotFullSave", v)
                             }
-                        }
-
-                        Flow {
-                            id: ocrFlow
-                            width: parent.width
-                            spacing: page.sectionSpacing
-                            readonly property int cols: 4
-
-                            Repeater {
-                                model: page.ocrList
-
-                                delegate: ChoiceButton {
-                                    required property var modelData
-                                    readonly property bool installed: page.ocrInstalled.indexOf(modelData.code) >= 0
-                                    width: (ocrFlow.width - ocrFlow.spacing * (ocrFlow.cols - 1)) / ocrFlow.cols
-                                    label: page.ocrInstalling === modelData.code ? "INSTALLING…"
-                                           : (installed ? modelData.label : "+ " + modelData.label)
-                                    current: installed && page.ocrSelected.indexOf(modelData.code) >= 0
-                                    opacity: installed || page.ocrInstalling === modelData.code ? 1 : 0.55
-                                    onClicked: page.ocrClick(modelData.code)
-                                }
+                            ToggleRow {
+                                width: parent.width
+                                label: "COPY TO CLIPBOARD"
+                                checked: page.shotFullClip
+                                locked: page.shotFullClip && !page.shotFullSave
+                                onToggled: v => page.setShotOpt("shotFullClip", v)
                             }
-                        }
-
-                        Text {
-                            visible: page.ocrList.length === 0
-                            width: parent.width
-                            text: "NO MATCHES"
-                            color: Theme.textDim
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.textSizeGroup
-                            font.bold: true
-                            font.letterSpacing: 1
-                        }
-
-                        HelpText {
-                            visible: page.ocrError !== ""
-                            text: page.ocrError
-                            color: Theme.accent
-                        }
-
-                        HelpText {
-                            text: "Highlighted languages are used by the text extractor (OCR) bind: "
-                                  + page.ocrSelected.join(" + ") + ". "
-                                  + "Click an installed language to toggle it (at least one stays on). "
-                                  + "Languages marked + are not installed; clicking one installs "
-                                  + "tesseract-data-<code> with pacman (asks for your password via pkexec). "
-                                  + "Using several languages at once can be slower and less accurate. "
-                        }
-                    }
-                }
-            }
-
-            Column {
-                width: parent.width
-                spacing: 10
-                topPadding: 6
-
-                SectionHeader { title: "TIPS"; key: "tips" }
-
-                Card {
-                    Column {
-                        width: parent.width
-                        spacing: 10
-
-                        Text {
-                            width: parent.width
-                            text: "NEW KEYBINDS"
-                            color: Theme.text
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.textSizeGroup
-                            font.bold: true
-                            font.letterSpacing: 1
                         }
 
                         Column {
-                            width: parent.width
-                            spacing: 10
+                            width: parent.cellWidth
+                            spacing: 6
 
-                            Rectangle { width: parent.width; height: 1; color: Theme.border }
-
-                            HelpText { text: "COMMAND EXAMPLES"; color: Theme.text; font.bold: true }
-                            CodeBlock {
-                                text: "kitty\n"
-                                    + "firefox --private-window\n"
-                                    + "sh -c 'grim -g \"$(slurp)\" - | wl-copy'"
+                            GroupLabel { text: "AREA" }
+                            ToggleRow {
+                                width: parent.width
+                                label: "SAVE TO FOLDER"
+                                checked: page.shotAreaSave
+                                locked: page.shotAreaSave && !page.shotAreaClip
+                                onToggled: v => page.setShotOpt("shotAreaSave", v)
                             }
-                            HelpText {
-                                text: "Wrap commands that use pipes, quotes or $(...) in sh -c '...'."
-                            }
-
-                            HelpText { text: "KEY FORMAT"; color: Theme.text; font.bold: true }
-                            CodeBlock {
-                                text: "SUPER + SHIFT + Return\n"
-                                    + "CTRL + ALT + Delete"
-                            }
-
-                            HelpText { text: "ADDING KEYBINDS MANUALLY"; color: Theme.text; font.bold: true }
-                            HelpText {
-                                text: "Built-in binds: edit ~/.config/quickshell/state/binds.lua, one line per bind "
-                                      + "(no SUPER, it is prepended by keybinds.lua):"
-                            }
-                            CodeBlock { text: "kb_terminal = \"T\"\nkb_theme = \"period\"" }
-                            HelpText {
-                                text: "Custom binds: keep two files in sync in the same folder. "
-                                      + "custom_binds.json is read by this page; custom_binds.lua is read by Hyprland."
-                            }
-                            CodeBlock {
-                                text: "// custom_binds.json\n"
-                                    + "[{ \"id\": \"c1\", \"label\": \"Private browser\",\n"
-                                    + "   \"cmd\": \"firefox --private-window\", \"key\": \"SUPER + P\" }]\n\n"
-                                    + "-- custom_binds.lua\n"
-                                    + "return {\n"
-                                    + "    { key = \"SUPER + P\", cmd = \"firefox --private-window\", label = \"Private browser\" },\n"
-                                    + "}"
-                            }
-                            HelpText {
-                                text: "Then run hyprctl reload. Saving from this page regenerates both files, "
-                                      + "so manual edits to the Lua files alone will be overwritten."
+                            ToggleRow {
+                                width: parent.width
+                                label: "COPY TO CLIPBOARD"
+                                checked: page.shotAreaClip
+                                locked: page.shotAreaClip && !page.shotAreaSave
+                                onToggled: v => page.setShotOpt("shotAreaClip", v)
                             }
                         }
                     }
                 }
             }
-        }
+
+            // ---------------- OCR LANGUAGES ----------------
+            Section {
+                title: "OCR LANGUAGES"; key: "ocr" 
+
+                Card {
+                    InputField {
+                        width: parent.width
+                        placeholderText: "SEARCH LANGUAGE"
+                        onTextChanged: page.ocrQuery = text
+                        Keys.onEscapePressed: function(event) {
+                            if (text !== "") { text = ""; event.accepted = true }
+                            else { focus = false; page.closeRequested() }
+                        }
+                    }
+
+                    GroupLabel {
+                        visible: page.ocrInstalledList.length > 0
+                        text: "INSTALLED  ·  " + page.ocrSelected.length + " IN USE"
+                    }
+
+                    Flow {
+                        id: ocrFlow
+                        visible: page.ocrInstalledList.length > 0
+                        width: parent.width
+                        spacing: 6
+                        readonly property int cols: 4
+
+                        Repeater {
+                            model: page.ocrInstalledList
+                            delegate: ChoiceButton {
+                                required property var modelData
+                                width: Math.floor((ocrFlow.width - ocrFlow.spacing * (ocrFlow.cols - 1)) / ocrFlow.cols)
+                                label: modelData.label
+                                current: page.ocrSelected.indexOf(modelData.code) >= 0
+                                onClicked: page.ocrClick(modelData.code)
+                            }
+                        }
+                    }
+
+                    Divider { visible: page.ocrAvailableList.length > 0 }
+                    SubHeader {
+                        visible: page.ocrAvailableList.length > 0
+                        title: "AVAILABLE TO INSTALL  (" + page.ocrAvailableList.length + ")"
+                        key: "ocrMore"
+                    }
+
+                    FoldBody {
+                    open: page.ocrAvailableList.length > 0
+                          && (!page.isCollapsed("ocrMore") || page.ocrQuery !== "")
+                    Flow {
+                        id: ocrMoreFlow
+                        width: parent.width
+                        spacing: 6
+                        readonly property int cols: 4
+
+                        Repeater {
+                            model: page.ocrAvailableList
+                            delegate: ChoiceButton {
+                                required property var modelData
+                                width: Math.floor((ocrMoreFlow.width - ocrMoreFlow.spacing * (ocrMoreFlow.cols - 1)) / ocrMoreFlow.cols)
+                                label: page.ocrInstalling === modelData.code ? "INSTALLING…" : "+ " + modelData.label
+                                opacity: page.ocrInstalling === modelData.code ? 1 : 0.6
+                                onClicked: page.ocrClick(modelData.code)
+                            }
+                        }
+                    }
+                    }
+
+                    Note {
+                        visible: page.ocrList.length === 0
+                        text: "NO MATCHES"
+                    }
+
+                    Note {
+                        visible: page.ocrError !== ""
+                        text: page.ocrError
+                        color: Theme.accent
+                    }
+
+                    Note {
+                        text: "Click + to install a language with pacman (asks your password). Several at once is slower and less accurate."
+                    }
+                }
+            }
+            // ---------------- TIPS ----------------
+            Section {
+                title: "TIPS"; key: "tips" 
+
+                Card {
+                    GroupLabel { text: "ADD A KEYBIND" }
+                    Note {
+                        text: "1.  Click + NEW KEYBIND in the cheatsheet.\n"
+                            + "2.  Type a name and a command.\n"
+                            + "3.  Click SET KEY and press the combo.\n"
+                            + "4.  Click ADD KEYBIND."
+                    }
+
+                    Divider {}
+
+                    GroupLabel { text: "CHANGE A KEY" }
+                    Note {
+                        text: "1.  Click a bind in the cheatsheet.\n"
+                            + "2.  Press the new combo (Esc cancels)."
+                    }
+
+                    Divider {}
+
+                    GroupLabel { text: "COMMAND EXAMPLES" }
+                    CodeBlock {
+                        text: "kitty\n"
+                            + "firefox --private-window\n"
+                            + "sh -c 'grim -g \"$(slurp)\" - | wl-copy'"
+                    }
+                    Note { text: "Commands with pipes, quotes or $(...) must be wrapped in sh -c '...'." }
+
+                    Divider {}
+
+                    GroupLabel { text: "EDIT BY HAND" }
+                    Note { text: "Key format when typing by hand: SUPER + SHIFT + Return" }
+                }
+            }
     }
 }

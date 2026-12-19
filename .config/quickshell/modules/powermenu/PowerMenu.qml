@@ -402,7 +402,9 @@ Scope {
     readonly property var keybindGeneral: [
         { keys: "Super + Grave",          desc: "Power menu" },
         { keys: "Esc / Click outside",    desc: "Close menu / settings" },
-        { keys: "↑ ↓ ← → Tab",            desc: "Move selection" },
+        { keys: "← →",                    desc: "Move selection" },
+        { keys: "↑ ↓",                    desc: "Move up / down a row" },
+        { keys: "Tab",                    desc: "Next action" },
         { keys: "Shift + Tab",            desc: "Move selection back" },
         { keys: "Home / End",             desc: "First / last action" },
         { keys: "Enter / Space / LMB",    desc: "Run selected action" },
@@ -484,6 +486,27 @@ Scope {
         root.currentIndex = ((root.currentIndex + d) % n + n) % n
     }
 
+    // Up / Down: move one grid row (effCols items), staying in the same column.
+    // Wraps to the opposite end of that column. With a single row (or a single
+    // column) it falls back to plain previous / next.
+    function moveSelectionRow(dir) {
+        var n = root.visibleActions.length
+        if (n <= 0) return
+        var cols = root.effCols
+        if (cols >= n) {            // only one row: behave like before
+            root.moveSelection(dir)
+            return
+        }
+        var i = root.currentIndex + dir * cols
+        if (i < 0 || i >= n) {
+            var col = root.currentIndex % cols
+            i = dir > 0
+                ? col                                              // top of this column
+                : col + Math.floor((n - 1 - col) / cols) * cols    // bottom of this column
+        }
+        root.currentIndex = i
+    }
+
     function stopDrags() { dragging = false; settingsDragging = false }
 
     function openMenu() {
@@ -515,6 +538,8 @@ Scope {
     function toggleSettings() { settingsOpen ? closeSettings() : openSettings() }
 
     // ---- settings helpers --------------------------------------------------
+    function defOf(key) { return numSpec[key].def }
+
     function fmtValue(key, v) {
         var s = numSpec[key]
         return v + s.unit
@@ -570,7 +595,13 @@ Scope {
         reclamp()
         saveState()
     }
-
+    // Reset only the given numeric / bool keys to their defaults
+    function resetKeys(nums, bools) {
+        ;(nums || []).forEach(function (k) { root[k] = numSpec[k].def })
+        ;(bools || []).forEach(function (k) { root[k] = boolDefaults[k] })
+        reclamp()
+        saveState()
+    }
     function saveState() {
         var s = { hidden: root.hiddenNames, accentSource: root.accentSource }
         posKeys.forEach(function (k) { s[k] = root[k] })
@@ -800,16 +831,25 @@ Scope {
 
                     // Shift+Tab: some platforms send Key_Tab + Shift, others Key_Backtab.
                     // Checked before plain Tab so it is never read as "forward".
+                    if (event.key === Qt.Key_Up) {
+                        root.moveSelectionRow(-1)
+                        event.accepted = true
+                        return
+                    }
+                    if (event.key === Qt.Key_Down) {
+                        root.moveSelectionRow(1)
+                        event.accepted = true
+                        return
+                    }
+                    // Shift+Tab: some platforms send Key_Tab + Shift, others Key_Backtab.
                     if (event.key === Qt.Key_Backtab
                             || (event.key === Qt.Key_Tab && shift)
-                            || event.key === Qt.Key_Up
                             || event.key === Qt.Key_Left) {
                         root.moveSelection(-1)
                         event.accepted = true
                         return
                     }
                     if (event.key === Qt.Key_Tab
-                            || event.key === Qt.Key_Down
                             || event.key === Qt.Key_Right) {
                         root.moveSelection(1)
                         event.accepted = true

@@ -13,7 +13,13 @@ Item {
     readonly property string mono: "JetBrainsMono Nerd Font"
     readonly property int hardwareLabelSize: Theme.textSizeGroup
     readonly property int hardwareTextSize: Theme.textSizeGroup
-    readonly property int rightMargin: 10
+    readonly property int sideMargin: 20
+    property real marginLeft: 0
+    property real marginRight: 10
+    property real marginTop: 0
+    property real marginBottom: 0
+    signal searchFocusReleased()
+    signal closeRequested()
 
     // ── Paths ─────────────────────────────────────────────────
     readonly property string homeDir: Quickshell.env("HOME")
@@ -57,7 +63,6 @@ Item {
     property string os: "..."
     property string wm: "Hyprland"
     property string uptime: "..."
-    property string currentTime: ""
 
     readonly property string memoryText: SystemStats.memTotalKb > 0
         ? formatMemory(SystemStats.memUsedKb) + " / " + formatMemory(SystemStats.memTotalKb)
@@ -102,10 +107,6 @@ Item {
     }
 
     function tempText(t) { return t >= 0 ? t + "°C" : "—" }
-
-    function updateClock() {
-        currentTime = Qt.formatTime(new Date(), "HH:mm:ss")
-    }
 
     // Thin line with a soft fade toward the baseline and a live point.
     // The graph scrolls in from the right edge.
@@ -500,14 +501,7 @@ Process {
         "rm -f \"$mask\" \"$2.tmp.gif\"",
         "sh", page.customAvatar, page.fastfetchLogo, page.defaultAvatar, mode]
 }
-    // ── Timers (paused while the page is hidden) ──────────────
-    Timer {
-        interval: 1000
-        running: page.visible
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: page.updateClock()
-    }
+
     Timer {
         interval: 10000
         running: page.visible
@@ -515,63 +509,33 @@ Process {
         triggeredOnStart: true
         onTriggered: upInfo.reload()
     }
+    // ---- shared kit (SettingsKit.qml) ----
+    // This page has no foldable sections, so these only answer the calls from Settings.qml.
+    function isCollapsed(k) { return false }
+    function toggleSection(k) {}
 
+    component PageScroll: SettingsKit.PageScroll {
+        marginLeft: page.marginLeft; marginTop: page.marginTop
+        marginBottom: page.marginBottom; sideMargin: page.sideMargin
+    }
     // ── UI ────────────────────────────────────────────────────
-    Flickable {
-        id: scrollArea
-        anchors.fill: parent
-        clip: true
-        contentWidth: width
-        contentHeight: contentColumn.implicitHeight
-        boundsBehavior: Flickable.StopAtBounds
-
-        WheelHandler {
-            enabled: !avatarHover.hovered
-            onWheel: function(event) {
-                var maxY = Math.max(0, scrollArea.contentHeight - scrollArea.height)
-                scrollArea.contentY = Math.max(0, Math.min(maxY, scrollArea.contentY - event.angleDelta.y))
-                event.accepted = true
-            }
-        }
+    PageScroll {
+        id: flick
+        title: "SYSTEM"
+        showScrollBar: false
+        contentSpacing: 14
 
         Column {
-            id: contentColumn
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.rightMargin: page.rightMargin
+            width: parent.width
             spacing: 14
 
-            // top bar: title (left) + clock (right), scrolls away with the content
-            Item {
-                width: parent.width
-                height: titleText.implicitHeight
-
-                Text {
-                    id: titleText
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "SYSTEM"
-                    color: Theme.text
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.textSizeTitle
-                    font.letterSpacing: 3
+            WheelHandler {
+                enabled: !avatarHover.hovered
+                onWheel: function(event) {
+                    var maxY = Math.max(0, flick.contentHeight - flick.height)
+                    flick.contentY = Math.max(0, Math.min(maxY, flick.contentY - event.angleDelta.y))
+                    event.accepted = true
                 }
-
-                Text {
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: page.currentTime
-                    color: Theme.text
-                    font.family: page.mono
-                    font.pixelSize: Theme.textSizeTitle
-                    font.letterSpacing: 1
-                }
-            }
-
-            Rectangle {
-                width: parent.width
-                height: 1
-                color: Theme.border
             }
 
             Row {

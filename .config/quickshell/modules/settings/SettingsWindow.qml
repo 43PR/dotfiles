@@ -67,37 +67,135 @@ Scope {
     // ---- navigation -------------------------------------------------------
     property int selectedIndex: 0
 
-    property var navItems: [
-        { name: "System", icon: "󰒓", page: "SystemPage" },
-        { name: "Audio", icon: "󰕾", page: "AudioPage" },
-        { name: "Display", icon: "󰍹", page: "DisplayPage" },
-        { name: "Keybinds", icon: "\ue612",  page: "KeybindsPage" },
-        { name: "Themes", icon: "󰉼",  page: "ThemesPage" },
-        { name: "Bar", icon: "\ue690",  page: "BarPage" },
-        { name: "Appearance", icon: "󰏘", page: "AppearancePage" },
-        { name: "Side Panel", icon: "\uec02",  page: "SidePanelPage" },
-        { name: "Launcher", icon: "\udb83\udf50",  page: "AppLauncherPage" },
-        { name: "Widgets", icon: "\udb84\udf55",  page: "WidgetsPage" },
-        { name: "Input", icon: "\udb83\udfb0", page: "InputPage" },
-        { name: "Network", icon: "󰖩", page: "NetworkPage" },
-        { name: "Bluetooth", icon: "\uf294", page: "BluetoothPage" },
-        { name: "Storage", icon: "\uf0a0", page: "StoragePage" },
-        { name: "Updates", icon: "󰚰",  page: "UpdatesPage" },
-    ]
+property var navItems: [
+    { name: "System",     icon: "\uf4a9", page: "SystemPage" },
+    { name: "Audio",      icon: "󰕾",      page: "AudioPage" },
+    { name: "Display",    icon: "\ueb4c", page: "DisplayPage" },       // nf-cod-screen_full
+    { name: "Keybinds",   icon: "\uf4b5", page: "KeybindsPage" },      // nf-oct-command_palette
+    { name: "Themes",     icon: "\ueb5c", page: "ThemesPage" },        // nf-cod-symbol_color
+    { name: "Bar",        icon: "\ue690", page: "BarPage" },
+    { name: "Appearance", icon: "\uf48f", page: "AppearancePage" },    // nf-oct-paintbrush
+    { name: "Side Panel", icon: "\uec02", page: "SidePanelPage" },
+    { name: "Launcher", icon: "\uec0d", page: "AppLauncherPage" },   // nf-cod-search_fuzzy
+    { name: "Widgets",    icon: "\udb84\udf55", page: "WidgetsPage" },
+    { name: "Input",      icon: "\udb83\udfb0", page: "InputPage" },
+    { name: "Network",    icon: "\uf484", page: "NetworkPage" },       // nf-oct-globe
+    { name: "Bluetooth",  icon: "\uf294", page: "BluetoothPage" },
+    { name: "Storage",    icon: "\uf0a0", page: "StoragePage" },
+    { name: "Updates",    icon: "\uf46a",      page: "UpdatesPage" },
+]
 
     // ---- search -----------------------------------------------------------
     property string searchQuery: ""
 
-    // navItems filtered by the search text; origIndex keeps the real page index
+    // Headers that search can jump to. title = the header text on the page (case ignored),
+    // key = its fold key (unfolds it first), parentKey = a fold key of the group around it.
+    // Add entries for pages not listed (Audio, Display, Bar, Input).
+    property var searchSections: [
+        { page: "SystemPage", title: "CPU" },
+        { page: "SystemPage", title: "GPU" },
+        { page: "SystemPage", title: "Memory" },
+        { page: "SystemPage", title: "Network" },
+
+        { page: "KeybindsPage", title: "Cheatsheet", key: "binds" },
+        { page: "KeybindsPage", title: "Default browser", key: "browser" },
+        { page: "KeybindsPage", title: "Screenshots", key: "screenshots" },
+        { page: "KeybindsPage", title: "OCR languages", key: "ocr" },
+        { page: "KeybindsPage", title: "Tips", key: "tips" },
+
+        { page: "ThemesPage", title: "Profiles" },
+        { page: "ThemesPage", title: "Themes" },
+
+        { page: "AppearancePage", title: "Performance", key: "perf" },
+        { page: "AppearancePage", title: "Hub", key: "hub" },
+        { page: "AppearancePage", title: "Background image", key: "image" },
+        { page: "AppearancePage", title: "Windows & gaps", key: "windows" },
+        { page: "AppearancePage", title: "Animations & speed", key: "anim" },
+        { page: "AppearancePage", title: "Blur & shadows", key: "blur" },
+
+        { page: "BarPage", title: "Layout & appearance", key: "bar" },
+        { page: "BarPage", title: "Strip options", key: "stripOpts", parentKey: "bar" },
+        { page: "BarPage", title: "Modules", key: "modules" },
+        { page: "BarPage", title: "Clock", key: "clock" },
+        { page: "BarPage", title: "Weather", key: "weather" },
+        { page: "BarPage", title: "Workspaces & open apps", key: "workspaces" },
+        { page: "BarPage", title: "Media", key: "media" },
+        { page: "BarPage", title: "System tray", key: "tray" },
+        { page: "BarPage", title: "System stats", key: "stats" },
+        { page: "BarPage", title: "Battery & volume", key: "battvol" },
+        { page: "BarPage", title: "Brightness & night light", key: "light" },
+        { page: "BarPage", title: "Icon position", key: "nudge" },
+        { page: "BarPage", title: "Hover animation", key: "hover" },
+        { page: "BarPage", title: "Tooltips", key: "tooltips" },
+        { page: "BarPage", title: "Click actions", key: "actions" },
+
+        { page: "SidePanelPage", title: "Appearance", key: "appearance" },
+        { page: "SidePanelPage", title: "Calendar & weather", key: "calendar" },
+        { page: "SidePanelPage", title: "Quick actions", key: "quick" },
+        { page: "SidePanelPage", title: "Notifications", key: "notifs" },
+        { page: "SidePanelPage", title: "Sections", key: "sections" },
+        { page: "SidePanelPage", title: "Tips", key: "tips" },
+
+        { page: "AppLauncherPage", title: "Layout & appearance", key: "layout" },
+        { page: "AppLauncherPage", title: "Behavior", key: "behavior" },
+        { page: "AppLauncherPage", title: "Apps & windows", key: "search" },
+        { page: "AppLauncherPage", title: "Calculator", key: "calculator" },
+        { page: "AppLauncherPage", title: "Clipboard", key: "clipboard" },
+        { page: "AppLauncherPage", title: "Opacity", key: "opacity" },
+        { page: "AppLauncherPage", title: "Tips", key: "tips" },
+
+        { page: "WidgetsPage", title: "Media", key: "media" },
+        { page: "WidgetsPage", title: "Lyrics", key: "lyrics" },
+        { page: "WidgetsPage", title: "Clock", key: "clock" },
+        { page: "WidgetsPage", title: "Visualizer", key: "visualizer" },
+        { page: "WidgetsPage", title: "OSDs", key: "osds" },
+        { page: "WidgetsPage", title: "System", key: "screenshot", parentKey: "osds" },
+        { page: "WidgetsPage", title: "Notifications", key: "notifications", parentKey: "osds" },
+        { page: "WidgetsPage", title: "Volume & brightness", key: "volume", parentKey: "osds" },
+
+        { page: "NetworkPage", title: "Ethernet" },
+        { page: "BluetoothPage", title: "Devices" },
+
+        { page: "StoragePage", title: "Drives" },
+        { page: "StoragePage", title: "Filesystem" },
+        { page: "StoragePage", title: "Cleanup" },
+
+        { page: "UpdatesPage", title: "System packages" },
+        { page: "UpdatesPage", title: "Desktop" },
+        { page: "UpdatesPage", title: "Rollback" }
+    ]
+
+    // Pages matching the search text, each followed by its matching headers.
+    // origIndex keeps the real page index.
     property var filteredNavItems: {
         var q = searchQuery.trim().toLowerCase()
         var out = []
         for (var i = 0; i < navItems.length; i++) {
-            if (q === "" || navItems[i].name.toLowerCase().indexOf(q) >= 0)
-                out.push({ name: navItems[i].name, icon: navItems[i].icon,
-                           page: navItems[i].page, origIndex: i })
+            var n = navItems[i]
+            if (q === "" || n.name.toLowerCase().indexOf(q) >= 0)
+                out.push({ kind: "page", name: n.name, icon: n.icon, page: n.page, origIndex: i })
+            if (q === "") continue
+            for (var j = 0; j < searchSections.length; j++) {
+                var s = searchSections[j]
+                if (s.page === n.page && s.title.toLowerCase().indexOf(q) >= 0)
+                    out.push({ kind: "section", name: s.title, pageName: n.name, icon: n.icon,
+                               page: n.page, origIndex: i,
+                               key: s.key || "", parentKey: s.parentKey || "" })
+            }
         }
         return out
+    }
+
+    // Opens a search result: a page, or a header inside a page.
+    property var pendingSection: null
+    signal sectionRequested()
+
+    function openEntry(e) {
+        if (!e) return
+        if (e.kind !== "section") { pendingSection = null; selectedIndex = e.origIndex; return }
+        pendingSection = e
+        if (selectedIndex === e.origIndex) sectionRequested()   // page already open
+        else selectedIndex = e.origIndex                        // the page's onLoaded continues
     }
 
     // Tab order: collapse button -> search box -> System -> ... -> Updates -> (wraps to collapse)
@@ -468,6 +566,64 @@ Scope {
             onHeightChanged: syncSize()
             Component.onCompleted: syncSize()
 
+            // ---- jump to a header chosen in the search ----
+            property string scrollTitle: ""
+
+            Connections {
+                target: root
+                function onSectionRequested() { sectionTimer.restart() }
+            }
+            Timer { id: sectionTimer; interval: 180; onTriggered: win.gotoSection() }
+            Timer { id: scrollTimer; interval: 100; onTriggered: win.scrollToTitle(win.scrollTitle) }
+            NumberAnimation { id: scrollAnim; property: "contentY"; duration: 220; easing.type: Easing.OutCubic }
+
+            function gotoSection() {
+                const e = root.pendingSection
+                root.pendingSection = null
+                const pg = pageLoader.item
+                if (!e || !pg) return
+                // unfold the section (and its group) if the page can fold
+                const keys = [e.parentKey, e.key]
+                for (let i = 0; i < keys.length; i++) {
+                    const k = keys[i]
+                    if (k && typeof pg.isCollapsed === "function" && pg.isCollapsed(k))
+                        pg.toggleSection(k)
+                }
+                scrollTitle = e.name
+                scrollTimer.restart()      // wait for the unfolded layout
+            }
+
+            function scrollToTitle(title) {
+                const pg = pageLoader.item
+                if (!pg) return
+                const want = title.toUpperCase()
+                let best = null
+                // the header is the biggest visible text with that exact content
+                // (this avoids buttons that happen to share the word)
+                function walk(it) {
+                    if (!it) return
+                    if (typeof it.text === "string" && it.visible && it.font
+                            && it.text.toUpperCase() === want
+                            && (!best || it.font.pixelSize > best.font.pixelSize))
+                        best = it
+                    const kids = it.children
+                    for (let i = 0; i < kids.length; i++) walk(kids[i])
+                    if (it.contentItem && it.contentItem !== it) walk(it.contentItem)
+                }
+                walk(pg)
+                if (!best) return
+                let f = best.parent
+                while (f && !(f.contentY !== undefined && f.contentHeight !== undefined))
+                    f = f.parent
+                if (!f) return
+                const p = best.mapToItem(f.contentItem, 0, 0)
+                const maxY = Math.max(0, f.contentHeight - f.height)
+                scrollAnim.stop()
+                scrollAnim.target = f
+                scrollAnim.to = Math.max(0, Math.min(maxY, p.y - 12))
+                scrollAnim.start()
+            }
+
             // Ctrl+F: expand the sidebar if collapsed, focus the search box and select its text
             function focusSearch() {
                 if (root.sidebarCollapsed)
@@ -690,7 +846,7 @@ Scope {
                             }
                             Text {
                                 text: "\uf4c3"
-                                font.family: Theme.fontFamily
+                                font.family: Theme.iconFont
                                 font.pixelSize: 8
                                 color: Theme.textDim
                                 anchors.verticalCenter: parent.verticalCenter
@@ -716,7 +872,7 @@ Scope {
                         // ---- sidebar (collapsible) ----
                         Column {
                             id: sidebar
-                            width: root.sidebarCollapsed ? root.sidebarCollapsedWidth : root.sidebarExpandedWidth
+                            width: (root.sidebarCollapsed ? root.sidebarCollapsedWidth : root.sidebarExpandedWidth) + 2
                             height: parent.height
                             spacing: 10
                             clip: true
@@ -732,7 +888,7 @@ Scope {
                                 Row {
                                     anchors.verticalCenter: parent.verticalCenter
                                     anchors.left: parent.left
-                                    anchors.leftMargin: 5
+                                    anchors.leftMargin: 6
                                     spacing: 10
 
                                     Rectangle {
@@ -742,15 +898,11 @@ Scope {
                                         radius: Theme.radius
                                         readonly property bool kbFocus: root.focusTarget === "collapse"
 
-                                        color: (collapseMouse.containsMouse || kbFocus)
-                                            ? Theme.alpha(Theme.text, 0.08)
-                                            : "transparent"
+                                        color: "transparent"
                                         border.width: 1
-                                        border.color: kbFocus
+                                        border.color: (kbFocus || collapseMouse.containsMouse)
                                             ? Theme.accent
-                                            : collapseMouse.containsMouse
-                                                ? Theme.alpha(Theme.text, 0.18)
-                                                : "transparent"
+                                            : Theme.border
 
                                         Behavior on color        { ColorAnimation { duration: Theme.animFast } }
                                         Behavior on border.color { ColorAnimation { duration: Theme.animFast } }
@@ -758,15 +910,15 @@ Scope {
                                         // ChatGPT-style sidebar icon
                                         Item {
                                             anchors.centerIn: parent
-                                            width: 16
-                                            height: 16
+                                            width: 12
+                                            height: 12
 
                                             // Rounded window outline
                                             Rectangle {
                                                 anchors.fill: parent
-                                                radius: 3
+                                                radius: 2.5
                                                 color: "transparent"
-                                                border.width: 1.4
+                                                border.width: 1.2
                                                 border.color: (collapseMouse.containsMouse || collapseButton.kbFocus)
                                                     ? Theme.accent
                                                     : Theme.textDim
@@ -774,9 +926,9 @@ Scope {
 
                                             // Sidebar divider
                                             Rectangle {
-                                                x: root.sidebarCollapsed ? 5 : 7
+                                                x: root.sidebarCollapsed ? 4 : 5
                                                 y: 1.5
-                                                width: 1.3
+                                                width: 1.2
                                                 height: parent.height - 3
                                                 radius: 1
                                                 color: (collapseMouse.containsMouse || collapseButton.kbFocus)
@@ -800,7 +952,7 @@ Scope {
                                     Rectangle {
                                         id: searchBox
                                         anchors.verticalCenter: parent.verticalCenter
-                                        width: root.sidebarExpandedWidth - collapseButton.width - 10 - 12
+                                        width: root.sidebarExpandedWidth - 6 - collapseButton.width - 10
                                         height: 26
                                         radius: Theme.radius
                                         color: "transparent"
@@ -872,7 +1024,7 @@ Scope {
                                             // Enter jumps to the first match
                                             onAccepted: {
                                                 if (root.filteredNavItems.length > 0)
-                                                    root.selectedIndex = root.filteredNavItems[0].origIndex
+                                                    root.openEntry(root.filteredNavItems[0])
                                             }
 
                                             // Esc clears the box first; a further Esc closes settings,
@@ -897,7 +1049,7 @@ Scope {
 
                                             Text {
                                                 anchors.verticalCenter: parent.verticalCenter
-                                                text: "Search…"
+                                                text: ""
                                                 font: parent.font
                                                 color: Theme.textDim
                                                 visible: parent.text === "" && !parent.activeFocus
@@ -917,7 +1069,7 @@ Scope {
                             Rectangle {
                                 width: parent.width
                                 height: 1
-                                color: Theme.border
+                                color: "transparent"
                             }
 
                             Flickable {
@@ -952,9 +1104,10 @@ Scope {
                                         delegate: Rectangle {
                                             required property var modelData
                                             required property int index
-                                            readonly property bool isSelected: root.selectedIndex === modelData.origIndex
+                                            readonly property bool isSelected: modelData.kind !== "section"
+                                                                               && root.selectedIndex === modelData.origIndex
 
-                                            width: sidebar.width
+                                            width: sidebar.width - 2
                                             height: 38
                                             radius: Theme.radius
                                             color: isSelected
@@ -969,9 +1122,7 @@ Scope {
                                                 visible: !Theme.hideSettingsIcons
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 anchors.left: parent.left
-                                                anchors.leftMargin: root.sidebarCollapsed
-                                                    ? Math.max(0, (parent.width - 18) / 2)
-                                                    : 12
+                                                anchors.leftMargin: Math.round((root.sidebarCollapsedWidth - 18) / 2)
                                                 width: 18
                                                 height: 20
                                                 verticalAlignment: Text.AlignVCenter
@@ -984,23 +1135,48 @@ Scope {
 
                                             // Label – only visible when expanded
                                             Text {
-                                                visible: !root.sidebarCollapsed
+                                                opacity: root.sidebarCollapsed ? 0 : 1
+                                                Behavior on opacity { NumberAnimation { duration: Theme.animMed; easing.type: Easing.OutCubic } }
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 anchors.left: navIcon.right
                                                 anchors.leftMargin: 10
                                                 height: 20
                                                 verticalAlignment: Text.AlignVCenter
+                                                visible: modelData.kind !== "section"
                                                 text: modelData.name
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: 13
                                                 color: isSelected ? Theme.text : Theme.textDim
                                             }
 
+                                            // header result: title + the page it belongs to
+                                            Column {
+                                                visible: modelData.kind === "section"
+                                                opacity: root.sidebarCollapsed ? 0 : 1
+                                                Behavior on opacity { NumberAnimation { duration: Theme.animMed; easing.type: Easing.OutCubic } }
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                anchors.left: navIcon.right
+                                                anchors.leftMargin: 10
+                                                spacing: 0
+                                                Text {
+                                                    text: modelData.name
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: 12
+                                                    color: Theme.text
+                                                }
+                                                Text {
+                                                    text: modelData.pageName ?? ""
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: 9
+                                                    color: Theme.textDim
+                                                }
+                                            }
+
                                             MouseArea {
                                                 anchors.fill: parent
                                                 cursorShape: Qt.PointingHandCursor
                                                 onClicked: {
-                                                    root.selectedIndex = modelData.origIndex
+                                                    root.openEntry(modelData)
                                                     if (root.focusTarget !== "search")
                                                         backdrop.forceActiveFocus()
                                                 }
@@ -1025,7 +1201,7 @@ Scope {
                                 color: !root.sidebarCollapsed
                                        && (sidebarResizeArea.containsMouse || root.sidebarResizing)
                                     ? Theme.accent
-                                    : Theme.border
+                                    : "transparent"
 
                                 Behavior on color { ColorAnimation { duration: Theme.animFast } }
                             }
@@ -1079,6 +1255,7 @@ Scope {
                                 // quick fade for every freshly loaded page
                                 onLoaded: {
                                     fadeIn.restart()
+                                    if (root.pendingSection) sectionTimer.restart()
                                     // The previous page (and whichever slider had focus) was destroyed,
                                     // so hand keyboard focus back to the backdrop or Esc/Tab stop working.
                                     if (root.focusTarget !== "search")

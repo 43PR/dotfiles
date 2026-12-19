@@ -12,6 +12,7 @@ Item {
     property real marginRight: 10
     property real marginTop: 0
     property real marginBottom: 0
+    readonly property int sideMargin: 20
     signal searchFocusReleased()
     signal closeRequested()
     readonly property string stateDir: Quickshell.env("HOME") + "/.config/quickshell/state"
@@ -69,7 +70,8 @@ Item {
         notifTitleUpper: true,
         quickAutoFit: true,
         calUpper: true,
-        showDate: false
+        showDate: false,
+        showTooltips: false
     })
     readonly property var boolKeys: Object.keys(boolDefaults)
 
@@ -313,310 +315,109 @@ Item {
 
     // ignore the file-change echo of our own write
     Timer { id: selfTimer; interval: 600; onTriggered: page.selfWrite = false }
-    // ---- collapsed sections (remembered between sessions) ----
-    property var collapsed: ({})
-    function isCollapsed(k) { return collapsed[k] === true }
-    function toggleSection(k) {
-        const o = Object.assign({}, collapsed)
-        if (o[k]) delete o[k]; else o[k] = true
-        collapsed = o
-        uiSaveTimer.restart()
-    }
-    FileView {
-        id: uiFile
-        path: page.stateDir + "/sidepanel-page-ui.json"
-        blockLoading: true
-        printErrors: false
-        onLoaded: {
-            try {
-                const j = JSON.parse(uiFile.text())
-                page.collapsed = (j && typeof j === "object") ? j : ({})
-            } catch (error) {}
-        }
-    }
-    Timer {
-        id: uiSaveTimer
-        interval: 300
-        onTriggered: { try { uiFile.setText(JSON.stringify(page.collapsed)) } catch (error) {} }
-    }
+    // ---- shared kit (SettingsKit.qml) ----
+    SettingsKit.FoldState { id: foldState; file: "sidepanel-page-ui.json" }
+    function isCollapsed(k) { return foldState.isCollapsed(k) }
+    function toggleSection(k) { foldState.toggle(k) }
+
     // ------------------------------------------------------------------
-    // Reusable inline components (same pattern as BarPage)
+    // Shared kit aliases + page-specific components
     // ------------------------------------------------------------------
-
-    component Cols: Grid {
-        property int cols: 2
-        readonly property real cellWidth: Math.floor((width - (cols - 1) * columnSpacing) / cols)
-        width: parent.width
-        columns: cols
-        columnSpacing: 12
-        rowSpacing: 6
+    component PageScroll: SettingsKit.PageScroll {
+        marginLeft: page.marginLeft; marginTop: page.marginTop
+        marginBottom: page.marginBottom; sideMargin: page.sideMargin
     }
-
-    component SectionTitle: Text {
-        color: Theme.text
-        font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeSection; font.bold: true; font.letterSpacing: 2
-    }
-
-    component GroupLabel: Text {
-        color: Theme.accent2
-        font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeGroup; font.bold: true; font.letterSpacing: 1
-    }
-
-    component Note: Text {
-        width: parent.width
-        wrapMode: Text.WordWrap
-        color: Theme.textDim
-        font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeSmall
-    }
-
-    component Divider: Rectangle {
-        width: parent.width; height: 1
-        color: Theme.border
-        opacity: 0.5
-    }
-
-    component Card: Rectangle {
-        id: card
-        readonly property bool isCard: true
-        default property alias contentData: cardColumn.data
-        width: parent.width
-        height: cardColumn.implicitHeight + 20
-        radius: Theme.radius
-        color: "#00000000"; border.width: 1; border.color: Theme.border
-
-        Column {
-            id: cardColumn
-            x: 10; y: 10
-            width: parent.width - 20
-            spacing: 8
-        }
-    }
-
-    component SmallButton: Rectangle {
-        id: sb
-        property string label: ""
-        property bool current: false
-        property bool buttonEnabled: true
-        signal clicked()
-        height: 26; radius: Theme.radius
-        opacity: buttonEnabled ? 1.0 : 0.35
-        color: current ? Theme.alpha(Theme.accent, 0.10) : (sbMouse.containsMouse ? Theme.alpha(Theme.accent, 0.08) : "#00000000")
-        border.width: 1
-        border.color: current || sbMouse.containsMouse ? Theme.accent : Theme.border
-
-        Text {
-            anchors.centerIn: parent
-            width: Math.min(implicitWidth, sb.width - 8)
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideRight
-            text: sb.label
-            color: sb.current ? Theme.accent : Theme.text
-            font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody; font.bold: true; font.letterSpacing: 1
-        }
-
-        MouseArea {
-            id: sbMouse
-            anchors.fill: parent; hoverEnabled: true
-            enabled: sb.buttonEnabled
-            cursorShape: Qt.PointingHandCursor
-            onClicked: sb.clicked()
-        }
-    }
-
-    component ToggleRow: Item {
-        id: tg
-        property string label: ""
-        property bool checked: false
-        property bool locked: false
-        signal toggled(bool v)
-
-        width: parent.cellWidth ?? parent.width
-        height: 26
-        opacity: enabled ? 1.0 : 0.4
-
-        SmallButton {
-            width: tg.width; height: tg.height
-            label: (tg.checked ? "● " : "○ ") + tg.label
-            current: tg.checked
-            buttonEnabled: !tg.locked
-            onClicked: tg.toggled(!tg.checked)
-        }
-    }
+    component Section: SettingsKit.Section { host: page }
+    component SectionHeader: SettingsKit.SectionHeader { host: page }
+    component SubHeader: SettingsKit.SubHeader { host: page }
+    component Card: SettingsKit.Card {}
+    component FoldBody: SettingsKit.FoldBody {}
+    component Cols: SettingsKit.Cols {}
+    component SectionTitle: SettingsKit.SectionTitle {}
+    component GroupLabel: SettingsKit.GroupLabel {}
+    component Note: SettingsKit.Note {}
+    component Divider: SettingsKit.Divider {}
+    component SmallButton: SettingsKit.SmallButton {}
+    component ToggleRow: SettingsKit.ToggleRow {}
+    component BarChoice: SettingsKit.BarChoice {}
+    component CycleChoice: SettingsKit.CycleChoice {}
 
     component BarSlider: ValueSlider {
         onEditFinished: page.searchFocusReleased()
         onEscapePressed: page.closeRequested()
     }
 
-    component BarChoice: Item {
-        id: ch
+    // one tip per row: short label on the left, description on the right
+    component TipRow: Item {
         property string label: ""
-        property var options: []
-        property string current: ""
-        property int maxCols: 4
-        property var labels: ({})
-        signal picked(string v)
-
-        readonly property int cols: Math.max(1, Math.min(options.length, maxCols))
-
-        width: parent.cellWidth ?? parent.width
-        height: lbl.implicitHeight + 3 + flow.implicitHeight
-        opacity: enabled ? 1.0 : 0.4
-
-        Text {
-            id: lbl
-            text: ch.label
-            color: Theme.textDim
-            font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody; font.letterSpacing: 1
-        }
-
-        Flow {
-            id: flow
-            y: lbl.implicitHeight + 3
-            width: parent.width
-            spacing: 6
-
-            Repeater {
-                model: ch.options
-                delegate: SmallButton {
-                    required property string modelData
-                    width: Math.floor((ch.width - (ch.cols - 1) * 6) / ch.cols)
-                    label: ch.labels[modelData] ?? modelData.toUpperCase()
-                    current: modelData === ch.current
-                    buttonEnabled: ch.enabled
-                    onClicked: ch.picked(modelData)
-                }
-            }
-        }
-    }
-
-    component CycleChoice: Item {
-        id: cy
-        property string label: ""
-        property var options: []
-        property string current: ""
-        property var labels: ({})
-        signal picked(string v)
-
-        width: parent.cellWidth ?? parent.width
-        height: cyLabel.implicitHeight + 3 + 26
-        opacity: enabled ? 1.0 : 0.4
-
-        Text {
-            id: cyLabel
-            text: cy.label
-            color: Theme.textDim
-            font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeBody; font.letterSpacing: 1
-        }
-
-        SmallButton {
-            y: cyLabel.implicitHeight + 3
-            width: cy.width
-            label: (cy.labels[cy.current] ?? cy.current.toUpperCase()) + "  ›"
-            buttonEnabled: cy.enabled
-            onClicked: {
-                const i = cy.options.indexOf(cy.current)
-                cy.picked(cy.options[(i + 1) % cy.options.length])
-            }
-        }
-    }
-    // Section title with a fold chevron on the right. Folding hides the section's Card.
-    component SectionHeader: Item {
-        id: sh
-        property string title: ""
-        property string key: ""
-        readonly property bool folded: page.isCollapsed(key)
+        property string text: ""
         width: parent.width
-        height: 24
+        height: Math.max(tipKey.implicitHeight, tipDesc.implicitHeight)
 
-        function apply() {
-            for (const c of parent.children)
-                if (c !== sh && c.isCard === true) c.visible = !folded
-        }
-        onFoldedChanged: apply()
-        Component.onCompleted: apply()
-
-        SectionTitle {
-            anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
-            text: sh.title
-        }
-        MouseArea {
-            id: hdrMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: page.toggleSection(sh.key)
+        Text {
+            id: tipKey
+            width: 120
+            text: parent.label
+            color: Theme.text
+            wrapMode: Text.WordWrap
+            font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeSmall; font.bold: true
         }
         Text {
-            anchors.right: parent.right
-            anchors.rightMargin: 30
-            anchors.verticalCenter: parent.verticalCenter
-            text: "\uf077"
-            font.family: Theme.iconFont
-            font.pixelSize: Theme.textSizeBody
-            color: hdrMouse.containsMouse ? Theme.accent : Theme.textDim
-            rotation: sh.folded ? 180 : 0
-            Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+            id: tipDesc
+            x: 130
+            width: parent.width - 130
+            text: parent.text
+            color: Theme.textDim
+            wrapMode: Text.WordWrap
+            font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeSmall
         }
     }
-    // UI
-    Flickable {
-        id: flick
-        anchors.fill: parent 
-        anchors.leftMargin: page.marginLeft
-        anchors.rightMargin: 0    
-        anchors.topMargin: page.marginTop
-        anchors.bottomMargin: page.marginBottom
-        contentWidth: width
-        contentHeight: content.implicitHeight
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        
-        ScrollBar.vertical: ScrollBar {
-            id: scrollBar
-            implicitWidth: 8
-            leftPadding: 4
-            rightPadding: 0
-            topPadding: 35
-            bottomPadding: 8
-            background: Rectangle { color: "transparent" }
-            contentItem: Rectangle {
-                implicitWidth: 4
-                radius: width / 2
-                color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.3)
-            }
+
+    component HelpText: Text {
+        width: parent.width
+        wrapMode: Text.WordWrap
+        color: Theme.textDim
+        font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeSmall
+    }
+
+    // selectable monospace block, so commands can be copied
+    component CodeBlock: Rectangle {
+        property alias text: codeEdit.text
+        width: parent.width
+        height: codeEdit.implicitHeight + 16
+        radius: Theme.radius
+        color: Theme.alpha(Theme.text, 0.06)
+        border.width: 1; border.color: Theme.border
+
+        TextEdit {
+            id: codeEdit
+            x: 8; y: 8
+            width: parent.width - 16
+            readOnly: true
+            selectByMouse: true
+            wrapMode: TextEdit.WrapAnywhere
+            textFormat: TextEdit.PlainText
+            color: Theme.text
+            selectionColor: Theme.accent
+            font.family: "monospace"; font.pixelSize: Theme.textSizeSmall
         }
-        Column {
-            id: content
-            width: flick.width
-            spacing: 8
+    }
 
-            // ---------------- TITLE + RESET ----------------
-            Item {
-                width: parent.width; height: 26
+    // UI
+    PageScroll {
+        id: flick
+        title: "SIDE PANEL"
 
-                Text {
-                    anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
-                    text: "SIDE PANEL"; color: Theme.text
-                    font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeTitle; font.letterSpacing: 3
-                }
-
-                SmallButton {
-                    anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                    width: 110; height: 22
-                    label: "RESET ALL"
-                    buttonEnabled: page.modified
-                    onClicked: page.resetAll()
-                }
-            }
-
-            Rectangle { width: parent.width; height: 1; color: Theme.border }
+        titleContent: SmallButton {
+            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+            width: 110; height: 22
+            label: "RESET ALL"
+            buttonEnabled: page.modified
+            onClicked: page.resetAll()
+        }
             // ---------------- APPEARANCE ----------------
-            Column {
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "APPEARANCE"; key: "appearance" }
+            Section {
+                title: "APPEARANCE"; key: "appearance"
 
                 Card {
                     Cols {
@@ -625,6 +426,7 @@ Item {
                             from: page.numSpec.uiScale.min; to: page.numSpec.uiScale.max
                             step: page.numSpec.uiScale.step; unit: page.numSpec.uiScale.unit
                             value: page.val("uiScale")
+                            defaultValue: page.defaults["uiScale"]
                             onMoved: v => page.set("uiScale", v)
                         }
                         BarSlider {
@@ -632,6 +434,7 @@ Item {
                             from: page.numSpec.textSize.min; to: page.numSpec.textSize.max
                             step: page.numSpec.textSize.step; unit: page.numSpec.textSize.unit
                             value: page.val("textSize")
+                            defaultValue: page.defaults["textSize"]
                             onMoved: v => page.set("textSize", v)
                         }
                         BarSlider {
@@ -639,6 +442,7 @@ Item {
                             from: page.numSpec.panelWidth.min; to: page.numSpec.panelWidth.max
                             step: page.numSpec.panelWidth.step; unit: " " + page.numSpec.panelWidth.unit
                             value: page.val("panelWidth")
+                            defaultValue: page.defaults["panelWidth"]
                             onMoved: v => page.set("panelWidth", v)
                         }
                         BarSlider {
@@ -646,6 +450,7 @@ Item {
                             from: page.numSpec.panelHeight.min; to: page.numSpec.panelHeight.max
                             step: page.numSpec.panelHeight.step; unit: page.numSpec.panelHeight.unit
                             value: page.val("panelHeight")
+                            defaultValue: page.defaults["panelHeight"]
                             onMoved: v => page.set("panelHeight", v)
                         }
                         BarSlider {
@@ -653,6 +458,7 @@ Item {
                             from: page.numSpec.cornerRadius.min; to: page.numSpec.cornerRadius.max
                             step: page.numSpec.cornerRadius.step; unit: " " + page.numSpec.cornerRadius.unit
                             value: page.val("cornerRadius")
+                            defaultValue: page.defaults["cornerRadius"]
                             onMoved: v => page.set("cornerRadius", v)
                         }
                         BarSlider {
@@ -660,6 +466,7 @@ Item {
                             from: page.numSpec.edgeMargin.min; to: page.numSpec.edgeMargin.max
                             step: page.numSpec.edgeMargin.step; unit: " " + page.numSpec.edgeMargin.unit
                             value: page.val("edgeMargin")
+                            defaultValue: page.defaults["edgeMargin"]
                             onMoved: v => page.set("edgeMargin", v)
                         }
                         BarSlider {
@@ -668,6 +475,7 @@ Item {
                             from: page.numSpec.bgOpacity.min; to: page.numSpec.bgOpacity.max
                             step: page.numSpec.bgOpacity.step; unit: page.numSpec.bgOpacity.unit
                             value: page.val("bgOpacity")
+                            defaultValue: page.defaults["bgOpacity"]
                             onMoved: v => page.set("bgOpacity", v)
                         }
                         BarSlider {
@@ -675,6 +483,7 @@ Item {
                             from: page.numSpec.borderWidth.min; to: page.numSpec.borderWidth.max
                             step: page.numSpec.borderWidth.step; unit: " " + page.numSpec.borderWidth.unit
                             value: page.val("borderWidth")
+                            defaultValue: page.defaults["borderWidth"]
                             onMoved: v => page.set("borderWidth", v)
                         }
                         BarSlider {
@@ -685,6 +494,7 @@ Item {
                             step: page.numSpec.borderOpacity.step
                             unit: page.numSpec.borderOpacity.unit
                             value: page.val("borderOpacity")
+                            defaultValue: page.defaults["borderOpacity"]
                             onMoved: v => page.set("borderOpacity", v)
                         }
                         BarSlider {
@@ -692,6 +502,7 @@ Item {
                             from: page.numSpec.tiltStrength.min; to: page.numSpec.tiltStrength.max
                             step: page.numSpec.tiltStrength.step; unit: page.numSpec.tiltStrength.unit
                             value: page.val("tiltStrength")
+                            defaultValue: page.defaults["tiltStrength"]
                             onMoved: v => page.set("tiltStrength", v)
                         }
                         BarSlider {
@@ -699,6 +510,7 @@ Item {
                             from: page.numSpec.animMs.min; to: page.numSpec.animMs.max
                             step: page.numSpec.animMs.step; unit: page.numSpec.animMs.unit
                             value: page.val("animMs")
+                            defaultValue: page.defaults["animMs"]
                             onMoved: v => page.set("animMs", v)
                         }
                     }
@@ -724,16 +536,17 @@ Item {
                             current: page.val("panelSide")
                             onPicked: v => page.set("panelSide", v)
                         }
+                        ToggleRow {
+                            label: "TOOLTIPS"; checked: page.val("showTooltips")
+                            onToggled: v => page.set("showTooltips", v)
+                        }
                     }
                 }
             }
 
             // ---------------- CALENDAR ----------------
-            Column {
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "CALENDAR & WEATHER"; key: "calendar" }
+            Section {
+                title: "CALENDAR & WEATHER"; key: "calendar" 
 
                 Note {
                     visible: !page.isCollapsed("calendar") && !page.val("showCalendar")
@@ -794,11 +607,8 @@ Item {
                 }
             }
             // ---------------- QUICK ACTIONS ----------------
-            Column {
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "QUICK ACTIONS"; key: "quick" }
+            Section {
+                title: "QUICK ACTIONS"; key: "quick" 
 
                 Note {
                     visible: !page.isCollapsed("quick") && !page.val("showQuick")
@@ -814,6 +624,7 @@ Item {
                             from: page.numSpec.brightnessStep.min; to: page.numSpec.brightnessStep.max
                             step: page.numSpec.brightnessStep.step; unit: page.numSpec.brightnessStep.unit
                             value: page.val("brightnessStep")
+                            defaultValue: page.defaults["brightnessStep"]
                             onMoved: v => page.set("brightnessStep", v)
                         }
                         BarSlider {
@@ -821,6 +632,7 @@ Item {
                             from: page.numSpec.nightStep.min; to: page.numSpec.nightStep.max
                             step: page.numSpec.nightStep.step; unit: page.numSpec.nightStep.unit
                             value: page.val("nightStep")
+                            defaultValue: page.defaults["nightStep"]
                             onMoved: v => page.set("nightStep", v)
                         }
                         BarSlider {
@@ -829,6 +641,7 @@ Item {
                             from: page.numSpec.quickColumns.min; to: page.numSpec.quickColumns.max
                             step: page.numSpec.quickColumns.step; unit: page.numSpec.quickColumns.unit
                             value: page.val("quickColumns")
+                            defaultValue: page.defaults["quickColumns"]
                             onMoved: v => page.set("quickColumns", v)
                         }
                         BarSlider {
@@ -836,6 +649,7 @@ Item {
                             from: page.numSpec.quickTileOpacity.min; to: page.numSpec.quickTileOpacity.max
                             step: page.numSpec.quickTileOpacity.step; unit: page.numSpec.quickTileOpacity.unit
                             value: page.val("quickTileOpacity")
+                            defaultValue: page.defaults["quickTileOpacity"]
                             onMoved: v => page.set("quickTileOpacity", v)
                         }
                     }
@@ -872,11 +686,8 @@ Item {
                 }
             }
             // ---------------- NOTIFICATIONS ----------------
-            Column {
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "NOTIFICATIONS"; key: "notifs" }
+            Section {
+                title: "NOTIFICATIONS"; key: "notifs" 
 
                 Note {
                     visible: !page.isCollapsed("notifs") && !page.val("showNotifs")
@@ -908,6 +719,7 @@ Item {
                             from: page.numSpec.groupLimit.min; to: page.numSpec.groupLimit.max
                             step: page.numSpec.groupLimit.step; unit: page.numSpec.groupLimit.unit
                             value: page.val("groupLimit")
+                            defaultValue: page.defaults["groupLimit"]
                             onMoved: v => page.set("groupLimit", v)
                         }
                         BarSlider {
@@ -915,6 +727,7 @@ Item {
                             from: page.numSpec.notifTextSize.min; to: page.numSpec.notifTextSize.max
                             step: page.numSpec.notifTextSize.step; unit: page.numSpec.notifTextSize.unit
                             value: page.val("notifTextSize")
+                            defaultValue: page.defaults["notifTextSize"]
                             onMoved: v => page.set("notifTextSize", v)
                         }
                         BarSlider {
@@ -923,6 +736,7 @@ Item {
                             step: page.numSpec.notifsHeight.step; unit: " " + page.numSpec.notifsHeight.unit
                             zeroText: "AUTO"
                             value: page.val("notifsHeight")
+                            defaultValue: page.defaults["notifsHeight"]
                             onMoved: v => page.set("notifsHeight", v)
                         }
                         BarSlider {
@@ -930,6 +744,7 @@ Item {
                             from: page.numSpec.notifCardOpacity.min; to: page.numSpec.notifCardOpacity.max
                             step: page.numSpec.notifCardOpacity.step; unit: page.numSpec.notifCardOpacity.unit
                             value: page.val("notifCardOpacity")
+                            defaultValue: page.defaults["notifCardOpacity"]
                             onMoved: v => page.set("notifCardOpacity", v)
                         }
                     }
@@ -996,6 +811,7 @@ Item {
                             from: page.numSpec.notifBgOpacity.min; to: page.numSpec.notifBgOpacity.max
                             step: page.numSpec.notifBgOpacity.step; unit: page.numSpec.notifBgOpacity.unit
                             value: page.val("notifBgOpacity")
+                            defaultValue: page.defaults["notifBgOpacity"]
                             onMoved: v => page.set("notifBgOpacity", v)
                         }
                         BarSlider {
@@ -1003,6 +819,7 @@ Item {
                             from: page.numSpec.notifBgZoom.min; to: page.numSpec.notifBgZoom.max
                             step: page.numSpec.notifBgZoom.step; unit: page.numSpec.notifBgZoom.unit
                             value: page.val("notifBgZoom")
+                            defaultValue: page.defaults["notifBgZoom"]
                             onMoved: v => page.set("notifBgZoom", v)
                         }
                         BarSlider {
@@ -1010,6 +827,7 @@ Item {
                             from: page.numSpec.notifBgFadeTop.min; to: page.numSpec.notifBgFadeTop.max
                             step: page.numSpec.notifBgFadeTop.step; unit: page.numSpec.notifBgFadeTop.unit
                             value: page.val("notifBgFadeTop")
+                            defaultValue: page.defaults["notifBgFadeTop"]
                             onMoved: v => page.set("notifBgFadeTop", v)
                         }
                         BarSlider {
@@ -1017,6 +835,7 @@ Item {
                             from: page.numSpec.notifBgFadeBottom.min; to: page.numSpec.notifBgFadeBottom.max
                             step: page.numSpec.notifBgFadeBottom.step; unit: page.numSpec.notifBgFadeBottom.unit
                             value: page.val("notifBgFadeBottom")
+                            defaultValue: page.defaults["notifBgFadeBottom"]
                             onMoved: v => page.set("notifBgFadeBottom", v)
                         }
                         BarSlider {
@@ -1024,6 +843,7 @@ Item {
                             from: page.numSpec.notifBgPosX.min; to: page.numSpec.notifBgPosX.max
                             step: page.numSpec.notifBgPosX.step; unit: page.numSpec.notifBgPosX.unit
                             value: page.val("notifBgPosX")
+                            defaultValue: page.defaults["notifBgPosX"]
                             onMoved: v => page.set("notifBgPosX", v)
                         }
                         BarSlider {
@@ -1031,17 +851,15 @@ Item {
                             from: page.numSpec.notifBgPosY.min; to: page.numSpec.notifBgPosY.max
                             step: page.numSpec.notifBgPosY.step; unit: page.numSpec.notifBgPosY.unit
                             value: page.val("notifBgPosY")
+                            defaultValue: page.defaults["notifBgPosY"]
                             onMoved: v => page.set("notifBgPosY", v)
                         }
                     }
                 }
             }
             // ---------------- SECTIONS ----------------
-            Column {
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "SECTIONS"; key: "sections" }
+            Section {
+                title: "SECTIONS"; key: "sections" 
                 Note {
                     visible: !page.isCollapsed("sections")
                     text: "Toggle visibility and reorder with the arrows (top to bottom in the panel)."
@@ -1087,7 +905,39 @@ Item {
                     }
                 }
             }
-        }
+
+            // ---------------- TIPS ----------------
+            Section {
+                title: "TIPS"; key: "tips" 
+
+                Card {
+                    Column {
+                        width: parent.width
+                        spacing: 10
+
+                        HelpText { text: "MOUSE"; color: Theme.text; font.bold: true }
+                        TipRow { label: "Night / Brightness"; text: "Scroll over the tile to adjust it." }
+                        TipRow { label: "Notification group"; text: "Scroll over it to page through its entries." }
+                        TipRow { label: "Calendar"; text: "Scroll over it to switch to weather." }
+                        TipRow { label: "Expanded notification"; text: "Selecting text copies it." }
+                        Rectangle { width: parent.width; height: 1; color: Theme.border }
+
+                        HelpText { text: "KEYBOARD (PANEL FOCUSED)"; color: Theme.text; font.bold: true }
+                        CodeBlock {
+                            text: "Esc            close panel\n"
+                                + "Tab / arrows   move between tiles\n"
+                                + "Space / Enter  activate tile\n"
+                                + "PgUp / PgDn    previous / next month\n"
+                                + "Home           back to current month\n"
+                                + "+ / -          brightness"
+                        }
+                        HelpText {
+                            text: "The panel only takes keyboard focus while the mouse is over it."
+                        }
+
+                    }
+                }
+            }
     }
 
     Component.onCompleted: {
