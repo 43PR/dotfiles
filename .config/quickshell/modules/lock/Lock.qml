@@ -928,6 +928,7 @@ Scope {
         Text {
             y: 4 * sr.u
             width: parent.width - valueText.implicitWidth - 6 * sr.u
+                   - (srReset.visible ? srReset.width + 8 * sr.u : 0)
             elide: Text.ElideRight
             text: sr.label
             font.family: Theme.fontFamily
@@ -943,6 +944,32 @@ Scope {
             font.pixelSize: Theme.textSizeBody * sr.u
             color: Theme.textDim
         }
+        // Reset this slider to its default (only shown when it was changed)
+        Text {
+            id: srReset
+            visible: sr.value !== sr.spec.def
+            anchors.right: valueText.left
+            anchors.rightMargin: 8 * sr.u
+            y: 4 * sr.u
+            text: "\uf0e2"
+            font.family: Theme.iconFont
+            font.pixelSize: Theme.textSizeBody * sr.u
+            color: srResetArea.containsMouse ? Theme.accentSolid : Theme.textDim
+
+            MouseArea {
+                id: srResetArea
+                anchors.fill: parent
+                anchors.margins: -5 * sr.u
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                enabled: sr.enabled
+                onClicked: {
+                    root.setCfg(sr.key, sr.spec.def)
+                    root.saveState()
+                }
+            }
+        }
+
         Rectangle {
             id: track
             y: 28 * sr.u

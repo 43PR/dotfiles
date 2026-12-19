@@ -10,6 +10,7 @@ Item {
 
     property real marginLeft: 0
     property real marginRight: 10
+    readonly property int sideMargin: 20
     property real marginTop: 0
     property real marginBottom: 0
 
@@ -314,6 +315,12 @@ Item {
         }
     }
 
+    // Shared kit
+    component PageScroll: SettingsKit.PageScroll {
+        marginLeft: page.marginLeft; marginTop: page.marginTop
+        marginBottom: page.marginBottom; sideMargin: page.sideMargin
+    }
+
     // Reusable inline components
     component SectionTitle: Text {
         color: Theme.text
@@ -427,41 +434,12 @@ Item {
         }
     }
     // UI
-    Flickable {
+    PageScroll {
         id: flick
-        anchors.fill: parent
-        anchors.leftMargin: page.marginLeft; anchors.rightMargin: page.marginRight
-        anchors.topMargin: page.marginTop; anchors.bottomMargin: page.marginBottom
-        contentWidth: width
-        contentHeight: content.implicitHeight
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
+        title: "UPDATES"
+        contentSpacing: 14
+        showScrollBar: false            // this page had an invisible scrollbar
         onMovingChanged: if (moving) page.hideTip()
-
-        ScrollBar.vertical: ScrollBar {
-            id: scrollBar
-
-            background: Rectangle {
-                color: "transparent"
-                radius: width / 2
-            }
-            contentItem: Rectangle {
-                color: "transparent"
-                radius: width / 2
-            }
-        }
-
-        Column {
-            id: content
-            width: flick.width
-            spacing: 14
-
-            Text {
-                text: "UPDATES"; color: Theme.text
-                font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeTitle; font.letterSpacing: 3
-            }
-
-            Rectangle { width: parent.width; height: 1; color: Theme.border }
 
             // ---------------- SYSTEM PACKAGES ----------------
             Column {
@@ -633,7 +611,6 @@ Item {
                     font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeSmall; font.letterSpacing: 1
                 }
             }
-        }
     }
 
     // Shared tooltip, above everything else

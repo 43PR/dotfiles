@@ -19,7 +19,7 @@ Singleton {
         // Applied to every module first. Example: "*": { all: { y: 0 } }
         "*": { all: { brightness: 0 } },
         notif:         { h: { x: -2, y: 0.5, textSize: -1, textY: -0.5, pad: 4 }, v: { x: -1, textSize: -1, textY: 0.5, pad: 8 } },
-        settings:      { all: { brightness: -0.2 }, h: { x: -1, y: 0 }, v: { x: 0 } },
+        settings:      { all: { brightness: 0 }, h: { x: -1, y: 0 }, v: { x: 0 } },
         power:         { all: { textSize: 1 }, h: { x: 0, y: 1, textY: -1, pad: 4 }, v: { x: -1, textY: 0 } },
         clock:         { h: { y: 2, textY: -2, pad: 8 }, v: { pad: 8 } },
         weather:       { h: { x: -1, y: 2, iconY: -1, textY: -1, spacing: -3, pad: 4 }, v: { iconX: -1 } },

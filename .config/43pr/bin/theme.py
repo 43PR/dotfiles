@@ -197,7 +197,7 @@ def preset_palette(name):
 
 # ---------- scheme-type auto-selection ----------
 
-def _find_hex(node, keys=("primary", "source_color", "seed")):
+def _find_hex(node, keys=("source_color", "primary", "seed")):
     """Best-effort search for a seed hex color in matugen's dry-run JSON,
     whose exact shape isn't guaranteed across versions/flags."""
     if isinstance(node, str) and HEX.match(node):
@@ -215,17 +215,22 @@ def _find_hex(node, keys=("primary", "source_color", "seed")):
     return None
 
 
-def pick_scheme_type(hexcolor, low_sat_threshold=0.12):
+def pick_scheme_type(hexcolor, low_sat_threshold=0.15):
+    """HSV saturation of the source color: barely affected by tone, unlike HLS."""
     r, g, b = (int(hexcolor.lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4))
-    _, _, s = colorsys.rgb_to_hls(r, g, b)
+    mx, mn = max(r, g, b), min(r, g, b)
+    s = 0.0 if mx == 0 else (mx - mn) / mx
     return "scheme-neutral" if s < low_sat_threshold else "scheme-tonal-spot"
 
 
 def probe_scheme_type(path):
-    """Never raises; falls back to scheme-tonal-spot on any failure."""
+    """Never raises; falls back to scheme-tonal-spot on any failure.
+    Probes with scheme-content so 'primary' keeps the wallpaper's own chroma
+    (tonal-spot would flatten it to a fixed chroma and hide grayscale images)."""
     try:
         probe = subprocess.run(
             ["matugen", "image", str(path), "--source-color-index", "0",
+             "-t", "scheme-content",
              "--dry-run", "--json", "hex", "-q"],
             stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
         data = json.loads(probe.stdout)
@@ -237,6 +242,22 @@ def probe_scheme_type(path):
         warn(f"scheme-type probe failed ({e}); using scheme-tonal-spot")
     return "scheme-tonal-spot"
 
+# Dark-mode accents from matugen are tone ~80 (pastel). Clamp them so they read
+# as the wallpaper's color instead of a glowing tint. Lower MAX_L to go darker.
+ACCENT_TAME_KEYS = ("accent", "primary", "gtk_accent")
+ACCENT_MAX_L = 0.60     # HLS lightness cap (0..1), dark mode only
+ACCENT_MAX_S = 0.75     # HLS saturation cap (0..1), dark mode only
+
+
+def tame_accents(pal, dark):
+    if not dark:
+        return pal
+    out = dict(pal)
+    for k in ACCENT_TAME_KEYS:
+        if k in out:
+            h, l, s = _hex_hls(out[k])
+            out[k] = _hls_hex(h, min(l, ACCENT_MAX_L), min(s, ACCENT_MAX_S))
+    return out
 
 # ---------- matugen ----------
 
@@ -257,8 +278,8 @@ def from_wallpaper(path):
         raise RuntimeError(f"matugen failed: {(r.stderr or r.stdout).strip()}")
     if not MATUGEN_OUT.is_file():
         raise RuntimeError(f"matugen produced no {MATUGEN_OUT}")
-    return merged(json.loads(MATUGEN_OUT.read_text()))
-
+    return tame_accents(merged(json.loads(MATUGEN_OUT.read_text())),
+                        current_mode() == "dark")
 
 # ---------- folder icons + live GTK reload ----------
 

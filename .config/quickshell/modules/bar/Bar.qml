@@ -582,7 +582,7 @@ Scope {
         { id: "weather",  l: "Weather" },
         { id: "notif",    l: "Notifications", cmd: "qs ipc call notifications toggle", g: "\uDB80\uDC9C",
                                               tip: "Notifications", hint: "Toggle notification panel" },
-        { id: "settings", l: "Settings",      cmd: "qs ipc call settings toggle", g: "\uDB81\uDC93",
+        { id: "settings", l: "Settings",      cmd: "qs ipc call settings toggle", g: "\ueaf8",
                                               tip: "Settings", hint: "Open settings" },
         { id: "power",    l: "Power",         cmd: "qs ipc call powermenu toggle", g: "\uDB81\uDC25",
                                               tip: "Power menu", hint: "Open" }

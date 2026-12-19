@@ -8,7 +8,10 @@ Item {
 
     // ── Config ────────────────────────────────────────────────
     readonly property string mono: "JetBrainsMono Nerd Font"
-    readonly property int rightMargin: 10
+    readonly property int sideMargin: 20
+    property real marginLeft: 0
+    property real marginTop: 0
+    property real marginBottom: 0
 
     // ── State ─────────────────────────────────────────────────
     property bool wifiEnabled: true
@@ -96,6 +99,12 @@ Item {
         ctx.moveTo(L, h - 0.75); ctx.lineTo(0.75, h - 0.75); ctx.lineTo(0.75, h - L)
         ctx.stroke()
         ctx.globalAlpha = 1
+    }
+
+    // ── Shared kit ────────────────────────────────────────────
+    component PageScroll: SettingsKit.PageScroll {
+        marginLeft: page.marginLeft; marginTop: page.marginTop
+        marginBottom: page.marginBottom; sideMargin: page.sideMargin
     }
 
     // ── Components ────────────────────────────────────────────
@@ -531,13 +540,10 @@ Item {
     }
 
     // ── UI ────────────────────────────────────────────────────
-    Flickable {
+    PageScroll {
         id: scrollArea
-        anchors.fill: parent
-        clip: true
-        contentWidth: width
-        contentHeight: contentColumn.implicitHeight
-        boundsBehavior: Flickable.StopAtBounds
+        title: "NETWORK"
+        contentSpacing: 14
 
         WheelHandler {
             onWheel: function(event) {
@@ -546,28 +552,6 @@ Item {
                 event.accepted = true
             }
         }
-
-        Column {
-            id: contentColumn
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.rightMargin: page.rightMargin
-            spacing: 14
-
-            // top bar: title, scrolls away with the content
-            Text {
-                text: "NETWORK"
-                color: Theme.text
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.textSizeTitle
-                font.letterSpacing: 3
-            }
-
-            Rectangle {
-                width: parent.width
-                height: 1
-                color: Theme.border
-            }
 
             // ── Wi-Fi toggle + rescan ────────────────────────
             Item {
@@ -818,6 +802,5 @@ Item {
                     }
                 }
             }
-        }
     }
 }

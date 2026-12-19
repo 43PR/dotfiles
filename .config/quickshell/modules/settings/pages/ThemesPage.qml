@@ -9,10 +9,11 @@ Item {
     id: page
     property real marginLeft: 0
     property real marginRight: 10
+    readonly property int sideMargin: 20
     property real marginTop: 0
     property real marginBottom: 0
     property real sectionSpacing: 6
-    property real buttonHeight: 42      // height of every toggle / action button
+    property real buttonHeight: 26      // height of every toggle / action button
 
     // ── Color picker hook ─────────────────────────────────────────────
     // Option A: connect your own picker to this signal and call
@@ -148,6 +149,8 @@ Item {
     property string activeId: "default"   // last applied preset
     property string stateMode: ""         // "wallpaper" (generated colors) or "preset", from state.json
     readonly property bool usingGenerated: page.stateMode === "wallpaper"
+    // what the COLOR GENERATION button shows: on only while generated colors are really in use
+    readonly property bool colorGenActive: page.colorGen && page.stateMode !== "preset"
 
     FileView {
         id: stateView
@@ -193,6 +196,7 @@ Item {
 
     function setColorGen(on) {
         page.colorGen = on
+        if (on) page.stateMode = "wallpaper"    // optimistic; state.json reload corrects it
         runTheme("colorgen " + (on ? "on" : "off"))
     }
 
@@ -847,17 +851,29 @@ function parseTheme(text) {
         page.scanThemes()
         page.scanProfiles()
     }
+    // ---- shared kit (SettingsKit.qml) ----
+    SettingsKit.FoldState { id: foldState; file: "themes-page-ui.json" }
+    // Settings.qml calls these on the page when you jump to a header from the search
+    function isCollapsed(k) { return foldState.isCollapsed(k) }
+    function toggleSection(k) { foldState.toggle(k) }
 
+    component PageScroll: SettingsKit.PageScroll {
+        marginLeft: page.marginLeft; marginTop: page.marginTop
+        marginBottom: page.marginBottom; sideMargin: page.sideMargin
+    }
+    component Section: SettingsKit.Section { host: page }
+    component Card: SettingsKit.Card {}
     component ToggleButton: Rectangle {
         required property string label
         required property bool checked
-        property string valueText: checked ? "ON" : "OFF"
+        property string valueText: ""       // optional, shown as "LABEL: VALUE"
         signal toggled()
 
         width: parent.width
         height: page.buttonHeight
         radius: Theme.radius
-        color: hover.containsMouse ? Theme.alpha(Theme.accent, 0.08) : "#00000000"
+        color: checked ? Theme.alpha(Theme.accent, 0.10)
+                       : (hover.containsMouse ? Theme.alpha(Theme.accent, 0.08) : "#00000000")
         border.width: 1
         border.color: (checked || hover.containsMouse) ? Theme.accent : Theme.border
 
@@ -868,7 +884,7 @@ function parseTheme(text) {
             anchors.fill: parent
             anchors.leftMargin: 6
             anchors.rightMargin: 6
-            text: label + ": " + valueText
+            text: (checked ? "● " : "○ ") + label + (valueText !== "" ? ": " + valueText : "")
             color: checked ? Theme.accent : Theme.textDim
             font.family: Theme.fontFamily
             font.pixelSize: Theme.textSizeBody
@@ -876,8 +892,6 @@ function parseTheme(text) {
             font.letterSpacing: 1
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
-            wrapMode: Text.WordWrap
-            maximumLineCount: 2
             elide: Text.ElideRight
         }
 
@@ -894,6 +908,7 @@ function parseTheme(text) {
     component ActionButton: Rectangle {
         required property string label
         property bool primary: false
+        property real rightPad: 6           // extra room on the right (e.g. for a corner ×)
         signal clicked()
 
         height: page.buttonHeight
@@ -905,11 +920,10 @@ function parseTheme(text) {
 
         Behavior on color { ColorAnimation { duration: 120 } }
 
-        // wraps / elides so long labels still fit in a narrow (4-column) button
         Text {
             anchors.fill: parent
             anchors.leftMargin: 6
-            anchors.rightMargin: 6
+            anchors.rightMargin: parent.rightPad
             text: label
             color: (primary || ma.containsMouse) ? Theme.accent : Theme.textDim
             font.family: Theme.fontFamily
@@ -918,8 +932,6 @@ function parseTheme(text) {
             font.letterSpacing: 1
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
-            wrapMode: Text.WordWrap
-            maximumLineCount: 2
             elide: Text.ElideRight
         }
 
@@ -941,7 +953,7 @@ function parseTheme(text) {
         property string pid: command.indexOf("preset ") === 0 ? command.substring(7) : "default"
 
         readonly property var p: page.pal(pid)
-        readonly property bool active: page.activeId === pid
+        readonly property bool active: page.activeId === pid && !page.colorGenActive
         readonly property bool hovered: mouse.containsMouse
 
         width: parent && parent.columns
@@ -1066,79 +1078,42 @@ function parseTheme(text) {
             cursorShape: Qt.PointingHandCursor
             onClicked: {
                 page.activeId = btn.pid      // optimistic
+                page.stateMode = "preset"    // generation is no longer in use
                 page.runTheme(btn.command)
             }
         }
     }
 
-    Flickable {
+    PageScroll {
         id: flick
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        anchors.leftMargin: page.marginLeft
-        anchors.rightMargin: page.marginRight
-        anchors.topMargin: page.marginTop
-        anchors.bottomMargin: page.marginBottom
-        contentWidth: width
-        contentHeight: content.height
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-
-        ScrollBar.vertical: ScrollBar {
-            id: scrollBar
-
-            background: Rectangle {
-                color: Theme.alpha(Theme.border, 0.3)
-                radius: width / 2
-            }
-
-            contentItem: Rectangle {
-                color: Theme.accent
-                radius: width / 2
-            }
-        }
+        title: page.editing
+               ? ("EDIT: " + (page.editId === "default" ? "MONOCHROME" : page.editId.toUpperCase()))
+               : "THEMES"
 
         Column {
-            id: content
-            width: flick.width
-            spacing: 14
-
-            Text {
-                text: page.editing
-                      ? ("EDIT: " + (page.editId === "default" ? "MONOCHROME" : page.editId.toUpperCase()))
-                      : "THEMES"
-                color: Theme.text
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.textSizeTitle
-                font.letterSpacing: 3
-            }
-
-            Rectangle {
-                width: parent.width
-                height: 1
-                color: Theme.border
-            }
+            width: parent.width
+            spacing: 8
 
             // ───────────────────── BROWSE VIEW ─────────────────────
             Column {
                 width: parent.width
                 spacing: page.sectionSpacing
                 visible: !page.editing
-
+                Card {
                 // Top row: 4 equal columns
-                Row {
+                Grid {
                     id: topRow
                     width: parent.width
+                    columns: 2
                     spacing: page.sectionSpacing
-                    readonly property real cellW: (width - 3 * spacing) / 4
+                    readonly property real cellW: (width - spacing) / 2
+                    readonly property real quarterW: (width - 3 * spacing) / 4   // used by the name prompts below
 
                     ToggleButton {
                         width: topRow.cellW
                         label: "COLOR GENERATION"
-                        checked: page.colorGen
-                        onToggled: page.setColorGen(!page.colorGen)
+                        checked: page.colorGenActive
+                        onToggled: page.setColorGen(!page.colorGenActive)
                     }
 
                     ToggleButton {
@@ -1159,7 +1134,7 @@ function parseTheme(text) {
                     // Duplicate the active theme's toml under a new name
                     ActionButton {
                         width: topRow.cellW
-                        label: page.usingGenerated ? "NEW THEME FROM GENERATED" : "NEW THEME"
+                        label: "NEW THEME"
                         primary: page.naming
                         onClicked: page.naming ? page.closeNaming() : page.openNaming()
                     }
@@ -1172,8 +1147,7 @@ function parseTheme(text) {
                     visible: page.naming
 
                     Text {
-                        text: "COPY OF " + (page.usingGenerated ? "GENERATED COLORS"
-                                                                : page.themeLabel(page.activeId)) + " AS:"
+                        text: "NEW THEME NAME:"
                         color: Theme.textDim
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.textSizeSmall
@@ -1187,7 +1161,7 @@ function parseTheme(text) {
                         spacing: page.sectionSpacing
 
                         Rectangle {
-                            width: nameRow.width - 2 * (topRow.cellW + nameRow.spacing)
+                            width: nameRow.width - 2 * (topRow.quarterW + nameRow.spacing)
                             height: page.buttonHeight
                             radius: Theme.radius
                             color: "#00000000"
@@ -1244,21 +1218,12 @@ function parseTheme(text) {
                         font.pixelSize: Theme.textSizeBody
                         wrapMode: Text.WordWrap
                     }
+                    }
                 }
-
-                // ───────────────────── PROFILES ─────────────────────
-                Text {
-                    text: "PROFILES"
-                    color: Theme.textDim
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.textSizeSmall
-                    font.bold: true
-                    font.letterSpacing: 2
-                    topPadding: 6
-                }
-
-                // SAVE button first, saved profiles right after it: 4 columns
-                Grid {
+                Section {
+                    title: "PROFILES"; key: "profiles"
+                    Card {
+                    Grid {
                     id: profGrid
                     width: parent.width
                     columns: 4
@@ -1282,18 +1247,19 @@ function parseTheme(text) {
                             required property string preset
                             required property bool generated
                             width: profGrid.cellW
-                            label: profBtn.pid.toUpperCase() + "\n"
-                                   + (profBtn.generated ? "GENERATED COLORS"
+                            rightPad: 26
+                            label: profBtn.pid.toUpperCase() + "  ·  "
+                                   + (profBtn.generated ? "GENERATED"
                                       : (profBtn.preset === "" ? "NO THEME" : page.themeLabel(profBtn.preset)))
                             onClicked: page.applyProfile(profBtn.pid, profBtn.wallpaper,
                                                          profBtn.preset, profBtn.generated)
 
                             Rectangle {
-                                width: 20; height: 20
-                                anchors.top: parent.top
+                                width: 18; height: 18
+                                anchors.verticalCenter: parent.verticalCenter
                                 anchors.right: parent.right
-                                anchors.margins: 4
-                                radius: 10
+                                anchors.rightMargin: 4
+                                radius: 9
                                 color: delMa.containsMouse ? Theme.alpha(Theme.accent, 0.25) : "#00000000"
                                 Text {
                                     anchors.centerIn: parent
@@ -1343,7 +1309,7 @@ function parseTheme(text) {
                     visible: page.namingProfile
 
                     Rectangle {
-                        width: profNameRow.width - 2 * (topRow.cellW + profNameRow.spacing)
+                        width: profNameRow.width - 2 * (topRow.quarterW + profNameRow.spacing)
                         height: page.buttonHeight
                         radius: Theme.radius
                         color: "#00000000"
@@ -1399,20 +1365,13 @@ function parseTheme(text) {
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.textSizeBody
                     wrapMode: Text.WordWrap
+                    }
                 }
-
-                Text {
-                    text: "THEMES"
-                    color: Theme.textDim
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.textSizeSmall
-                    font.bold: true
-                    font.letterSpacing: 2
-                    topPadding: 6
-                }
-
-                // Right-click + drag a button to reorder; the order is saved.
-                Grid {
+            }
+                Section {
+                    title: "THEMES"; key: "themes"
+                    Card {
+                    Grid {
                     id: themeGrid
                     width: parent.width
                     columns: 4
@@ -1480,6 +1439,8 @@ function parseTheme(text) {
                                 }
                             }
                         }
+                    }
+                }
                     }
                 }
             }

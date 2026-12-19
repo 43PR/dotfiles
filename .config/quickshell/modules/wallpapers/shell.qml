@@ -1885,13 +1885,39 @@ PanelWindow {
             color: sr.th.text
         }
         Text {
+            id: valText
             anchors.right: parent.right; y: 6 * sr.u
             text: sr.host.fmtValue(sr.key, sr.host[sr.key])
             font.family: sr.th.fontFamily
             font.pixelSize: sr.th.textSizeBody * sr.u
             color: sr.th.textDim
         }
+        // Reset this slider to its default (only shown when it was changed)
+        Text {
+            id: resetBtn
+            readonly property bool changed: Math.abs(sr.host[sr.key] - sr.host.defOf(sr.key)) > 1e-6
+            visible: changed
+            anchors.right: valText.left
+            anchors.rightMargin: 8 * sr.u
+            y: 6 * sr.u
+            text: "\uf0e2"
+            font.family: sr.th.iconFont
+            font.pixelSize: sr.th.textSizeBody * sr.u
+            color: resetArea.containsMouse ? sr.th.accentSolid : sr.th.textDim
 
+            MouseArea {
+                id: resetArea
+                anchors.fill: parent
+                anchors.margins: -5 * sr.u
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                enabled: sr.enabled
+                onClicked: {
+                    sr.host.setNumber(sr.key, sr.host.defOf(sr.key))
+                    sr.host.saveState()
+                }
+            }
+        }
         Rectangle {
             id: track
             anchors.left: parent.left

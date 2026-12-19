@@ -52,6 +52,12 @@ Item {
     property int undoLimit: 100
     property bool editing: false
 
+    // ---- reset ----
+    // Set defaultValue to show a reset button left of the value. Leave as NaN for none.
+    property real defaultValue: NaN
+    readonly property bool hasDefault: !isNaN(defaultValue)
+    readonly property bool atDefault: !hasDefault || Math.abs(value - defaultValue) < 1e-9
+
     // ---- look (tweak per use) ----
     property color accentColor: Theme.accent
     property color valueColor: Theme.accent2
@@ -159,6 +165,15 @@ Item {
         editing = false
     }
 
+    function resetToDefault() {
+        if (!hasDefault || !enabled) return
+        const d = Math.max(from, Math.min(to, defaultValue))   // no step snapping: defaults can be off-grid
+        if (d === value) return
+        record()
+        moved(d)
+        committed(d)
+    }
+
     Keys.onPressed: event => {
         if (editing || !enabled) return     // the TextInput handles its own keys (incl. its own Ctrl+Z)
 
@@ -200,7 +215,7 @@ Item {
     Text {
         visible: !sl.inline
         anchors.left: parent.left
-        anchors.right: valueBox.left; anchors.rightMargin: 6
+        anchors.right: resetBtn.left; anchors.rightMargin: 6
         y: 0
         elide: Text.ElideRight
         text: sl.label
@@ -258,6 +273,37 @@ Item {
         }
     }
 
+    // Reset button: no background, no border. Space stays reserved so values don't shift.
+    Item {
+        id: resetBtn
+        anchors.right: valueBox.left
+        anchors.rightMargin: sl.hasDefault ? 6 : 0
+        y: sl.inline ? Math.round((sl.height - height) / 2) : 0
+        width: sl.hasDefault ? 14 : 0
+        height: valueText.implicitHeight
+        visible: sl.hasDefault
+        opacity: (sl.atDefault || sl.editing) ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: 120 } }
+
+        Text {
+            anchors.centerIn: parent
+            text: "\uf0e2"
+            font.family: Theme.iconFont
+            font.pixelSize: sl.valueFontSize
+            color: resetMouse.containsMouse ? sl.accentColor : Theme.textDim
+        }
+
+        MouseArea {
+            id: resetMouse
+            anchors.fill: parent
+            anchors.margins: -4
+            hoverEnabled: true
+            enabled: sl.enabled && !sl.atDefault && !sl.editing
+            cursorShape: Qt.PointingHandCursor
+            onClicked: sl.resetToDefault()
+        }
+    }
+
     // ------------------------------------------------------------------
     // Track
     // ------------------------------------------------------------------
@@ -265,7 +311,7 @@ Item {
     Rectangle {
         id: track
         anchors.left: parent.left
-        anchors.right: sl.inline ? valueBox.left : parent.right
+        anchors.right: sl.inline ? resetBtn.left : parent.right
         anchors.rightMargin: sl.inline ? 8 : 0
         y: sl.inline ? Math.round((sl.height - height) / 2) : 24
         height: 4; radius: 2
@@ -291,7 +337,7 @@ Item {
 
     MouseArea {
         anchors.left: parent.left
-        anchors.right: sl.inline ? valueBox.left : parent.right
+        anchors.right: sl.inline ? resetBtn.left : parent.right
         anchors.rightMargin: sl.inline ? 8 : 0
         y: sl.inline ? Math.round((sl.height - 20) / 2) : 14
         height: 20

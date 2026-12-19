@@ -23,6 +23,7 @@ Item {
     property string lastMonitorsJson: ""
     property real marginLeft: 0
     property real marginRight: 10
+    readonly property int sideMargin: 20
     property real marginTop: 0
     property real marginBottom: 0
     signal searchFocusReleased()
@@ -827,7 +828,15 @@ Item {
     Timer { id: lateRefreshTimer; interval: 1500; onTriggered: page.refresh() }
     Timer { id: identifyTimer; interval: 2500; onTriggered: page.identifying = false }
 
-    // ValueSlider preset for the scale row (value shown inside the row, click to type)
+    // ---- shared kit (SettingsKit.qml) ----
+    // This page has no foldable sections, so these only answer the calls from Settings.qml.
+    function isCollapsed(k) { return false }
+    function toggleSection(k) {}
+
+    component PageScroll: SettingsKit.PageScroll {
+        marginLeft: page.marginLeft; marginTop: page.marginTop
+        marginBottom: page.marginBottom; sideMargin: page.sideMargin
+    }
     component DispSlider: ValueSlider {
         inline: true
         valueFontSize: Theme.textSizeBody
@@ -892,39 +901,15 @@ Item {
         }
     }
 
-    Flickable {
+    PageScroll {
         id: flick
-        anchors.fill: parent
-        anchors.leftMargin: page.marginLeft; anchors.rightMargin: page.marginRight
-        anchors.topMargin: page.marginTop; anchors.bottomMargin: page.marginBottom
-        contentWidth: width
-        contentHeight: content.implicitHeight
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-
-        ScrollBar.vertical: ScrollBar {
-            background: Rectangle {
-                color: "transparent"
-                radius: width / 2
-            }
-
-            contentItem: Rectangle {
-                color: "transparent"
-                radius: width / 2
-            }
-        }
+        title: "DISPLAY"
+        showScrollBar: false
+        contentSpacing: 14
 
         Column {
-            id: content
-            width: flick.width
+            width: parent.width
             spacing: 14
-
-            Text {
-                text: "DISPLAY"; color: Theme.text
-                font.family: Theme.fontFamily; font.pixelSize: Theme.textSizeTitle; font.letterSpacing: 3
-            }
-
-            Rectangle { width: parent.width; height: 1; color: Theme.border }
 
             // ---- Arrangement preview + project mode (only with 2+ monitors) ----
             Column {

@@ -64,7 +64,8 @@ Scope {
         notifTitleUpper: true,
         quickAutoFit: true,
         calUpper: true,
-        showDate: false
+        showDate: false,
+        showTooltips: false
     })
     readonly property var boolKeys: Object.keys(boolDefaults)
 
@@ -111,6 +112,7 @@ Scope {
     property bool quickAutoFit: boolDefaults.quickAutoFit
     property bool calUpper: boolDefaults.calUpper
     property bool showDate: boolDefaults.showDate
+    property bool showTooltips: boolDefaults.showTooltips
     // columns actually used by the tile grid
     readonly property int effectiveColumns: quickAutoFit
                                             ? Math.max(1, visibleTiles.length)
@@ -588,7 +590,7 @@ Scope {
         case "night": return "\uf186"
         case "dnd":   return "\udb80\udf77" 
         case "bright": return "\uf185"
-        case "game":  return "\udb80\ude97"
+        case "game":  return "\uec17"
         }
         return ""
     }
@@ -1831,6 +1833,7 @@ function openApp(n) {
                                 // ---- quick actions ----
                                 Column {
                                     id: qaBox
+                                    z: 5
                                     y: sectionsCol.slotY("quick")
                                     visible: root.showQuick && root.visibleTiles.length > 0
                                     width: parent.width
@@ -1859,6 +1862,8 @@ function openApp(n) {
                                                 blinking: modelData.name === "bt" && root.btConnecting
                                                 onClicked: root.runAction(modelData.name)
                                                 onScrolled: dir => root.scrollTile(modelData.name, dir)
+                                                tip: modelData.label + " · " + root.subText(modelData.name)
+                                                     + (modelData.name === "night" || modelData.name === "bright" ? "  (scroll to adjust)" : "")
                                             }
                                         }
                                     }
@@ -1887,6 +1892,7 @@ function openApp(n) {
                                     // header
                                     Item {
                                         id: nHdr
+                                        z: 10
                                         width: parent.width
                                         height: root.px(24)
                                         Lbl {
@@ -1908,6 +1914,7 @@ function openApp(n) {
                                             IconBtn {
                                                 visible: history.count > 0
                                                 icon: "\uea81"
+                                                tip: "Clear all"
                                                 iconScale: 0.4  
                                                 tint: Theme.textDim
                                                 hoverTint: Theme.danger
@@ -1923,6 +1930,7 @@ function openApp(n) {
                                                 rest: 0
                                                 hot: 0
                                                 pointer: true
+                                                tip: "Close"
                                                 onClicked: root.closePanel()
                                             }
                                         }
@@ -2384,18 +2392,18 @@ function openApp(n) {
         Timer { id: tipTimer; interval: 400; onTriggered: b.tipReady = true }
 
         Rectangle {
-            visible: b.tipReady && b.tip !== ""
+            visible: b.tipReady && b.tip !== "" && root.showTooltips
             anchors.top: parent.bottom
             anchors.topMargin: 6
             anchors.right: parent.right
             z: 100
-            width: tipText.implicitWidth + root.px(14)
-            height: tipText.implicitHeight + root.px(8)
-            radius: root.px(7)
+            width: tipText.implicitWidth + root.px(20)
+            height: tipText.implicitHeight + root.px(12)
+            radius: root.px(9)
             color: Theme.bg
             border.width: 1
             border.color: Theme.alpha(Theme.text, 0.15)
-            Lbl { id: tipText; anchors.centerIn: parent; sz: 9; text: b.tip }
+            Lbl { id: tipText; anchors.centerIn: parent; sz: 12; text: b.tip }
         }
     }
 
@@ -2409,6 +2417,23 @@ function openApp(n) {
         property bool blinking: false
         signal clicked()
         signal scrolled(int dir)
+        property string tip: ""
+        property bool tipReady: false
+        Timer { id: tlTipTimer; interval: 400; onTriggered: tl.tipReady = true }
+        Rectangle {
+            visible: tl.tipReady && tl.tip !== "" && root.showTooltips
+            z: 100
+            width: tlTipText.implicitWidth + root.px(20)
+            height: tlTipText.implicitHeight + root.px(12)
+            radius: root.px(9)
+            color: Theme.bg
+            border.width: 1
+            border.color: Theme.alpha(Theme.text, 0.15)
+            y: tl.height + 6
+            // centred under the tile, clamped so it doesn't leave the grid
+            x: Math.max(-tl.x + 4, Math.min(tl.parent.width - tl.x - width - 4, (tl.width - width) / 2))
+            Lbl { id: tlTipText; anchors.centerIn: parent; sz: 12; text: tl.tip }
+        }
         activeFocusOnTab: true
         height: root.px(root.showTileLabels ? 52 : 40)
         radius: root.px(12)
@@ -2475,6 +2500,10 @@ function openApp(n) {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
+            onContainsMouseChanged: {
+                tl.tipReady = false
+                if (containsMouse) tlTipTimer.restart(); else tlTipTimer.stop()
+            }
             onClicked: { tl.forceActiveFocus(); tl.clicked() }
         }
     }
