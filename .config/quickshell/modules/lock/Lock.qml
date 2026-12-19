@@ -114,7 +114,9 @@ Scope {
     readonly property var numSpec: ({
         // general
         fadeMs:         { min: 0,    max: 1000, def: 350, step: 50, unit: " ms" },
-        fadeOutMs:      { min: 0,    max: 1000, def: 350, step: 50, unit: " ms" },
+        fadeOutMs:      { min: 0,    max: 1000, def: 450, step: 50, unit: " ms" },
+        slideMs:        { min: 0,    max: 1500, def: 400, step: 50, unit: " ms" },
+        revealMs:       { min: 0,    max: 1000, def: 300, step: 50, unit: " ms" },
         blur:           { min: 0,    max: 100,  def: 85,  step: 5,  unit: "%" },
         dim:            { min: 0,    max: 100,  def: 0,   step: 5,  unit: "%" },
         // input field
@@ -169,7 +171,6 @@ Scope {
 
     readonly property var boolDefaults: ({
         useScreenshot: true,
-        useWallpaper: true,
         showTime: true,
         showDate: true,
         showLayout: true,
@@ -191,7 +192,10 @@ Scope {
         showAmPm: true,
         clockGradient: true,
         dotGradient: true,
-        outlineGradient: false
+        outlineGradient: false,
+        dotAnim: true,
+        settleZoom: true,
+        centerClock: true
     })
 
     readonly property var colorChoices: [
@@ -383,7 +387,7 @@ Scope {
     property real settingsX: 0
     property real settingsY: 0
     property bool settingsDragging: false
-    property var collapsedSections: ({ clock: true, gradient: true, positions: true, general: true, sizes: true, colors: true, elements: true })
+    property var collapsedSections: ({ clock: true, gradient: true, positions: true, general: true, sizes: true, colors: true, elements: true, profile: true, field: true })
 
     // same source as the power menu: settingsScale from state/hub.json (clamped 0.6-1.2)
     property real hubScale: 1.0
@@ -651,6 +655,9 @@ Scope {
     property bool awake: false
     readonly property bool uiShown: !cfg.hideUntilKey || awake || settingsOpen
                                     || buffer !== "" || checking
+
+    // true once the user interacts: the centred clock moves up
+    readonly property bool typing: awake || settingsOpen || buffer !== "" || checking || failed
 
     function wake() {
         if (!cfg.hideUntilKey) return
@@ -1342,30 +1349,43 @@ Scope {
                 width: flick.width - 48 * card.u
 
                 // ---------------- GENERAL ----------------
-                SecHeader { skey: "general"; label: "General" }
+                SecHeader { skey: "general"; label: "Background & font" }
                 Grid {
                     visible: !root.isCollapsed("general")
                     width: parent.width; columns: 2; columnSpacing: 18 * card.u
-                    SliderRow { key: "fadeMs"; label: "Fade-in" }
-                    SliderRow { key: "fadeOutMs"; label: "Fade-out" }
                     SliderRow { key: "blur"; label: "Blur"; enabled: root.cfg.useScreenshot }
                     SliderRow { key: "dim"; label: "Dim" }
-                    ToggleRow { key: "useScreenshot"; label: "Image background" }
-                    ToggleRow { key: "useWallpaper"; label: "Use wallpaper"; enabled: root.cfg.useScreenshot }
-                    ToggleRow { key: "clock24"; label: "24-hour clock" }
-                    ToggleRow { key: "clockSeconds"; label: "Seconds" }
-                    ToggleRow { key: "clockVertical"; label: "Vertical clock" }
-                    ToggleRow { key: "dateMonthFirst"; label: "Month first (date)" }
-                    ToggleRow { key: "ampmLower"; label: "Lowercase am/pm"; enabled: !root.cfg.clock24 }
+                    ToggleRow { key: "useScreenshot"; label: "Blurred wallpaper" }
                     FontPickRow {}
+                }
+
+                // ---------------- ANIMATIONS ----------------
+                SecHeader { skey: "animations"; label: "Animations" }
+                Grid {
+                    visible: !root.isCollapsed("animations")
+                    width: parent.width; columns: 2; columnSpacing: 18 * card.u
+                    SliderRow { key: "fadeMs"; label: "Fade in (lock)" }
+                    SliderRow { key: "fadeOutMs"; label: "Fade out (unlock)" }
+                    SliderRow { key: "slideMs"; label: "Clock slide (on typing)"; enabled: root.cfg.centerClock }
+                    SliderRow { key: "revealMs"; label: "UI reveal (on typing)"; enabled: root.cfg.hideUntilKey }
+                    ToggleRow { key: "centerClock"; label: "Center clock until key press" }
+                    ToggleRow { key: "hideUntilKey"; label: "Hide UI until key press" }
+                    ToggleRow { key: "fadeOnEmpty"; label: "Fade input when empty" }
+                    ToggleRow { key: "dotAnim"; label: "Dot pop animation" }
+                    ToggleRow { key: "settleZoom"; label: "Settle zoom on lock" }
                 }
                 // ---------------- CLOCK ----------------
                 SecHeader { skey: "clock"; label: "Clock" }
                 Grid {
                     visible: !root.isCollapsed("clock")
                     width: parent.width; columns: 2; columnSpacing: 18 * card.u
+                    ToggleRow { key: "clock24"; label: "24-hour clock" }
+                    ToggleRow { key: "clockSeconds"; label: "Seconds" }
+                    ToggleRow { key: "clockVertical"; label: "Vertical clock" }
                     ToggleRow { key: "clockBold"; label: "Bold" }
                     ToggleRow { key: "showAmPm"; label: "Show AM/PM"; enabled: !root.cfg.clock24 }
+                    ToggleRow { key: "ampmLower"; label: "Lowercase am/pm"; enabled: !root.cfg.clock24 }
+                    ToggleRow { key: "dateMonthFirst"; label: "Month first (date)" }
                     Item {
                         width: root.cellW(parent)
                         height: 30 * card.u
@@ -1416,8 +1436,6 @@ Scope {
                     ToggleRow { key: "dotGradient"; label: "Dots gradient" }
                     Item { width: root.cellW(parent); height: 30 * card.u }
                     ColorPickRow { key: "dotGradColorA"; label: "Dots color A" }
-                    SliderRow { key: "gradEnd"; label: "Clock end"; enabled: root.cfg.clockGradient }
-                    ColorPickRow { key: "dotGradColorA"; label: "Dots color A" }
                     ColorPickRow { key: "dotGradColorB"; label: "Dots color B" }
                     SliderRow { key: "dotGradStart"; label: "Dots start"; enabled: root.cfg.dotGradient }
                     SliderRow { key: "dotGradEnd"; label: "Dots end"; enabled: root.cfg.dotGradient }
@@ -1430,7 +1448,7 @@ Scope {
                 }
 
                 // ---------------- ELEMENTS ----------------
-                SecHeader { skey: "elements"; label: "Elements" }
+                SecHeader { skey: "elements"; label: "Show / hide" }
                 Grid {
                     visible: !root.isCollapsed("elements")
                     width: parent.width; columns: 2; columnSpacing: 18 * card.u
@@ -1440,7 +1458,6 @@ Scope {
                     ToggleRow { key: "showCaps"; label: "Caps Lock hint" }
                     ToggleRow { key: "showMedia"; label: "Now playing" }
                     ToggleRow { key: "showControls"; label: "Media controls" }
-                    ToggleRow { key: "hideUntilKey"; label: "Hide until key press" }
                 }
 
                 // ---------------- PROFILE ----------------
@@ -1518,7 +1535,7 @@ Scope {
                 }
 
                 // ---------------- INPUT FIELD ----------------
-                SecHeader { skey: "field"; label: "Input field" }
+                SecHeader { skey: "field"; label: "Password field" }
                 Grid {
                     visible: !root.isCollapsed("field")
                     width: parent.width; columns: 2; columnSpacing: 18 * card.u
@@ -1657,14 +1674,22 @@ Scope {
         readonly property real ui: height / 1080
         // ---- lock / unlock transition ------------------------------------
         // reveal: 0 = you see the desktop screenshot, 1 = full lock screen
-        readonly property bool useWall: root.cfg.useWallpaper && root.wallpaperSrc !== ""
+        readonly property bool useWall: root.wallpaperSrc !== ""
         // wait for the wallpaper to decode so the blur never pops in late
         readonly property bool bgReady: !(root.cfg.useScreenshot && useWall)
                                         || bgImg.status !== Image.Loading
         property bool started: false          // latches, so toggling settings can't re-trigger it
-        function tryStart() { if (bgReady) started = true }
+        property bool firstFrame: false       // true once the surface has really been drawn
+        property bool safety: false
+        function tryStart() { if (firstFrame && (bgReady || safety)) started = true }
         onBgReadyChanged: tryStart()
-        Timer { interval: 500; running: true; onTriggered: lv.started = true }   // safety net
+        onFirstFrameChanged: tryStart()
+        Timer { interval: 500; running: true; onTriggered: { lv.safety = true; lv.tryStart() } }   // safety net
+        Connections {
+            target: lv.Window.window
+            enabled: !lv.firstFrame
+            function onFrameSwapped() { lv.firstFrame = true }
+        }
 
         property real reveal: (started && !root.unlocking) ? 1 : 0
         Behavior on reveal {
@@ -1679,7 +1704,25 @@ Scope {
 
         // reveal-on-key animation (1 = shown, 0 = hidden)
         property real uiP: root.uiShown ? 1 : 0
-        Behavior on uiP { NumberAnimation { duration: 300; easing.type: Easing.Linear } }
+        Behavior on uiP { NumberAnimation { duration: root.cfg.revealMs; easing.type: Easing.Linear } }
+
+        // centre-clock mode: 1 = clock + date in the middle, 0 = normal positions
+        property real cP: (root.cfg.centerClock && !root.typing) ? 1 : 0
+        Behavior on cP { NumberAnimation { duration: root.cfg.slideMs; easing.type: Easing.InOutCubic } }
+
+        readonly property real timeYNormal: root.cfg.timeY * lv.ui
+        readonly property real dateYNormal: Math.max(root.cfg.dateY * lv.ui,
+            root.cfg.showTime ? timeYNormal + timeLbl.height + root.cfg.stackGap * lv.ui : 0)
+        // the clock + date group, at its normal position
+        readonly property real groupTop: root.cfg.showTime ? timeYNormal : dateYNormal
+        readonly property real groupBottom: root.cfg.showDate
+            ? dateYNormal + dateLbl.height
+            : timeYNormal + timeLbl.height
+        // one shared shift that puts the middle of the group on the middle of the screen
+        // fraction of the screen height to sit above the true middle (0.10 = 10%)
+        readonly property real centerLift: 0.10
+        readonly property real centerShift:
+            (lv.height - (groupBottom - groupTop)) / 2 - groupTop - lv.height * centerLift
 
         focus: true
         Component.onCompleted: {
@@ -1705,8 +1748,8 @@ Scope {
         Item {
             id: bgLayer
             anchors.fill: parent
-            opacity: lv.bgP
-            visible: opacity > 0
+            opacity: Math.max(lv.bgP, 0.003)   // never fully 0, so the blur shader is warmed up
+            visible: true
 
             Rectangle {
                 anchors.fill: parent
@@ -1754,7 +1797,7 @@ Scope {
             id: content
             anchors.fill: parent
             opacity: lv.uiFade
-            scale: 1.02 - 0.02 * lv.uiFade      // gentle settle; delete this line for a pure fade
+            scale: root.cfg.settleZoom ? 1.02 - 0.02 * lv.uiFade : 1
             transformOrigin: Item.Center
 
             // click handling: right-click = settings, left-click outside = close settings
@@ -1777,7 +1820,7 @@ Scope {
                 id: timeLbl
                 visible: root.cfg.showTime
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: root.cfg.timeY * lv.ui
+                y: lv.timeYNormal + lv.centerShift * lv.cP
 
                 readonly property bool vert: root.cfg.clockVertical
                 readonly property real vgap: root.cfg.vertSpacing * lv.ui
@@ -1930,8 +1973,7 @@ Scope {
                 visible: root.cfg.showDate
                 anchors.horizontalCenter: parent.horizontalCenter
                 // the Y slider is the minimum: the date moves down when the clock grows (vertical layout)
-                y: Math.max(root.cfg.dateY * lv.ui,
-                            root.cfg.showTime ? timeLbl.y + timeLbl.height + root.cfg.stackGap * lv.ui : 0)
+                y: lv.dateYNormal + lv.centerShift * lv.cP
                 text: Qt.formatDateTime(clock.date, root.dateFmt())
                 font.family: root.fontFamily
                 font.pixelSize: root.cfg.dateSize * lv.ui
@@ -1944,11 +1986,11 @@ Scope {
                 id: userCol
                 visible: root.cfg.showPfp || (root.cfg.showUser && root.userDisplay !== "")
                 anchors.horizontalCenter: parent.horizontalCenter
-                readonly property real above: root.cfg.showDate ? dateLbl.y + dateLbl.height
-                                            : root.cfg.showTime ? timeLbl.y + timeLbl.height : 0
+                readonly property real above: root.cfg.showDate ? lv.dateYNormal + dateLbl.height
+                                            : root.cfg.showTime ? lv.timeYNormal + timeLbl.height : 0
                 y: Math.max(root.cfg.pfpY * lv.ui, above + root.cfg.stackGap * lv.ui)
                 spacing: root.cfg.userGap * lv.ui
-                opacity: lv.uiP
+                opacity: lv.uiP * (1 - lv.cP)
 
                 Item {
                     id: pfpBox
@@ -2039,7 +2081,7 @@ Scope {
                 // "fade when empty" animates on its own; the reveal fade multiplies with it
                 property real emptyFade: (root.cfg.fadeOnEmpty && root.buffer === "" && !root.failed && !root.checking) ? 0 : 1
                 Behavior on emptyFade { NumberAnimation { duration: 150 } }
-                opacity: emptyFade * lv.uiP
+                opacity: emptyFade * lv.uiP * (1 - lv.cP)
 
                 readonly property real dotPx: height * root.cfg.dotSize / 100
                 readonly property real dotGap: dotPx * root.cfg.dotSpacing / 100
@@ -2111,13 +2153,15 @@ Scope {
                                 GradientStop { position: 1.0
                                     color: root.cfg.dotGradient ? root.colorOf("dotGradColorB") : root.colorOf("dotColor") }
                             }
-                            scale: 0.4
-                            opacity: 0
+                            scale: root.cfg.dotAnim ? 0.4 : 1
+                            opacity: root.cfg.dotAnim ? 0 : 1
                             Component.onCompleted: { scale = 1; opacity = 1 }
                             Behavior on scale {
+                                enabled: root.cfg.dotAnim
                                 NumberAnimation { duration: 160; easing.type: Easing.OutBack; easing.overshoot: 2.2 }
                             }
                             Behavior on opacity {
+                                enabled: root.cfg.dotAnim
                                 NumberAnimation { duration: 90; easing.type: Easing.OutQuad }
                             }
                         }
@@ -2177,7 +2221,7 @@ Scope {
                 font.family: root.fontFamily
                 font.pixelSize: root.cfg.layoutSize * lv.ui
                 color: root.colorOf("layoutColor")
-                opacity: (layoutArea.containsMouse ? 1.0 : 0.8) * lv.uiP
+                opacity: (layoutArea.containsMouse ? 1.0 : 0.8) * lv.uiP * (1 - lv.cP)
 
                 MouseArea {
                     id: layoutArea
@@ -2185,7 +2229,7 @@ Scope {
                     anchors.margins: -8 * lv.ui
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    enabled: lv.uiP > 0.5
+                    enabled: lv.uiP > 0.5 && lv.cP < 0.5
                     onClicked: Quickshell.execDetached(["hyprctl", "switchxkblayout", "all", "next"])
                 }
             }
