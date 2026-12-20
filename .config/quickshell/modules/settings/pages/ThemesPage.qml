@@ -57,17 +57,19 @@ Item {
     // Shell state folder, and the files in it that every profile snapshots.
     // Add / remove names here to change what a profile stores.
     readonly property string stateDir: Quickshell.env("HOME") + "/.config/quickshell/state"
+    // ADJUST: the wallpaper picker's settings file (same folder as its commands.sh)
+    readonly property string pickerSettingsFile: Quickshell.env("HOME") + "/.config/quickshell/modules/wallpapers/settings.json"
     // Palette theme.py generated from the wallpaper (copied into a profile saved with color generation on)
     readonly property string paletteFile: Quickshell.env("HOME") + "/.cache/43pr/palette.json"
     // What a profile can save: [key, button label, state files]. All on by default.
     readonly property var profileGroups: [
-        ["wallpaper", "WALLPAPER", []],                               // no state file: handled separately
-        ["theme",   "THEME / COLORS", []],
+        ["wallpaper", "WALLPAPER / THEME", []],                       // no state file: handled separately
         ["look",    "LOOK / HUB", ["look.lua", "performance.json", "hub.json"]],   
         ["bar",     "BAR",       ["bar-state.json"]],
-        ["media",   "MEDIA OSD", ["mediaosd-state.json"]],
-        ["power",   "POWER MENU", ["powermenu-state.json"]],
         ["side",    "SIDE PANEL", ["sidepanel-state.json"]],
+        ["picker",  "WALLPAPER PICKER", []],                          // picker's settings.json: handled separately
+        ["widgets", "WIDGETS",   ["mediaosd-state.json", "clockosd-state.json", "visualizerosd-state.json", "lyricsosd-state.json", "widgets-quick-state.json"]],
+        ["power",   "POWER MENU", ["powermenu-state.json"]],
         ["launcher", "LAUNCHER", ["launcher-state.json"]]
     ]
     property var saveOff: ({})              // key -> true when that group is switched off
@@ -699,7 +701,7 @@ function parseTheme(text) {
             return
         }
         var wpOn = page.groupOn("wallpaper")
-        var themeOn = page.groupOn("theme")
+        var themeOn = wpOn      // one button controls both wallpaper and theme/colors
         if (wpOn && page.currentWallpaper === "") {
             page.profileMsg = "No wallpaper recorded yet. Pick one with the wallpaper picker first."
             return
@@ -719,12 +721,15 @@ function parseTheme(text) {
             + "printf '%s' \"$2\" > \"$3\" || exit 1; "
             + "if [ \"$7\" = 1 ]; then "
             + "mkdir -p \"$4/theme\" && cp -- \"$6\" \"$4/theme/palette.json\" || exit 4; fi; "
-            + "src=\"$5\"; dst=\"$4\"; shift 7; "
+            + "if [ \"$9\" = 1 ] && [ -f \"$8\" ]; then "
+            + "mkdir -p \"$4/picker\" && cp -- \"$8\" \"$4/picker/settings.json\"; fi; "
+            + "src=\"$5\"; dst=\"$4\"; shift 9; "
             + "for f in \"$@\"; do [ -f \"$src/$f\" ] && cp -- \"$src/$f\" \"$dst/$f\"; done; "
             + "exit 0",
             "sh", page.profilesDir, json, page.profilePath(id),
             page.profileFilesPath(id), page.stateDir,
-            page.paletteFile, generated ? "1" : "0"
+            page.paletteFile, generated ? "1" : "0",
+            page.pickerSettingsFile, page.groupOn("picker") ? "1" : "0"
         ].concat(page.selectedStateFiles())
         profileSaver.running = true
     }
@@ -743,6 +748,7 @@ function parseTheme(text) {
             + "if [ -d \"$4\" ]; then "
             + "for f in \"$4\"/*; do [ -f \"$f\" ] || continue; b=$(basename \"$f\"); "
             + "cp -- \"$f\" \"$5/.$b.43pr-tmp\" && mv -f -- \"$5/.$b.43pr-tmp\" \"$5/$b\" && echo \"restored $b\"; done; "
+            + "[ -f \"$4/picker/settings.json\" ] && cp -- \"$4/picker/settings.json\" \"$7\" && echo 'restored picker settings'; "
             + "qs ipc call theme reloadHub 2>&1 || echo 'ipc reloadHub failed (add it to Theme.qml)'; "
             + "[ -f \"$4/look.lua\" ] && hyprctl reload >/dev/null 2>&1; "
             + "else echo \"NO saved state files at $4 (re-save this profile)\"; fi; "
@@ -754,7 +760,8 @@ function parseTheme(text) {
             + "elif [ -n \"$3\" ]; then python3 \"$HOME/.config/43pr/bin/theme.py\" preset \"$3\"; fi; "
             + "} 2>&1 | tee -a \"$log\"; exit 0",
             "sh", page.wallpaperScript, wallpaper, preset,
-            page.profileFilesPath(id), page.stateDir, generated ? "1" : "0"
+            page.profileFilesPath(id), page.stateDir, generated ? "1" : "0",
+            page.pickerSettingsFile
         ]
         profileApplier.running = true
         if (generated) page.colorGen = true     // optimistic; state.json reload corrects it

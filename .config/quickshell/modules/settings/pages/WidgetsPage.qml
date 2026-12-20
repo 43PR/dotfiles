@@ -298,9 +298,9 @@ Item {
         { k: "fillOpacity", l: "FILL", min: 0, max: 100, step: 5, unit: "%" }
     ]
     readonly property var vizCommonSliders: [
-        { k: "barCount", l: "BARS / POINTS", min: 4, max: 128, step: 2, unit: "" },
         { k: "sensitivity", l: "SENSITIVITY", min: 20, max: 300, step: 10, unit: "%" },
         { k: "barFps", l: "FRAME RATE", min: 5, max: 144, step: 5, unit: " fps" },
+        { k: "barCount", l: "BARS / POINTS", min: 4, max: 128, step: 2, unit: "" },
         { k: "padding", l: "PADDING", min: 0, max: 80, step: 2, unit: " px" },
         { k: "cardRadius", l: "CORNER RADIUS", min: 0, max: 80, step: 2, unit: " px" },
         { k: "borderWidth", l: "BORDER WIDTH", min: 0, max: 4, step: 1, unit: " px" }
