@@ -59,6 +59,8 @@ Scope {
     property int bgOpacity: 0
     property int borderOpacity: 0
     property int borderWidth: 1
+    property int globalScale: 100                 // % of everything inside the card
+    readonly property real gs: globalScale / 100
 
     property string bgColor: "bg"
     property string borderColor: "accent2"
@@ -156,6 +158,7 @@ Scope {
 
     // ---- saved settings (written by the Widgets page) ---------------------------
     readonly property var numSpec: ({
+        globalScale:   { min: 30, max: 200, def: 100 },
         hourSize:      { min: 24, max: 300, def: 56 },
         minuteSize:    { min: 24, max: 300, def: 72 },
         secondsSize:   { min: 8,  max: 300, def: 56 },
@@ -304,8 +307,8 @@ Scope {
                     parent: root.windowPinned && root.windowHost ? root.windowHost : scene
                     // size follows the text
                     width: Math.max(timeRow.width, dateLabel.visible ? dateLabel.implicitWidth : 0)
-                           + root.padding * 2
-                    height: col.height + root.padding * 2
+                           * root.gs + root.padding * 2
+                    height: col.height * root.gs + root.padding * 2
                     x: root.windowPinned ? 0 : (scene.width - width) / 2 + root.offsetX
                     y: root.windowPinned ? 0 : (scene.height - height) / 2 + root.offsetY
                     radius: root.cardRadius
@@ -369,6 +372,8 @@ Scope {
                         id: col
                         anchors.centerIn: parent
                         spacing: root.lineSpacing
+                        scale: root.gs
+                        transformOrigin: Item.Center
 
                         Item {
                             id: timeRow

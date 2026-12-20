@@ -1042,6 +1042,30 @@ Scope {
         return a > 0 ? 1 : -1;
     }
     PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
+    // bind app playback streams so their volume/properties are readable
+    PwObjectTracker { objects: Pipewire.nodes.values.filter(n => n.isStream && n.isSink) }
+    // playback streams that belong to a window's appId (matched by app name / binary / id)
+    function streamsFor(appId) {
+        const id = (appId ?? "").toLowerCase();
+        if (id === "") return [];
+        const names = [id, id.split(".").pop()];
+        const entry = desktopEntry(appId);
+        if (entry && entry.name) names.push(entry.name.toLowerCase());
+        return Pipewire.nodes.values.filter(n => {
+            if (!n.isStream || !n.isSink || !n.audio) return false;
+            const pr = n.properties ?? {};
+            const keys = [pr["application.name"], pr["application.process.binary"], pr["application.id"],
+                          pr["pipewire.access.portal.app_id"], pr["application.icon-name"]];
+            return keys.some(k => k && names.indexOf(String(k).toLowerCase()) >= 0);
+        });
+    }
+    function appVolAdjust(appId, dir) {
+        const ss = streamsFor(appId);
+        if (ss.length === 0) return;
+        const step = Math.max(1, cfg.volStep);
+        const next = Math.max(0, Math.min(cfg.volMax, snapStep(Math.round(ss[0].audio.volume * 100), step, dir)));
+        for (const n of ss) { n.audio.muted = false; n.audio.volume = next / 100; }
+    }
     Process { id: runner }
     function run(cmd) { runner.command = ["sh", "-c", cmd]; runner.running = true; }
     function mediaAct(kind) {
@@ -1895,7 +1919,15 @@ Component {
                         implicitWidth: root.vertical ? root.panelThick : root.taskIconPx + 10
                         implicitHeight: root.vertical ? root.taskIconPx + 10
                                                       : Math.max(root.panelThick - 2, root.taskIconPx + 6)
-                        mid: "tasks"; active: modelData.activated; tip: root.appName(modelData.appId); noHints: true
+                        readonly property var streams: root.streamsFor(modelData.appId)
+                        readonly property int appVol: streams.length > 0 ? Math.round(streams[0].audio.volume * 100) : -1
+                        mid: "tasks"; active: modelData.activated; noHints: true
+                        tip: root.appName(modelData.appId) + (appVol >= 0 ? " · " + appVol + "%" : "")
+                        scrollHint: appVol >= 0 ? "App volume" : ""
+                        onScrolled: delta => {
+                            const d = root.notch("app:" + modelData.appId, delta);
+                            if (d !== 0) root.appVolAdjust(modelData.appId, d);
+                        }
                         readonly property var tn: root.tune("tasks", root.vertical)
                         primaryHint: "Focus window"; tertiaryHint: "Close window"; onPrimary: modelData.activate()
                         onTertiary: modelData.close()

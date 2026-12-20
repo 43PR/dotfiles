@@ -66,6 +66,7 @@ Item {
     readonly property var clockDefaults: ({
         showSeconds: true, use24h: true, showAmPm: false, showDate: false, bold: false,
         clickToHide: false, onTop: false, showOnStartup: false, pinToWorkspace: false,
+        globalScale: 100,
         hourSize: 56, minuteSize: 72, secondsSize: 56, dateSize: 18, letterSpacing: 0, lineSpacing: 4, padding: 20,
         cardRadius: 24, bgOpacity: 0, borderOpacity: 0, borderWidth: 1,
         dateFormat: "short", dateOrder: "md", fontFamily: "",
@@ -212,6 +213,7 @@ Item {
         { k: "pinToWorkspace", l: "PIN TO WORKSPACE" }
     ]
     readonly property var clockSliders: [
+        { k: "globalScale", l: "SCALE", min: 30, max: 200, step: 5, unit: "%" },
         { k: "hourSize", l: "HOUR SIZE", min: 24, max: 300, step: 2, unit: " px" },
         { k: "minuteSize", l: "MINUTES SIZE", min: 24, max: 300, step: 2, unit: " px" },
         { k: "secondsSize", l: "SECONDS / AM PM SIZE", min: 8, max: 300, step: 2, unit: " px" },
