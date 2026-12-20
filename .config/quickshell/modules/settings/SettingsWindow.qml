@@ -82,7 +82,7 @@ property var navItems: [
     { name: "Network",    icon: "\uf484", page: "NetworkPage" },       // nf-oct-globe
     { name: "Bluetooth",  icon: "\uf294", page: "BluetoothPage" },
     { name: "Storage",    icon: "\uf0a0", page: "StoragePage" },
-    { name: "Updates",    icon: "\uf46a",      page: "UpdatesPage" },
+    { name: "Updates",    icon: "\uf46a", page: "UpdatesPage" },
 ]
 
     // ---- search -----------------------------------------------------------
@@ -1116,21 +1116,34 @@ property var navItems: [
                                             border.width: isSelected ? 1 : 0
                                             border.color: Theme.accent
 
-                                            // Icon – always visible, centers itself when collapsed
-                                            Text {
+                                            // Icon – always visible, centers itself when collapsed.
+                                            // The glyph is centered by its visible ink, so every icon font lines up.
+                                            Item {
                                                 id: navIcon
                                                 visible: !Theme.hideSettingsIcons
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 anchors.left: parent.left
-                                                anchors.leftMargin: Math.round((root.sidebarCollapsedWidth - 18) / 2)
-                                                width: 18
+                                                anchors.leftMargin: Math.floor((root.sidebarCollapsedWidth - width) / 2)
+                                                width: 19
                                                 height: 20
-                                                verticalAlignment: Text.AlignVCenter
-                                                horizontalAlignment: Text.AlignHCenter
-                                                text: modelData.icon
-                                                font.family: Theme.iconFont
-                                                font.pixelSize: 14
-                                                color: isSelected ? Theme.text : Theme.textDim
+
+                                                TextMetrics {
+                                                    id: navIconMetrics
+                                                    text: modelData.icon
+                                                    font.family: Theme.iconFont
+                                                    font.pixelSize: 14
+                                                }
+
+                                                Text {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    x: Math.round(navIcon.width / 2
+                                                                  - (navIconMetrics.tightBoundingRect.x
+                                                                     + navIconMetrics.tightBoundingRect.width / 2))
+                                                    text: modelData.icon
+                                                   font.family: Theme.iconFont
+                                                    font.pixelSize: 14
+                                                    color: isSelected ? Theme.text : Theme.textDim
+                                                }
                                             }
 
                                             // Label – only visible when expanded

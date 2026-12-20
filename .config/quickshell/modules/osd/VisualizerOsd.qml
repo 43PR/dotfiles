@@ -34,7 +34,8 @@ Scope {
     property real dupRotation: 0         // degrees, the duplicate's own angle
     property int dupVizWidth: 16384      // duplicate's own width (when dupCustomWidth is on)
     property bool dupCustomWidth: false  // false = duplicate fills the screen width
-    readonly property bool dupActive: dupOn && style !== "ring"
+    readonly property bool isRing: style === "ring" || style === "ringwave"
+    readonly property bool dupActive: dupOn && !isRing
 
     // ---- behaviour ---------------------------------------------------------------
     property bool clickToHide: false
@@ -104,7 +105,7 @@ Scope {
     }
 
     readonly property var colorChoices: ["text", "textDim", "accent", "accent2", "bg", "black", "white"]
-    readonly property var styleChoices: ["bars", "wave", "ring"]
+    readonly property var styleChoices: ["bars", "wave", "ring", "ringwave"]
 
     function themeColor(id) {
         switch (id) {
@@ -123,12 +124,12 @@ Scope {
 
     // size of the upright box around a rotated card (used for grabbing and clamping)
     function boxW(w, h, deg) {
-        if (style === "ring") return w
+        if (isRing) return w
         var a = deg * Math.PI / 180
         return Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a))
     }
     function boxH(w, h, deg) {
-        if (style === "ring") return h
+        if (isRing) return h
         var a = deg * Math.PI / 180
         return Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a))
     }
@@ -151,6 +152,18 @@ Scope {
         }
         var last = pts[pts.length - 1]
         ctx.lineTo(last.x, last.y)
+    }
+
+    // smooth closed curve through points (quadratic through the midpoints)
+    function traceClosed(ctx, pts) {
+        var n = pts.length
+        if (n < 3) return
+        ctx.moveTo((pts[n - 1].x + pts[0].x) / 2, (pts[n - 1].y + pts[0].y) / 2)
+        for (var i = 0; i < n; i++) {
+            var nx = pts[(i + 1) % n]
+            ctx.quadraticCurveTo(pts[i].x, pts[i].y, (pts[i].x + nx.x) / 2, (pts[i].y + nx.y) / 2)
+        }
+        ctx.closePath()
     }
 
     // ---- saved settings (written by the Widgets page) ----------------------------
@@ -620,12 +633,12 @@ Scope {
                     parent: root.windowPinned && root.windowHost ? root.windowHost : scene
                     // bars / wave: full screen width, or a custom width up to the screen diagonal
                     readonly property real contentW: {
-                        if (root.style === "ring") return root.ringSize
+                        if (root.isRing) return root.ringSize
                         if (!(root.winW > 0)) return root.vizWidth
                         if (!root.customWidth) return Math.max(1, root.winW - root.padding * 2)
                         return Math.min(root.vizWidth, Math.ceil(Math.hypot(root.winW, root.winH)))
                     }
-                    readonly property real contentH: root.style === "ring" ? root.ringSize : root.vizHeight
+                    readonly property real contentH: root.isRing ? root.ringSize : root.vizHeight
 
                     // how far the grab area sticks out past each screen edge (keeps buttons visible)
                     readonly property real outL: root.windowPinned ? 0 : Math.max(0, -(x + da.x))
@@ -737,7 +750,7 @@ Scope {
                                 y: 0
                                 width: 14
                                 height: canvas.height
-                                visible: root.style !== "ring" && !root.windowPinned
+                                visible: !root.isRing && !root.windowPinned
                                 enabled: visible
                                 hoverEnabled: true
                                 preventStealing: true
@@ -856,6 +869,41 @@ Scope {
                                     ctx.stroke()
                                 }
 
+                            } else if (root.style === "ringwave") {
+                                // ring wave: a closed smooth wave around a circle
+                                var wcx = W / 2, wcy = H / 2
+                                var wR = Math.min(W, H) / 2 - root.lineWidth / 2
+                                var wr0 = wR * root.ringInner / 100
+                                var wOut = Math.max(0, wR - wr0)
+                                var wIn = wr0 * root.innerBarSize / 100
+                                var outerPts = [], innerPts = []
+                                for (var w = 0; w < n; w++) {
+                                    var tw = w / n
+                                    var syw = tw < 0.5 ? tw * 2 : (1 - tw) * 2
+                                    var lw = lvl(Math.min(n - 1, Math.round(syw * (n - 1))))
+                                    var aw = -Math.PI / 2 + tw * 2 * Math.PI
+                                    var ro = wr0 + lw * wOut
+                                    var rin = wr0 - lw * wIn
+                                    outerPts.push({ x: wcx + Math.cos(aw) * ro, y: wcy + Math.sin(aw) * ro })
+                                    innerPts.push({ x: wcx + Math.cos(aw) * rin, y: wcy + Math.sin(aw) * rin })
+                                }
+                                if (root.fillOpacity > 0) {
+                                    ctx.beginPath()
+                                    root.traceClosed(ctx, outerPts)
+                                    // opposite direction = hole, so only the band between the waves is filled
+                                    if (root.ringInnerBars) root.traceClosed(ctx, innerPts.slice().reverse())
+                                    ctx.fill()
+                                }
+                                ctx.lineWidth = root.lineWidth
+                                ctx.beginPath()
+                                root.traceClosed(ctx, outerPts)
+                                ctx.stroke()
+                                if (root.ringInnerBars) {
+                                    ctx.beginPath()
+                                    root.traceClosed(ctx, innerPts)
+                                    ctx.stroke()
+                                }
+
                             } else {
                                 // ring: bars pointing outward from an inner circle
                                 var cx = W / 2, cy = H / 2
@@ -969,7 +1017,7 @@ Scope {
                         color: root.dupOn ? Theme.alpha(Theme.accent, 0.18)
                              : dupBtnArea.containsMouse ? Theme.alpha(Theme.text, 0.12)
                              : "transparent"
-                        opacity: (root.style !== "ring" && card.hovering) ? (dupBtnArea.containsMouse ? 1 : 0.6) : 0
+                        opacity: (!root.isRing && card.hovering) ? (dupBtnArea.containsMouse ? 1 : 0.6) : 0
                         visible: opacity > 0
                         Behavior on opacity { NumberAnimation { duration: 120 } }
                         Behavior on color { ColorAnimation { duration: 120 } }

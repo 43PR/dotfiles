@@ -263,6 +263,8 @@ Item {
             d = Math.max(d, Math.ceil(Math.hypot(Quickshell.screens[i].width, Quickshell.screens[i].height)))
         return d
     }
+    readonly property string vizStyle: viz.val("style")
+    readonly property bool vizIsRing: vizStyle === "ring" || vizStyle === "ringwave"
     // shown for ring
     readonly property var vizRingToggles: [
         { k: "ringInnerBars", l: "INNER BARS" }
@@ -396,6 +398,7 @@ Item {
     Store { id: viz; path: page.stateDir + "/visualizerosd-state.json"; defaults: page.vizDefaults }
     Store { id: shot; path: page.stateDir + "/screenshotosd-state.json"; defaults: page.shotDefaults }
     Store { id: notif; path: page.stateDir + "/notifications-state.json"; defaults: page.notifDefaults }
+    Store { id: quick; path: page.stateDir + "/widgets-quick-state.json"; defaults: page.quickDefaults }
 
     // tells SidePanel to keep popups on screen while you adjust them
     property bool notifPinned: false
@@ -429,12 +432,13 @@ Item {
     // !! settings.json, reactive.sh and commands.sh in it)
     readonly property string pickerDir: Quickshell.env("HOME") + "/.config/quickshell/modules/wallpapers"
 
-    property var quickSel: ({ clock: true, visualizer: true, lyrics: true, reactive: true })
-    function quickSelect(t, on) {
-        const o = Object.assign({}, quickSel)
-        o[t] = on
-        quickSel = o
-    }
+    readonly property var quickDefaults: ({ clock: true, visualizer: true, lyrics: true, reactive: true })
+    // persisted in state/widgets-quick-state.json so it survives page navigation
+    readonly property var quickSel: ({
+        clock: quick.val("clock"), visualizer: quick.val("visualizer"),
+        lyrics: quick.val("lyrics"), reactive: quick.val("reactive")
+    })
+    function quickSelect(t, on) { quick.set(t, on) }
 
     // The picker's settings file. Only the "reactiveEnabled" key is touched; everything else is kept.
     FileView {
@@ -980,8 +984,8 @@ Item {
                     CycleChoice {
                         width: parent.width
                         label: "STYLE"
-                        options: ["bars", "wave", "ring"]
-                        labels: ({ bars: "BARS", wave: "WAVE", ring: "RING" })
+                        options: ["bars", "wave", "ring", "ringwave"]
+                        labels: ({ bars: "BARS", wave: "WAVE", ring: "RING", ringwave: "RADIAL" })
                         current: viz.val("style")
                         onPicked: v => viz.set("style", v)
                     }
@@ -989,12 +993,12 @@ Item {
 
                     Divider {}
                     GroupLabel { text: "SIZE & SHAPE" }
-                    SliderGrid { visible: viz.val("style") !== "ring"; store: viz; specs: page.vizRectSliders }
-                    ToggleGrid { visible: viz.val("style") !== "ring"; store: viz; specs: page.vizDupToggles }
-                    ToggleGrid { visible: viz.val("style") === "ring"; store: viz; specs: page.vizRingToggles }
-                    SliderGrid { visible: viz.val("style") === "ring"; store: viz; specs: page.vizRingSliders }
-                    SliderGrid { visible: viz.val("style") !== "wave"; store: viz; specs: page.vizBarSliders }
-                    SliderGrid { visible: viz.val("style") === "wave"; store: viz; specs: page.vizWaveSliders }
+                    SliderGrid { visible: !page.vizIsRing; store: viz; specs: page.vizRectSliders }
+                    ToggleGrid { visible: !page.vizIsRing; store: viz; specs: page.vizDupToggles }
+                    ToggleGrid { visible: page.vizIsRing; store: viz; specs: page.vizRingToggles }
+                    SliderGrid { visible: page.vizIsRing; store: viz; specs: page.vizRingSliders }
+                    SliderGrid { visible: page.vizStyle === "bars" || page.vizStyle === "ring"; store: viz; specs: page.vizBarSliders }
+                    SliderGrid { visible: page.vizStyle === "wave" || page.vizStyle === "ringwave"; store: viz; specs: page.vizWaveSliders }
                     SliderGrid { store: viz; specs: page.vizCommonSliders }
 
                     Divider {}
