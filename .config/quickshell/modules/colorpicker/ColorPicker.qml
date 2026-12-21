@@ -61,7 +61,7 @@ Scope {
     }
 
     function start() {
-        if (mode !== "idle") return;
+        if (mode !== "idle" && mode !== "editing") return;
         var fm = Hyprland.focusedMonitor;
         focusScreen = curScreen = fm ? fm.name : Quickshell.screens[0].name;
         var cmds = [];
@@ -70,15 +70,17 @@ Scope {
             cmds.push("grim -l 0 -o '" + n + "' '/tmp/qs-colorpicker-" + n + ".png'");
         }
         capture.command = ["sh", "-c", cmds.join(" & ") + " & wait"];
-        mode = "capturing";
-        capture.running = true;
+        // give the editor time to disappear before the screenshot
+        captureDelay.interval = mode === "editing" ? 250 : 0;
+        mode = "capturing";      // closes the editor
+        captureDelay.restart();
     }
 
     // Close the picker (the shell keeps running)
-    function stop() { mode = "idle"; }
+    function stop() { captureDelay.stop(); mode = "idle"; }
 
     // Restart a pick
-    function again() { mode = "idle"; start(); }
+    function again() { start(); }
 
     function copyText(t) { Quickshell.execDetached(["wl-copy", t]); }
 
@@ -98,6 +100,8 @@ Scope {
     }
 
     function clearHistory() { hist.items = []; store.writeAdapter(); }
+    readonly property bool historyHidden: hist.historyHidden
+    function toggleHistoryHidden() { hist.historyHidden = !hist.historyHidden; store.writeAdapter(); }
     function actionLabel(id) {
         for (var i = 0; i < actions.length; i++)
             if (actions[i].id === id) return actions[i].label;
@@ -111,6 +115,16 @@ Scope {
         if (button === "left") hist.left = id;
         else if (button === "middle") hist.middle = id;
         else hist.right = id;
+        store.writeAdapter();
+    }
+
+    readonly property real editorX: hist.editorX
+    readonly property real editorY: hist.editorY
+    readonly property real editorZoom: hist.editorZoom
+    function saveEditorPos(x, y) { hist.editorX = x; hist.editorY = y; store.writeAdapter(); }
+    function zoomEditor(delta) {
+        if (delta === 0) return;
+        hist.editorZoom = Math.max(0.6, Math.min(1.6, hist.editorZoom + (delta > 0 ? 0.1 : -0.1)));
         store.writeAdapter();
     }
 
@@ -133,6 +147,11 @@ Scope {
     }
 
     // ───────── Plumbing ─────────
+    Timer {
+        id: captureDelay
+        onTriggered: capture.running = true
+    }
+
     Process {
         id: capture
         onExited: (code, status) => {
@@ -158,6 +177,10 @@ Scope {
             property string middle: "copy-close"
             property string right: "cancel"
             property bool actionsHidden: false
+            property bool historyHidden: false
+            property real editorX: -1
+            property real editorY: -1
+            property real editorZoom: 1.0
         }
     }
 

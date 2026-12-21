@@ -29,11 +29,11 @@ PanelWindow {
         edgeScale:          { min: 0.1,  max: 1.0,  def: 0.7,  step: 0.05, dec: 0, mult: 100, unit: "%" },
         edgeSpacing:        { min: -200, max: 600,  def: 130,  step: 5,   dec: 0, mult: 1,   unit: " px" },
         edgeCurve:          { min: 1,    max: 4,    def: 1,    step: 0.25, dec: 2, mult: 1,   unit: "" },
-        edgeFade:           { min: 0,    max: 1,    def: 0,    step: 0.05, dec: 0, mult: 100, unit: "%" },
+        edgeFade:           { min: 0,    max: 1,    def: 1,    step: 0.05, dec: 0, mult: 100, unit: "%" },
         edgeFadeWidth:      { min: 0.05, max: 1,    def: 0.35, step: 0.05, dec: 0, mult: 100, unit: "%" },
         baseSpacing:        { min: -100,    max: 100,  def: 0,    step: 2,    dec: 0, mult: 1,   unit: " px" },
         skewFactor:         { min: -0.5, max: 0.5,  def: 0,    step: 0.05, dec: 2, mult: 1,   unit: "" },
-        parallax:           { min: 0,    max: 1,    def: 0.4,  step: 0.05, dec: 0, mult: 100, unit: "%" },
+        parallax:           { min: 0,    max: 1,    def: 1,  step: 0.05, dec: 0, mult: 100, unit: "%" },
         shadowOpacity:      { min: 0,    max: 1,    def: 0.2,  step: 0.05, dec: 0, mult: 100, unit: "%" },
         sizeCurve:          { min: 0.5,  max: 3,    def: 2.75, step: 0.25, dec: 2, mult: 1,   unit: "" },
         tiltAngle:          { min: -80,  max: 80,   def: -25,  step: 5,    dec: 0, mult: 1,   unit: "°" },
@@ -1386,6 +1386,28 @@ PanelWindow {
                             onPicked: v => { main.resize = v; main.saveState(); main.applyResizeLive() }
                         }
                     }
+                    FoldHeader { section: "tips"; title: "Tips" }
+                    SectionBody {
+                        section: "tips"
+                        TipBlock {
+                            title: "Browse"
+                            body: "Scroll or arrows / A, D: move\n"
+                                + "Click, Enter or Space: apply wallpaper\n"
+                                + "Esc or W: close"
+                        }
+                        TipBlock {
+                            title: "Categories"
+                            body: "Subfolders of your wallpaper folder become categories.\n"
+                                + "Q / E or Tab / Shift+Tab: switch"
+                        }
+                        TipBlock {
+                            title: "This menu"
+                            body: "Right-click: open or close\n"
+                                + "Drag the title to move it\n"
+                                + "Shift+scroll: zoom\n"
+                                + "Double-click a slider: reset it"
+                        }
+                    }
                 }
             }
             // Scrollbar lives outside the Flickable content so it doesn't scroll away.
@@ -1603,6 +1625,37 @@ PanelWindow {
         property string section: ""
         visible: !host.isCollapsed(section)
         width: parent?.width ?? 0
+    }
+
+    // One titled block of help text
+    component TipBlock: Column {
+        id: tip
+        property var host: main
+        property string title: ""
+        property string body: ""
+        readonly property real u: host.menuUi
+        readonly property QtObject th: host.th
+        width: parent?.width ?? 0
+        spacing: 4 * u
+        topPadding: 6 * u
+        bottomPadding: 6 * u
+
+        Text {
+            text: tip.title
+            font.family: tip.th.fontFamily
+            font.pixelSize: tip.th.textSizeGroup * tip.u
+            font.bold: true
+            color: tip.th.text
+        }
+        Text {
+            width: parent.width
+            text: tip.body
+            wrapMode: Text.WordWrap
+            lineHeight: 1.3
+            font.family: tip.th.fontFamily
+            font.pixelSize: tip.th.textSizeBody * tip.u
+            color: tip.th.textDim
+        }
     }
 
     component SectionHeader: Item {

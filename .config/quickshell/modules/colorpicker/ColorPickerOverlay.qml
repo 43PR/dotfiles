@@ -163,16 +163,32 @@ PanelWindow {
         }
 
         // ── Hint bar ──
-        Rectangle {
-            anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter; bottomMargin: 24 }
-            width: hint.implicitWidth + 28; height: 30; radius: 15
-            color: Theme.alpha(Theme.bgPanel, 0.8)
+        Column {
+            anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter; bottomMargin: 32 }
+            spacing: 4
+
+            // top row
             Text {
-                id: hint
-                anchors.centerIn: parent
-                color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: 12
-                text: ctl.hintText
-                      + "  ·  Esc cancel  ·  scroll zoom  ·  arrows nudge  ·  Tab: copy as " + ctl.copyFormat.toUpperCase()
+                anchors.horizontalCenter: parent.horizontalCenter
+                color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: 11
+                font.capitalization: Font.AllUppercase
+                style: Text.Outline; styleColor: Theme.bgPanel
+                text: "scroll zoom  ·  arrows nudge"
+            }
+
+            // bottom row: mouse buttons with Tab in the middle
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: 11
+                font.capitalization: Font.AllUppercase
+                style: Text.Outline; styleColor: Theme.bgPanel
+                text: {
+                    var a = [["LMB", ctl.leftClick], ["MMB", ctl.middleClick], ["RMB", ctl.rightClick]]
+                        .filter(b => b[1] !== "cancel")
+                        .map(b => b[0] + " " + ctl.actionLabel(b[1]));
+                    a.splice(Math.ceil(a.length / 2), 0, "Tab: copy as " + ctl.copyFormat);
+                    return a.join("  ·  ");
+                }
             }
         }
     }

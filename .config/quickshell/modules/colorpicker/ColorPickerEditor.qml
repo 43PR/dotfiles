@@ -27,27 +27,35 @@ PanelWindow {
         return Quickshell.screens[0];
     }
     visible: active
-    color: "#8c000000"
+    color: "transparent"
+    // only the card takes mouse input; everything else goes to the windows below
+    mask: Region {
+        x: card.x; y: card.y
+        width: card.width * card.scale
+        height: card.height * card.scale
+    }
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "colorpicker-editor"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: active ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: active ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     // ── Small building blocks ──
 
     // Ghost pill button: transparent, hairline border, accent on hover
     component Btn: Rectangle {
         property string text: ""
+        property bool checked: false
+        readonly property bool lit: checked || m.containsMouse
         signal clicked()
         implicitWidth: t.implicitWidth + 20; height: 24; radius: 12
-        color: m.containsMouse ? Theme.alpha(Theme.accent, 0.16) : "transparent"
+        color: lit ? Theme.alpha(Theme.accent, 0.16) : "transparent"
         border.width: 1
-        border.color: m.containsMouse ? Theme.accent : Theme.borderAccent
+        border.color: lit ? Theme.accent : Theme.borderAccent
         Behavior on color { ColorAnimation { duration: 120 } }
         Text { id: t; anchors.centerIn: parent; text: parent.text
                font.family: Theme.fontFamily; font.pixelSize: 10; font.letterSpacing: 0.5
-               color: m.containsMouse ? Theme.accent : Theme.textDim }
+               color: parent.lit ? Theme.accent : Theme.textDim }
         MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; onClicked: parent.clicked() }
     }
 
@@ -57,9 +65,9 @@ PanelWindow {
         property var ed
         property string kind: "hex"
         function refresh() { inp.text = CU.format(ed.rgb, kind); }
-        height: 34; radius: 8; color: Theme.bgCard
+        height: 34; radius: 8; color: "transparent"
         border.width: 1
-        border.color: inp.activeFocus ? Theme.accent : "transparent"
+        border.color: inp.activeFocus ? Theme.accent : Theme.alpha(Theme.text, 0.12)
         Component.onCompleted: refresh()
         Connections { target: f.ed; function onRgbChanged() { f.refresh(); } }
         Text { x: 12; anchors.verticalCenter: parent.verticalCenter; text: f.kind.toUpperCase()
@@ -130,26 +138,61 @@ PanelWindow {
                width: 26; horizontalAlignment: Text.AlignRight; anchors { right: parent.right; verticalCenter: parent.verticalCenter } }
     }
 
-    // ── Backdrop: click outside closes ──
-    MouseArea { anchors.fill: parent; onClicked: ctl.stop() }
-
     Rectangle {
         id: card
-        anchors.centerIn: parent
+        transformOrigin: Item.TopLeft
+        scale: ctl.editorZoom
+        // saved position, or centered until you first drag it
+        x: ctl.editorX < 0 ? (win.width - width * scale) / 2
+                           : Math.max(0, Math.min(ctl.editorX, win.width - width * scale))
+        y: ctl.editorY < 0 ? (win.height - height * scale) / 2
+                           : Math.max(0, Math.min(ctl.editorY, win.height - height * scale))
         width: 340
-        height: col.implicitHeight + 40
+
+        readonly property int pad: 12      // same space on all four sides
+        height: col.implicitHeight + 2 * pad
         radius: Theme.radius
-        color: Theme.bgPanel
+        color: Theme.bg
         border.width: 1
-        border.color: Theme.borderAccent
+        border.color: Theme.alpha(Theme.text, 0.12)
         focus: true
         Keys.onEscapePressed: ctl.stop()
 
-        MouseArea { anchors.fill: parent }   // swallow clicks on the card
+        MouseArea {
+            anchors.fill: parent
+            onPressed: card.forceActiveFocus()
+            onWheel: w => {
+                if (w.modifiers & Qt.ShiftModifier)
+                    ctl.zoomEditor(w.angleDelta.y || w.angleDelta.x)
+            }
+        }
+
+        // invisible drag handle over the top part (padding + color preview)
+        MouseArea {
+            width: parent.width; height: card.pad + 72
+            cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+            drag.target: card
+            drag.minimumX: 0
+            drag.maximumX: win.width - card.width * card.scale
+            drag.minimumY: 0
+            drag.maximumY: win.height - card.height * card.scale
+            property bool recentered: false
+            onPressed: { recentered = false; card.forceActiveFocus(); }
+            onReleased: if (!recentered) ctl.saveEditorPos(card.x, card.y)
+
+            // double click: forget the saved spot and go back to the center
+            onDoubleClicked: {
+                recentered = true;
+                ctl.saveEditorPos(-1, -1);
+                // dragging broke the x / y bindings, so restore them
+                card.x = Qt.binding(() => (win.width - card.width * card.scale) / 2);
+                card.y = Qt.binding(() => (win.height - card.height * card.scale) / 2);
+            }
+        }
 
         Column {
             id: col
-            x: 20; y: 20; width: parent.width - 40
+            x: card.pad; y: card.pad; width: parent.width - 2 * card.pad
             spacing: 14
 
             // ── Preview ──
@@ -160,6 +203,22 @@ PanelWindow {
                 Text { anchors.centerIn: parent; text: win.hexStr; font.family: Theme.fontFamily
                        font.pixelSize: 18; font.bold: true; font.letterSpacing: 2
                        color: CU.readable(win.rgb) }
+
+                Text {
+                    anchors { top: parent.top; right: parent.right; topMargin: 8; rightMargin: 14 }
+                    text: "PICK AGAIN"
+                    color: CU.readable(win.rgb)
+                    opacity: againMa.containsMouse ? 1 : 0.65
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.5
+                    MouseArea {
+                        id: againMa
+                        anchors.fill: parent; anchors.margins: -6
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: ctl.again()
+                    }
+                }
             }
 
             // ── Values ──
@@ -192,45 +251,94 @@ PanelWindow {
                 }
             }
 
-            // ── Pick again (centered above history) ──
-            Item {
-                width: parent.width; height: 24
-                Btn { anchors.horizontalCenter: parent.horizontalCenter; text: "Pick again"; onClicked: ctl.again() }
-            }
-
             // ── History ──
             Item {
                 width: parent.width; height: 22
-                Text { anchors.verticalCenter: parent.verticalCenter
-                       text: "HISTORY  " + ctl.history.length + "/" + ctl.historyLimit
-                       color: Theme.textFaint; font.family: Theme.fontFamily
-                       font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.5 }
-                Btn { anchors.right: parent.right; height: 22; radius: 11; text: "Clear"; onClicked: ctl.clearHistory() }
-            }
 
-            Grid {
-                width: parent.width
-                columns: 10; spacing: 5
-                Repeater {
-                    model: ctl.history
-                    Rectangle {
-                        required property string modelData
-                        width: (col.width - 9 * 5) / 10; height: width; radius: 6
-                        color: modelData
-                        border.width: 1
-                        border.color: hm.containsMouse ? Theme.text : Theme.borderAccent
-                        scale: hm.containsMouse ? 1.12 : 1.0
-                        Behavior on scale { NumberAnimation { duration: 100 } }
-                        MouseArea {
-                            id: hm; anchors.fill: parent; hoverEnabled: true
-                            onClicked: { var c = CU.parse(modelData); if (c) win.setRgb(c.r, c.g, c.b); }
-                        }
+                // click anywhere on the header to fold / unfold
+                MouseArea {
+                    id: histHead
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: ctl.toggleHistoryHidden()
+                }
+
+                Text {
+                    id: histTitle
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "HISTORY  " + ctl.history.length + "/" + ctl.historyLimit
+                    color: Theme.textFaint; font.family: Theme.fontFamily
+                    font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.5
+                }
+
+                // plain text button: no border, no background
+                Text {
+                    anchors { left: histTitle.right; leftMargin: 12; verticalCenter: parent.verticalCenter }
+                    text: "CLEAR"
+                    color: clearMa.containsMouse ? Theme.accent : Theme.textDim
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.5
+                    MouseArea {
+                        id: clearMa
+                        anchors.fill: parent; anchors.margins: -5
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: ctl.clearHistory()
                     }
                 }
+
+                Text {
+                    anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
+                    text: "\uf077"
+                    font.family: "Symbols Nerd Font"; font.pixelSize: 11
+                    color: histHead.containsMouse ? Theme.accent : Theme.textDim
+                    rotation: ctl.historyHidden ? 180 : 0
+                    Behavior on rotation { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+                }
             }
-            Text {
-                visible: ctl.history.length === 0
-                text: "Sampled colors appear here."; color: Theme.textFaint; font.family: Theme.fontFamily; font.pixelSize: 10
+
+            // slides open / closed
+            Item {
+                id: histDrawer
+                property real open: ctl.historyHidden ? 0 : 1
+                Behavior on open { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                width: parent.width
+                height: histBody.implicitHeight * open
+                visible: open > 0
+                clip: open < 1
+                opacity: open
+
+                Column {
+                    id: histBody
+                    width: parent.width
+
+                    Grid {
+                        width: parent.width
+                        columns: 10; spacing: 5
+                        Repeater {
+                            model: ctl.history
+                            Rectangle {
+                                required property string modelData
+                                width: (col.width - 9 * 5) / 10; height: width; radius: 6
+                                color: modelData
+                                border.width: 1
+                                border.color: hm.containsMouse ? Theme.text : Theme.borderAccent
+                                scale: hm.containsMouse ? 1.12 : 1.0
+                                Behavior on scale { NumberAnimation { duration: 100 } }
+                                MouseArea {
+                                    id: hm; anchors.fill: parent; hoverEnabled: true
+                                    onClicked: { var c = CU.parse(modelData); if (c) win.setRgb(c.r, c.g, c.b); }
+                                }
+                            }
+                        }
+                    }
+                    Text {
+                        visible: ctl.history.length === 0
+                        text: "Sampled colors appear here."; color: Theme.textFaint
+                        font.family: Theme.fontFamily; font.pixelSize: 10
+                    }
+                }
             }
 
             // ── Hairline divider with centered toggle ──
@@ -249,9 +357,13 @@ PanelWindow {
                     anchors.centerIn: parent
                     width: 30; height: 14; radius: 7
                     color: tm.containsMouse ? Theme.alpha(Theme.accent, 0.16) : "transparent"
+                    border.width: 1
+                    border.color: tm.containsMouse ? Theme.accent : Theme.borderAccent
                     Text {
                         anchors.centerIn: parent
-                        text: ctl.actionsHidden ? "▴" : "▾"
+                        text: "▾"
+                        rotation: ctl.actionsHidden ? 180 : 0
+                        Behavior on rotation { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                         color: tm.containsMouse ? Theme.accent : Theme.textFaint
                         font.family: Theme.fontFamily; font.pixelSize: 9
                     }
@@ -261,59 +373,48 @@ PanelWindow {
                     }
                 }
             }
-
-            // ── Mouse actions
-            Column {
-                id: acts
+            // ── Mouse actions (slides open / closed) ──
+            Item {
+                id: drawer
+                property real open: ctl.actionsHidden ? 0 : 1
+                Behavior on open { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                 width: parent.width
-                spacing: 6
-                visible: !ctl.actionsHidden
-                Repeater {
-                    model: [
-                        { label: "LMB", which: "left" },
-                        { label: "MMB", which: "middle" },
-                        { label: "RMB", which: "right" }
-                    ]
-                    Row {
-                        id: ar
-                        required property var modelData
-                        readonly property string current:
-                            modelData.which === "left" ? ctl.leftClick
-                            : modelData.which === "middle" ? ctl.middleClick : ctl.rightClick
-                        width: acts.width
-                        spacing: 8
-                        Text { text: ar.modelData.label; width: 30; height: 28
-                               verticalAlignment: Text.AlignVCenter
-                               color: Theme.textFaint; font.family: Theme.fontFamily
-                               font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.5 }
-                        Rectangle {
-                            id: seg
-                            width: ar.width - 30 - ar.spacing
-                            height: 28; radius: 8
-                            color: Theme.bgCard
-                            readonly property real segW: (width - 4) / ctl.actions.length
+                height: acts.implicitHeight * open
+                visible: open > 0
+                clip: true
+
+                Column {
+                    id: acts
+                    width: parent.width
+                    y: drawer.height - implicitHeight
+                    opacity: drawer.open
+                    spacing: 6
+                    Repeater {
+                        model: [
+                            { label: "LMB", which: "left" },
+                            { label: "MMB", which: "middle" },
+                            { label: "RMB", which: "right" }
+                        ]
+                        Row {
+                            id: ar
+                            required property var modelData
+                            readonly property string current:
+                                modelData.which === "left" ? ctl.leftClick
+                                : modelData.which === "middle" ? ctl.middleClick : ctl.rightClick
+                            width: acts.width
+                            spacing: 6
+                            Text { text: ar.modelData.label; width: 30; height: 24
+                                   verticalAlignment: Text.AlignVCenter
+                                   color: Theme.textFaint; font.family: Theme.fontFamily
+                                   font.pixelSize: 9; font.bold: true; font.letterSpacing: 1.5 }
                             Repeater {
                                 model: ctl.actions
-                                Rectangle {
+                                Btn {
                                     required property var modelData
-                                    required property int index
-                                    readonly property bool on: ar.current === modelData.id
-                                    x: 2 + index * seg.segW; y: 2
-                                    width: seg.segW; height: 24; radius: 6
-                                    color: on ? Theme.accent
-                                         : sm.containsMouse ? Theme.alpha(Theme.text, 0.08) : "transparent"
-                                    Behavior on color { ColorAnimation { duration: 120 } }
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: modelData.label
-                                        font.family: Theme.fontFamily; font.pixelSize: 10
-                                        font.bold: parent.on
-                                        color: parent.on ? CU.readable(Theme.accent) : Theme.textDim
-                                    }
-                                    MouseArea {
-                                        id: sm; anchors.fill: parent; hoverEnabled: true
-                                        onClicked: ctl.setAction(ar.modelData.which, modelData.id)
-                                    }
+                                    width: (ar.width - 30 - 3 * ar.spacing) / 3
+                                    text: modelData.label
+                                    checked: ar.current === modelData.id
+                                    onClicked: ctl.setAction(ar.modelData.which, modelData.id)
                                 }
                             }
                         }

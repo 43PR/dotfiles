@@ -870,6 +870,9 @@ function parseTheme(text) {
     }
     component Section: SettingsKit.Section { host: page }
     component Card: SettingsKit.Card {}
+    component GroupLabel: SettingsKit.GroupLabel {}
+    component Note: SettingsKit.Note {}
+    component Divider: SettingsKit.Divider {}
     component ToggleButton: Rectangle {
         required property string label
         required property bool checked
@@ -1448,6 +1451,47 @@ function parseTheme(text) {
                         }
                     }
                 }
+                    }
+                }
+                // ---------------- TIPS ----------------
+                Section {
+                    title: "TIPS"; key: "tips"
+
+                    Card {
+                        GroupLabel { text: "BASICS" }
+                        Note {
+                            text: ""
+                                + "COLOR GENERATION on: every wallpaper you pick makes a new palette.\n"
+                                + "Right-click and drag a theme to reorder it."
+                        }
+                        Divider {}
+                        GroupLabel { text: "NEW THEME" }
+                        Note {
+                            text: "1.  Select the theme you want to copy.\n"
+                                + "2.  Click NEW THEME, type a name and click CREATE.\n"
+                                + "3.  Click the new theme, then CUSTOMIZE to change its colors.\n"
+                                + "With generated colors in use, the copy is made from those instead."
+                        }
+                        Divider {}
+                        GroupLabel { text: "CUSTOMIZE" }
+                        Note {
+                            text: "1.  Type a hex color (Tab / Shift+Tab moves between fields).\n"
+                                + "2.  Click SAVE + APPLY.\n"
+                        }
+                        Divider {}
+                        GroupLabel { text: "PROFILES" }
+                        Note { text: "Save your wallpaper, theme and shell settings, then restore them with one click." }
+                        Divider {}
+                        GroupLabel { text: "COLOR PICKER  (Super + Shift + C)" }
+                        Note {
+                            text: "Left click / Enter:  copy and open the editor\n"
+                                + "Middle click / Space:  copy and close\n"
+                                + "Right click / Esc:  cancel and exit\n"
+                                + "Arrow keys:  move pixel by pixel (hold Shift to go faster)\n"
+                                + "Scroll:  zoom in / out\n"
+                                + "Tab:  switch copy format (HEX, RGB, HSL)"
+                        }
+                        Note { text: "Use HEX when pasting into the color fields above." }
                     }
                 }
             }
