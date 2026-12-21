@@ -389,12 +389,9 @@ Item {
         title: "APPEARANCE"
 
             // ---------------- PERFORMANCE ----------------
-            Column {
+            Section {
                 id: secPerf
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "PERFORMANCE"; key: "perf" }
+                title: "PERFORMANCE"; key: "perf"
 
                 Card {
                     Cols {
@@ -447,6 +444,7 @@ Item {
                             from: page.opacityMin; to: page.opacityMax; step: 0.01
                             unit: "%"; displayScale: 100
                             value: Theme.bgAlpha
+                            defaultValue: Theme._defaults.bgAlpha ?? NaN
                             onMoved: v => Theme.bgAlpha = v
                             onCommitted: v => Theme.setHub("bgAlpha", page.round2(v))
                         }
@@ -454,6 +452,7 @@ Item {
                             label: "CORNER RADIUS"
                             from: page.radiusMin; to: page.radiusMax; step: 1; unit: " px"
                             value: Theme.radius
+                            defaultValue: Theme._defaults.radius ?? NaN
                             onMoved: v => Theme.radius = Math.round(v)
                             onCommitted: v => Theme.setHub("radius", Math.round(v))
                         }
@@ -461,6 +460,7 @@ Item {
                             label: "TILT STRENGTH"
                             from: page.tiltMin; to: page.tiltMax; step: 0.1; decimals: 1
                             value: Theme.tiltStrength
+                            defaultValue: Theme._defaults.tiltStrength ?? NaN
                             onMoved: v => Theme.tiltStrength = v
                             onCommitted: v => Theme.setHub("tiltStrength", page.round2(v))
                         }
@@ -469,6 +469,7 @@ Item {
                             from: page.scaleMin; to: page.scaleMax; step: 0.05
                             unit: "%"; displayScale: 100
                             value: Theme.settingsScale
+                            defaultValue: Theme._defaults.settingsScale ?? NaN
                             onMoved: v => Theme.settingsScale = page.round2(v)
                             onCommitted: v => Theme.setHub("settingsScale", page.round2(v))
                         }
@@ -477,6 +478,7 @@ Item {
                             from: page.borderOpacityMin; to: page.borderOpacityMax; step: 0.05
                             unit: "%"; displayScale: 100
                             value: Theme.borderOpacity
+                            defaultValue: Theme._defaults.borderOpacity ?? NaN
                             onMoved: v => Theme.borderOpacity = v
                             onCommitted: v => { Theme.setHub("borderOpacity", page.round2(v)); page.syncRofiBorder(v) }
                         }
@@ -484,6 +486,7 @@ Item {
                             label: "BORDER WIDTH"
                             from: 1; to: 4; step: 1; unit: " px"
                             value: Theme.borderWidth
+                            defaultValue: Theme._defaults.borderWidth ?? NaN
                             onMoved: v => Theme.borderWidth = Math.round(v)
                             onCommitted: v => Theme.setHub("borderWidth", Math.round(v))
                         }
@@ -544,13 +547,11 @@ Item {
             }
 
             // ---------------- BACKGROUND IMAGE ----------------
-            Column {
+            Section {
                 id: secImage
-                width: parent.width; spacing: 6
-                topPadding: 2
                 bottomPadding: 6
 
-                SectionHeader { title: "BACKGROUND IMAGE"; key: "image" }
+                title: "BACKGROUND IMAGE"; key: "image"
 
                 Note {
                     visible: !page.isCollapsed("image") && Theme.bgAlpha > 0.9
@@ -613,6 +614,7 @@ Item {
                             label: "IMAGE OPACITY"
                             from: 0; to: 1; step: 0.01; unit: "%"; displayScale: 100
                             value: Theme.bgImageOpacity
+                            defaultValue: Theme._defaults.bgImageOpacity ?? NaN
                             onMoved: v => Theme.bgImageOpacity = v
                             onCommitted: v => Theme.setHub("bgImageOpacity", page.round2(v))
                         }
@@ -620,6 +622,7 @@ Item {
                             label: "IMAGE ZOOM"
                             from: 0.5; to: 3; step: 0.05; unit: "%"; displayScale: 100
                             value: Theme.bgImageZoom
+                            defaultValue: Theme._defaults.bgImageZoom ?? NaN
                             onMoved: v => Theme.bgImageZoom = v
                             onCommitted: v => Theme.setHub("bgImageZoom", page.round2(v))
                         }
@@ -627,6 +630,7 @@ Item {
                             label: "FADE: TOP OPACITY"
                             from: 0; to: 1; step: 0.01; unit: "%"; displayScale: 100
                             value: Theme.bgImageFadeTop
+                            defaultValue: Theme._defaults.bgImageFadeTop ?? NaN
                             onMoved: v => Theme.bgImageFadeTop = v
                             onCommitted: v => Theme.setHub("bgImageFadeTop", page.round2(v))
                         }
@@ -634,6 +638,7 @@ Item {
                             label: "FADE: BOTTOM OPACITY"
                             from: 0; to: 1; step: 0.01; unit: "%"; displayScale: 100
                             value: Theme.bgImageFadeBottom
+                            defaultValue: Theme._defaults.bgImageFadeBottom ?? NaN
                             onMoved: v => Theme.bgImageFadeBottom = v
                             onCommitted: v => Theme.setHub("bgImageFadeBottom", page.round2(v))
                         }
@@ -641,6 +646,7 @@ Item {
                             label: "POSITION X"
                             from: -1; to: 1; step: 0.01; unit: "%"; displayScale: 100
                             value: Theme.bgImagePosX
+                            defaultValue: Theme._defaults.bgImagePosX ?? NaN
                             onMoved: v => Theme.bgImagePosX = v
                             onCommitted: v => Theme.setHub("bgImagePosX", page.round2(v))
                         }
@@ -648,6 +654,7 @@ Item {
                             label: "POSITION Y"
                             from: -1; to: 1; step: 0.01; unit: "%"; displayScale: 100
                             value: Theme.bgImagePosY
+                            defaultValue: Theme._defaults.bgImagePosY ?? NaN
                             onMoved: v => Theme.bgImagePosY = v
                             onCommitted: v => Theme.setHub("bgImagePosY", page.round2(v))
                         }
@@ -655,6 +662,7 @@ Item {
                             label: "IMAGE BLUR"
                             from: 0; to: 1; step: 0.01; unit: "%"; displayScale: 100
                             value: Theme.bgImageBlur
+                            defaultValue: Theme._defaults.bgImageBlur ?? NaN
                             onMoved: v => Theme.bgImageBlur = v
                             onCommitted: v => Theme.setHub("bgImageBlur", page.round2(v))
                         }
@@ -674,30 +682,35 @@ Item {
                             label: "INNER"
                             from: 0; to: 40; step: 1; unit: " px"
                             value: page.look.gapsIn
+                            defaultValue: LookService.lookDefaults.gapsIn ?? NaN
                             onMoved: v => page.setLook("gapsIn", v)
                         }
                         BarSlider {
                             label: "OUTER TOP"
                             from: 0; to: 60; step: 1; unit: " px"
                             value: page.look.gapsTop
+                            defaultValue: LookService.lookDefaults.gapsTop ?? NaN
                             onMoved: v => page.setLook("gapsTop", v)
                         }
                         BarSlider {
                             label: "OUTER RIGHT"
                             from: 0; to: 60; step: 1; unit: " px"
                             value: page.look.gapsRight
+                            defaultValue: LookService.lookDefaults.gapsRight ?? NaN
                             onMoved: v => page.setLook("gapsRight", v)
                         }
                         BarSlider {
                             label: "OUTER BOTTOM"
                             from: 0; to: 60; step: 1; unit: " px"
                             value: page.look.gapsBottom
+                            defaultValue: LookService.lookDefaults.gapsBottom ?? NaN
                             onMoved: v => page.setLook("gapsBottom", v)
                         }
                         BarSlider {
                             label: "OUTER LEFT"
                             from: 0; to: 60; step: 1; unit: " px"
                             value: page.look.gapsLeft
+                            defaultValue: LookService.lookDefaults.gapsLeft ?? NaN
                             onMoved: v => page.setLook("gapsLeft", v)
                         }
                     }
@@ -710,12 +723,14 @@ Item {
                             label: "BORDER WIDTH"
                             from: 0; to: 8; step: 1; unit: " px"
                             value: page.look.borderSize
+                            defaultValue: LookService.lookDefaults.borderSize ?? NaN
                             onMoved: v => page.setLook("borderSize", v)
                         }
                         BarSlider {
                             label: "ROUNDING"
                             from: 0; to: 30; step: 1; unit: " px"
                             value: page.look.rounding
+                            defaultValue: LookService.lookDefaults.rounding ?? NaN
                             onMoved: v => page.setLook("rounding", v)
                         }
                         BarChoice {
@@ -756,12 +771,9 @@ Item {
                 }
             }
             // ---------------- ANIMATIONS ----------------
-            Column {
+            Section {
                 id: secAnim
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "ANIMATIONS & SPEED"; key: "anim" }
+                title: "ANIMATIONS & SPEED"; key: "anim"
 
                 Card {
                     Cols {
@@ -769,24 +781,28 @@ Item {
                             label: "WINDOWS"
                             from: 1; to: 20; step: 1
                             value: page.look.speedWindows
+                            defaultValue: LookService.lookDefaults.speedWindows ?? NaN
                             onMoved: v => page.setLook("speedWindows", v)
                         }
                         BarSlider {
                             label: "BORDER"
                             from: 1; to: 20; step: 1
                             value: page.look.speedBorder
+                            defaultValue: LookService.lookDefaults.speedBorder ?? NaN
                             onMoved: v => page.setLook("speedBorder", v)
                         }
                         BarSlider {
                             label: "FADE"
                             from: 1; to: 20; step: 1
                             value: page.look.speedFade
+                            defaultValue: LookService.lookDefaults.speedFade ?? NaN
                             onMoved: v => page.setLook("speedFade", v)
                         }
                         BarSlider {
                             label: "WORKSPACES"
                             from: 1; to: 20; step: 1
                             value: page.look.speedWorkspaces
+                            defaultValue: LookService.lookDefaults.speedWorkspaces ?? NaN
                             onMoved: v => page.setLook("speedWorkspaces", v)
                         }
                     }
@@ -801,12 +817,9 @@ Item {
                 }
             }
             // ---------------- BLUR & SHADOWS ----------------
-            Column {
+            Section {
                 id: secBlur
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "BLUR & SHADOWS"; key: "blur" }
+                title: "BLUR & SHADOWS"; key: "blur"
 
                 Note {
                     visible: !page.isCollapsed("blur") && page.effectsLevel === "off"
@@ -821,54 +834,63 @@ Item {
                             label: "BLUR SIZE"
                             from: 1; to: 20; step: 1
                             value: page.look.blurSize
+                            defaultValue: LookService.lookDefaults.blurSize ?? NaN
                             onMoved: v => page.setLook("blurSize", v)
                         }
                         BarSlider {
                             label: "BLUR PASSES"
                             from: 1; to: 6; step: 1
                             value: page.look.blurPasses
+                            defaultValue: LookService.lookDefaults.blurPasses ?? NaN
                             onMoved: v => page.setLook("blurPasses", v)
                         }
                         BarSlider {
                             label: "VIBRANCY"
                             from: 0; to: 1; step: 0.05; decimals: 2
                             value: page.look.blurVibrancy
+                            defaultValue: LookService.lookDefaults.blurVibrancy ?? NaN
                             onMoved: v => page.setLook("blurVibrancy", v)
                         }
                         BarSlider {
                             label: "VIBRANCY DARKNESS"
                             from: 0; to: 1; step: 0.05; decimals: 2
                             value: page.look.blurVibrancyDarkness
+                            defaultValue: LookService.lookDefaults.blurVibrancyDarkness ?? NaN
                             onMoved: v => page.setLook("blurVibrancyDarkness", v)
                         }
                         BarSlider {
                             label: "NOISE"
                             from: 0; to: 1; step: 0.005; decimals: 3
                             value: page.look.blurNoise
+                            defaultValue: LookService.lookDefaults.blurNoise ?? NaN
                             onMoved: v => page.setLook("blurNoise", v)
                         }
                         BarSlider {
                             label: "CONTRAST"
                             from: 0; to: 2; step: 0.01; decimals: 2
                             value: page.look.blurContrast
+                            defaultValue: LookService.lookDefaults.blurContrast ?? NaN
                             onMoved: v => page.setLook("blurContrast", v)
                         }
                         BarSlider {
                             label: "BRIGHTNESS"
                             from: 0; to: 2; step: 0.01; decimals: 2
                             value: page.look.blurBrightness
+                            defaultValue: LookService.lookDefaults.blurBrightness ?? NaN
                             onMoved: v => page.setLook("blurBrightness", v)
                         }
                         BarSlider {
                             label: "SHADOW RANGE"
                             from: 0; to: 50; step: 1
                             value: page.look.shadowRange
+                            defaultValue: LookService.lookDefaults.shadowRange ?? NaN
                             onMoved: v => page.setLook("shadowRange", v)
                         }
                         BarSlider {
                             label: "SHADOW POWER"
                             from: 1; to: 4; step: 1
                             value: page.look.shadowPower
+                            defaultValue: LookService.lookDefaults.shadowPower ?? NaN
                             onMoved: v => page.setLook("shadowPower", v)
                         }
                     }
@@ -941,6 +963,7 @@ Item {
                                 label: modelData.label
                                 from: modelData.from; to: modelData.to; step: modelData.step
                                 decimals: modelData.dec; unit: modelData.unit
+                                defaultValue: modelData.def
                                 value: page.optValue(page.look.blurVariant, modelData)
                                 onMoved: v => page.setBlurOpt(page.look.blurVariant, modelData, v)
                             }

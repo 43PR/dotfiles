@@ -1126,12 +1126,9 @@ Item {
         }
 
             // ---------------- MOUSE ----------------
-            Column {
+            Section {
                 id: secMouse
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "MOUSE"; key: "mouse" }
+                title: "MOUSE"; key: "mouse"
 
                 Card {
                     Note {
@@ -1177,12 +1174,9 @@ Item {
             }
 
             // ---------------- KEYBOARD ----------------
-            Column {
+            Section {
                 id: secKeyboard
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "KEYBOARD"; key: "keyboard" }
+                title: "KEYBOARD"; key: "keyboard"
 
                 Card {
                     GroupLabel { text: "ACTIVE LAYOUTS (UP TO " + page.maxKbLayouts + ")" }
@@ -1337,12 +1331,9 @@ Item {
             }
 
             // ---------------- CURSOR ----------------
-            Column {
+            Section {
                 id: secCursor
-                width: parent.width; spacing: 6
-                topPadding: 2
-
-                SectionHeader { title: "CURSOR"; key: "cursor" }
+                title: "CURSOR"; key: "cursor"
 
                 Card {
                     ThemeChoice {
@@ -1383,8 +1374,8 @@ Item {
                 Card {
                     SubHeader { title: "CURSOR THEMES"; key: "cursorThemes" }
 
-                    Fold {
-                    key: "cursorThemes"
+                    FoldBody {
+                    open: !page.isCollapsed("cursorThemes")
 
                     GroupLabel { text: "INSTALL (ARCH / AUR)" }
 
@@ -1482,8 +1473,8 @@ Item {
                         onAction: page.resetTrail()
                     }
 
-                    Fold {
-                    key: "trail"
+                    FoldBody {
+                    open: !page.isCollapsed("trail")
 
                     Cols {
                         ToggleRow {
@@ -1566,6 +1557,7 @@ Item {
                             label: "TAIL LENGTH"
                             from: 0.1; to: 1.5; step: 0.05; decimals: 2; unit: " s"
                             value: Theme.trailLength
+                            defaultValue: Theme._defaults.trailLength ?? NaN
                             onMoved: v => Theme.setHub("trailLength", page.round2(v))
                             onCommitted: v => Theme.setHub("trailLength", page.round2(v))
                         }
@@ -1573,6 +1565,7 @@ Item {
                             label: "OPACITY"
                             from: 0.1; to: 1; step: 0.05; unit: "%"; displayScale: 100
                             value: Theme.trailOpacity
+                            defaultValue: Theme._defaults.trailOpacity ?? NaN
                             onMoved: v => Theme.setHub("trailOpacity", page.round2(v))
                             onCommitted: v => Theme.setHub("trailOpacity", page.round2(v))
                         }
@@ -1580,6 +1573,7 @@ Item {
                             label: "THICKNESS"
                             from: 2; to: 16; step: 1; unit: " px"
                             value: Theme.trailWidth
+                            defaultValue: Theme._defaults.trailWidth ?? NaN
                             onMoved: v => Theme.setHub("trailWidth", Math.round(v))
                             onCommitted: v => Theme.setHub("trailWidth", Math.round(v))
                         }
@@ -1589,13 +1583,11 @@ Item {
             }
 
             // ---------------- TOUCHPAD ----------------
-            Column {
+            Section {
                 id: secTouchpad
-                width: parent.width; spacing: 6
-                topPadding: 2
                 bottomPadding: 6
 
-                SectionHeader { title: "TOUCHPAD"; key: "touchpad" }
+                title: "TOUCHPAD"; key: "touchpad"
 
                 Card {
                     Note {

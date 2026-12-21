@@ -27,46 +27,50 @@
 <br>
 
 **What is this?**
-A full customizable Linux desktop: bar, system settings and menus to customize your desktop. Built on **Hyprland** (window manager) and **Quickshell** (what the bar and menus are made with).
-
-**Where can I get help?**
-Join the Discord (button above). Issues are solved faster there.
-
-**Goals?**
-Keeping things simple, fast, practical, and easy to make your own without editing config files.
+---
+A fully customizable desktop with a bar, app launcher, wallpaper picker and more, all adjustable from menus. It's built on **Hyprland** (window manager) and **Quickshell** (what the bar and menus are made with). Goals? Keep things simple, practical, productive, and easy to customize, so you can make it look however you want.
 
 **Which distros are supported?**
-Arch, CachyOS, EndeavourOS, Manjaro, etc.
+---
+Arch-based distributions: Arch, CachyOS, EndeavourOS, Manjaro, etc.
+
+**Where can I get help?**
+---
+Join the Discord. Issues are solved faster there.
+
+<a href="https://discord.gg/j32UAE4WFP"><img src="https://img.shields.io/badge/DISCORD-7289a8?style=flat&logo=discord&logoColor=ffffff" height="24" alt="Discord"></a>
+
+**I'm new to Linux, where do I start?**
+---
+I recommend watching this CachyOS tutorial:
+
+<a href="https://www.youtube.com/watch?v=8WVk2ntV9Mo"><img src="https://img.shields.io/badge/YOUTUBE-CACHYOS%20TUTORIAL-b05a63?style=flat&logo=youtube&logoColor=ffffff&labelColor=101418" height="24" alt="CachyOS Tutorial on YouTube"></a>
 
 **Do I need a fresh install?**
+---
 A mostly clean install is recommended. Replaced configs are backed up automatically.
 
 **What hardware do I need?**
+---
 - RAM: 4 GB minimum, 8 GB recommended.
 - GPU: Intel, AMD or NVIDIA with compatible Wayland drivers.
 - Display: FHD or higher recommended.
 
-**Will it run on my old laptops?**
-Yes. I made this project on a 6th-gen i5 Dell laptop with integrated graphics, so it should run really smoothly on other potatoes too :).
-
-**I'm new to Linux, where do I start?**
-I recommend watching this [CachyOS Tutorial](https://www.youtube.com/watch?v=8WVk2ntV9Mo).
+Will it run on old laptops? Yes. I made this project on a 6th-gen i5 Dell laptop with integrated graphics, so it should run really smoothly on other potatoes too :)
 
 </details>
 
 ## Features
 
 - **Quickshell** — Fast, lightweight, customizable desktop components.
-- **Top bar** - Customizable bar with settings, and quick shortcuts.
-- **Settings** — System settings, customize hyprland appearance, and themes.
-- **Wallpaper picker** — Customizable | Wallpaper-based color generation, and live wallpapers.
-- **Preset Themes** — Monochrome, Nord, Tokyo Night and more, with custom theme support.
-- **App Launcher** — Customizable | App search, clipboard history, and opacity controls.
-- **Zsh + Starship** — Enhanced shell with autosuggestions and command history.
+- **Bar** — Customizable bar with quick shortcuts, system tray, stats, and more.
+- **Settings** — System settings, customize appearance, themes, bar, launcher, etc.
+- **Themes** — 28 Popular themes, with fast edit options and custom theme support.
+- **Wallpaper picker** — Wallpaper-based color generation, and live wallpapers.
+- **App Launcher** — App search, clipboard history, and opacity controls.
+- **Widgets** — Music visualizer, clock, lyrics, + audio reactive wallpaper.
 
 ## Keybinds
-
-Hover over elements to see actions. 
 
 | Keybind                 | Action                    |
 | -----------             | ------------------------- |
@@ -81,74 +85,49 @@ Hover over elements to see actions.
 | `Super + E`             | File manager              |
 | `Super + B`             | Browser                   |
 | `Super + V`             | Clipboard history         |
-| `Super + S`             | Side panel                |
 | `Super + O`             | Switch opacity            |
-| `Super + C`             | Notes & Reminders         |
-| `Super + W`             | Wallpaper selector        |
-
-<details>
-<summary><b>✧ More keybinds</b></summary>
-
-<br>
-
-| Keybind                          | Action                        |
-| -------------------------------- | ----------------------------- |
-| `Super + Grave`                  | Logout menu                   |
-| `Super + Shift + C`              | Color picker tool             |
-| `Super + Mouse wheel`            | Zoom in/out                   |
-| `Super + Shift + W`              | Toggle bar                    |
-| `Super + Tab`                    | Lock screen                   |
-| `Super + R`                      | Toggle screen recorder        |
-| `SHIFT + F12`                    | Text extractor (OCR)          |
-| `Super + H / J / K / L`          | Focus window                  |
-| `Super + Shift + H / J / K / L`  | Move window                   |
-| `Super + .`                      | Toggle dark/light mode        |
-| `Super + X`                      | Switch keyboard layout        |
-| `Super + M`                      | Toggle mic mute               |
-| `Delete`                         | Screenshot (full screen)      |
-| `Shift + Delete`                 | Screenshot (area)             |
-
-> [!tip]
->
-> Keybinds can be changed from **Settings → Keybinds**, you can create your own custom keybinds, choose your default browser, set screenshot options (save to folder / copy to clipboard) and manage OCR languages.
-
-</details>
-
-> [!note]
->
-> Move and resize windows with Super + left/right mouse drag.
+| `Super + W`             | Wallpaper picker          |
 
 ---
 ## Installation 
 
-**READ ALL**
-
-Works for Arch, CachyOS, EndeavourOS, Manjaro, etc. 
-
-This is mainly intended for a clean installation (existing configuration files that are being replaced will be backed up automatically).
-
-**First install git then use the next command and continue the installation until it's finished**
+- First install git (run first command in a terminal).
+- Run the next command and type your password when asked (continue until the installation is finished).
+- After the installation is finished log out and back in or reboot. 
 
 ```bash
 sudo pacman -S git   
 ```
 
 ```bash
-git clone https://github.com/43PR/dotfiles.git
-cd dotfiles
-chmod +x install.sh
-./install.sh
+git clone https://github.com/43PR/dotfiles.git 
+cd dotfiles && chmod +x install.sh && ./install.sh
 ```
 
-After the installation finishes log out and back in. 
+<details>
+<summary><b>✧ Read getting started</b></summary>
 
-> Check settings and keybinds first.
->
-> Right-click on desktop components to customize them. 
->
-> To close components use Esc key or use the same keybind. 
+<br>
 
-> [!important]
+**Basics**
+- `Super` is the Windows key.
+- Hover over the bar modules to see their shortcuts and drag them to any side of the screen.
+- Open **Settings** with `Super + I`, or right-click the bar clock, then use search to find sections.
+- Customize bar and experiment freely, there's reset buttons to restore a single value, a section or everything.
+- To close some components use Esc key or toggle with the same keybind. 
+- Check keybinds in **Settings → Keybinds**, to change a keybind click one and press the new keys.
+- Switch workspace `Super + 1-9`. Floating window mode `Super + Space`.
+- Move and resize windows with Super + left/right mouse drag.
+
+**Wallpaper picker** 
+- Download and move your wallpapers in `Pictures/Wallpapers/`.
+- Right-click inside the wallpaper picker to customize it (same logic for lock screen and power menu).
+
+<p align="center">
+<ahref="https://discord.gg/j32UAE4WFP"><img src="https://img.shields.io/badge/MORE%20ON-DISCORD-7289a8?style=flat&logo=discord&logoColor=ffffff&labelColor=101418" height="24" alt="More on Discord"></a>
+</p>
+
+> [!note]
 > **Do not move or delete the dotfiles repository after installation.**
 >
 > This setup uses **symbolic links (symlinks)** that point to files inside the cloned repository. If you move or delete the repository, those symlinks will break.
@@ -160,6 +139,9 @@ After the installation finishes log out and back in.
 > ```
 >
 > The installer will update the existing symlinks to point to the new location.
+</details>
+
+
 
 ---
 
