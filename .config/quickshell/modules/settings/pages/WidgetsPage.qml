@@ -61,7 +61,8 @@ Item {
         cardWidth: 600, cardRadius: 24, textSize: 16, bottomGap: 80,
         bgOpacity: 0, borderOpacity: 0, dimOpacity: 35,
         bgColor: "bg", borderColor: "accent2", textColor: "text", dimColor: "textDim",
-        animMs: 400, nextRows: 1, prevRows: 0
+        animMs: 400, nextRows: 1, prevRows: 0,
+        textCustom: false, textHex: "#ffffff"
     })
     readonly property var clockDefaults: ({
         showSeconds: true, use24h: true, showAmPm: false, showDate: false, bold: false,
@@ -870,6 +871,17 @@ Item {
                     Divider {}
                     SubHeader { title: "COLORS"; key: "lyricsColors" }
                     ColorGrid { visible: !page.isCollapsed("lyricsColors"); store: lyrics; specs: page.lyricsColors }
+                    Column {
+                        width: parent.width; spacing: 8
+                        visible: !page.isCollapsed("lyricsColors")
+                        ToggleGrid { cols: 1; store: lyrics; specs: [{ k: "textCustom", l: "CUSTOM LYRICS COLOR (HEX)" }] }
+                        HexField {
+                            label: "HEX COLOR"
+                            enabled: lyrics.val("textCustom")
+                            value: lyrics.val("textHex")
+                            onAccepted: v => lyrics.set("textHex", v)
+                        }
+                    }
 
                     Divider {}
                     Cols {

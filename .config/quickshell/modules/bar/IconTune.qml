@@ -23,7 +23,7 @@ Singleton {
         power:         { all: { textSize: 1 }, h: { x: 0, y: 1, textY: -1, pad: 4 }, v: { x: -1, textY: 0 } },
         clock:         { h: { y: 2, textY: -2, pad: 8 }, v: { pad: 8 } },
         weather:       { h: { x: -1, y: 2, iconY: -1, textY: -1, spacing: -3, pad: 4 }, v: { iconX: -1 } },
-        net:           { h: { x: -1, y: 1, iconY: -1, pad: 4 }, v: { x: -1, iconY: 0 } },
+        net:           { all: { brightness: -0.1 }, h: { x: -1, y: 1, iconY: -0.5, scaleY: 1.09, pad: 4 }, v: { x: -1, iconY: 0 } },
         bt:            { all: { glyphSize: 1, brightness: -0.1 }, h: { x: 0, y: 2, iconY: -2.5, pad: 4 }, v: { x: 0, iconY: -0.5 } },
         volume:        { all: { brightness: -0.1 }, h: { y: 1.25, iconY: -1, textY: -1, pad: 6 }, v: { x: 0, iconY: 0, textY: -1, pad: 20 } },
         battery:       { all: { brightness: -0.1 }, h: { y: 1.25, iconY: -1.25, ringIconY: -1, textY: -1, pad: 6 }, v: { x: 0, iconY: 0, textY: -1, pad: 20 } },
@@ -40,7 +40,7 @@ Singleton {
         netspeed:      { h: { y: 1, textY: 0 }, v: { x: 0, pad: 4 } },
         ws:            { h: { iconY: 0, textY: 0 }, v: { x: 0 } },
         tasks:         { h: {}, v: { x: 1 } },
-        media:         { h: { textY: -1 }, v: { x: 1 }, r: { x: -1 } },
+        media:         { h: { textY: -1, iconY: -1 }, v: { x: 1, textX: -1, iconX: -1 }, r: { x: -1, textX: 1 } },
     })
     readonly property var colorDefaults: ({
         normal: "text", active: "accent", warning: "danger",

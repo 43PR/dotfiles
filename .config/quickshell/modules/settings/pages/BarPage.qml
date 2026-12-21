@@ -32,7 +32,7 @@ Item {
         trayArrowScale: 1, lightIcons: "star", brightStep: 5, nightStep: 100, brightRing: true, nightRing: true,
         clock24: true, clockScale: 1, clockBold: true, dateBold: false, clockSeconds: false, clockPadHour: true, clockAmPm: true, clockDate: true, clockDay: true, clockDot: true, clockDivider: "dot", clockDayOnly: false, clockCase: "normal", dateOrder: "md", weekMonday: true,
         weatherIcon: true, weatherF: false, weatherCity: "", weatherCase: "normal", weatherSymbol: true, weatherNumber: false,
-        mediaMaxW: 80, mediaScroll: true, mediaMusicOnly: true, mediaStyle: "text", hoverFx: "dot",
+        mediaMaxW: 80, mediaScroll: true, mediaMusicOnly: true, mediaStyle: "text", mediaIcon: "state", hoverFx: "dot",
         mediaVizBars: 10, mediaVizWidth: 40, mediaVizDot: 2, mediaVizHeight: 11, mediaVizSens: 100, mediaVizRound: true, mediaVizFade: true,
         stripCorner: "tab", stripAngle: 18, stripRadius: 11, stripFlare: 14, stripDivide: "wings", stripPad: 3, stripFrame: true, frameRadius: 13, frameMargin: 4, borderWidth: 1,
         posTop: 0, posBottom: 0, posLeft: 0, posRight: 0,
@@ -127,7 +127,7 @@ Item {
         weather: ["weatherF", "weatherSymbol", "weatherNumber", "weatherIcon", "weatherCase"],
         workspaces: ["wsStyle", "wsText", "wsTextScale", "wsDot", "wsGap",
                      "tasksScale", "tasksGap", "tasksColor"],
-        media: ["mediaStyle", "mediaScroll", "mediaMusicOnly", "mediaMaxW", "mediaVizWidth",
+        media: ["mediaStyle", "mediaIcon", "mediaScroll", "mediaMusicOnly", "mediaMaxW", "mediaVizWidth",
                 "mediaVizBars", "mediaVizDot", "mediaVizHeight", "mediaVizSens",
                 "mediaVizRound", "mediaVizFade"],
         tray: ["trayArrowScale"],
@@ -414,7 +414,7 @@ Item {
                     Cols {
                         BarSlider {
                             label: "BAR SCALE"
-                            from: 0.8; to: 1.1; step: 0.05; unit: "×"; decimals: 2
+                            from: 0.8; to: 1.1; step: 0.1; unit: "×"; decimals: 2
                             value: page.val("barScale")
                             defaultValue: page.defaults.barScale
                             onMoved: v => page.set("barScale", v)
@@ -820,6 +820,14 @@ Item {
                             labels: ({ text: "TEXT", minimal: "VISUALIZER" })
                             current: page.val("mediaStyle")
                             onPicked: v => page.set("mediaStyle", v)
+                        }
+                        CycleChoice {
+                            label: "ICON"
+                            enabled: page.val("mediaStyle") === "text"
+                            options: ["state", "music", "none"]
+                            labels: ({ state: "PLAY / PAUSE", music: "MUSIC NOTE", none: "HIDDEN" })
+                            current: page.val("mediaIcon")
+                            onPicked: v => page.set("mediaIcon", v)
                         }
                         ToggleRow {
                             label: "MARQUEE EFFECT ON/OFF"; checked: page.val("mediaScroll")

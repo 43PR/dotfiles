@@ -1664,8 +1664,8 @@ function openApp(n) {
                     readonly property real sideGap: (root.vert && leftSide === (root.sidePos === "left"))
                                                     ? root.edgePx + Math.max(0, root.edgeMargin - 2)
                                                     : root.edgeMargin
-                    readonly property real topLimit: root.vert ? root.frameBare : Math.max(root.bandT, root.sidePos === "top" ? root.edgePx + 4 : 0)
-                    readonly property real bottomLimit: root.vert ? root.frameBare : Math.max(root.bandB, root.sidePos === "top" ? 0 : root.edgePx + 4)
+                    readonly property real topLimit: root.vert ? root.frameBare : Math.max(root.bandT, root.sidePos === "top" ? root.edgePx + 4 : root.edgeMargin)
+                    readonly property real bottomLimit: root.vert ? root.frameBare : Math.max(root.bandB, root.sidePos === "bottom" ? root.edgePx + 4 : root.edgeMargin)
                     readonly property real maxH: (win.height - topLimit - bottomLimit) * root.panelHeight / 100
                     readonly property int fullW: Math.round(root.panelWidth * root.ui)
                     readonly property int fullH: Math.round(root.notifsHeight > 0

@@ -19,7 +19,7 @@ Scope {
     readonly property var defaults: ({
         position: "left", style: "strip", thickness: 22, margin: 4, insetH: 5, insetV: 5,
         reserveSpace: true, noReserve: "top,bottom", allScreens: true, dragModules: true, autoFit: true,
-        scale: 1, barScale: 0.8, bgOpacity: 0.45, syncOpacity: true, border: true, borderOpacity: 0.3, radius: 15, calRadius: 15, calScale: 0.9,
+        scale: 1, barScale: 1, bgOpacity: 0.45, syncOpacity: true, border: true, borderOpacity: 0.3, radius: 15, calRadius: 15, calScale: 0.9,
         tooltips: true, tooltipHints: true, tooltipBorder: false, tipDelay: 450, tooltipScale: 0.85,
         modPad: 0, islandGap: 4, wsDot: 15, wsGap: 10, wsScroll: true, wsStyle: "minimal",
         wsTextScale: 1.35, wsText: true,
@@ -30,7 +30,7 @@ Scope {
         trayArrowScale: 1, lightIcons: "star", brightStep: 5, nightStep: 100, brightRing: true, nightRing: true,
         clock24: true, clockScale: 1, clockBold: true, dateBold: false, clockSeconds: false, clockPadHour: true, clockAmPm: true, clockDate: true, clockDay: true, clockDot: true, clockDivider: "dot", clockDayOnly: false, clockCase: "normal", dateOrder: "md", weekMonday: true,
         weatherIcon: true, weatherF: false, weatherCity: "", weatherCase: "normal", weatherSymbol: true, weatherNumber: false,
-        mediaMaxW: 80, mediaScroll: true, mediaMusicOnly: true, mediaStyle: "text", hoverFx: "dot",
+        mediaMaxW: 80, mediaScroll: true, mediaMusicOnly: true, mediaStyle: "text", mediaIcon: "state", hoverFx: "dot",
         mediaVizBars: 10, mediaVizWidth: 40, mediaVizDot: 2, mediaVizHeight: 11, mediaVizSens: 100, mediaVizRound: true, mediaVizFade: true,
         stripCorner: "tab", stripAngle: 18, stripRadius: 11, stripFlare: 14, stripDivide: "wings", stripPad: 3, stripFrame: true, frameRadius: 13, frameMargin: 4, borderWidth: 1,
         posTop: 0, posBottom: 0, posLeft: 0, posRight: 0,
@@ -110,6 +110,7 @@ Scope {
             property int mediaMaxW: root.defaults.mediaMaxW; property bool mediaScroll: root.defaults.mediaScroll
             property bool mediaMusicOnly: root.defaults.mediaMusicOnly
             property string mediaStyle: root.defaults.mediaStyle
+            property string mediaIcon: root.defaults.mediaIcon
             property int mediaVizBars: root.defaults.mediaVizBars
             property int mediaVizWidth: root.defaults.mediaVizWidth
             property int mediaVizDot: root.defaults.mediaVizDot
@@ -189,7 +190,8 @@ Scope {
         onLiveOkChanged: sync()
         Component.onCompleted: { sync(); playing = livePlaying; }
         Timer { id: hideTimer; interval: 4000; onTriggered: { mq.held = false; mq.player = null; mq.title = ""; } }
-        readonly property string glyph: playing ? "\uDB81\uDC0A" : "\uDB80\uDFE4"
+        readonly property string glyph: cfg.mediaIcon === "music" ? "\uec1b"
+                                        : playing ? "\uDB80\uDFE4" : "\uDB81\uDC0A"
         readonly property string text: title
         readonly property int maxW: cfg.mediaMaxW          // from the slider
         readonly property bool scrollOn: cfg.mediaScroll   // from the toggle
@@ -1351,6 +1353,10 @@ Scope {
             }
             Text {
                 id: glyphText; visible: mod.shownGlyph !== ""; Layout.alignment: Qt.AlignCenter
+                // extra room so the brightness layer doesn't clip wide icons
+                leftPadding: 4; rightPadding: 4
+                // cancel the padding in the layout so spacing stays the same
+                Layout.leftMargin: -4; Layout.rightMargin: -4
                 horizontalAlignment: Text.AlignHCenter; text: mod.shownGlyph; color: mod.fg
                 font.family: mod.glyphFont; font.pixelSize: mod.glyphSize + mod.tn.glyphSize
                 layer.enabled: mod.tn.brightness !== 0
@@ -1522,29 +1528,59 @@ Scope {
         function lx(sx, sy) { return !root.vertical ? sx : root.edge === "left" ? -sy : sy }
         function ly(sx, sy) { return !root.vertical ? sy : root.edge === "left" ? sx : -sx }
         // widest of both glyphs, so toggling play/pause never shifts the title
-        readonly property real glyphW: Math.ceil(Math.max(gPlay.width, gPause.width))
+        readonly property real glyphW: cfg.mediaIcon === "none" ? 0
+            : Math.ceil(cfg.mediaIcon === "music" ? gMusic.width : Math.max(gPlay.width, gPause.width))
+        readonly property real glyphSpace: glyphW > 0 ? glyphW + glyphGap : 0
         readonly property real titleW: Math.min(mq.textW, mq.maxW)
-        readonly property real totalW: glyphW + glyphGap + titleW
+        readonly property real totalW: glyphSpace + titleW
+        TextMetrics { id: gMusic; text: "\uDB81\uDF5A"; font.family: Theme.iconFont; font.pixelSize: root.sz.mq }
         TextMetrics { id: gPlay;  text: "\uDB81\uDC0A"; font.family: Theme.iconFont; font.pixelSize: root.sz.mq }
         TextMetrics { id: gPause; text: "\uDB80\uDFE4"; font.family: Theme.iconFont; font.pixelSize: root.sz.mq }
         // fixed icon
         Item {
             id: iconBox
+            visible: cfg.mediaIcon !== "none"
             width: strip.glyphW; height: parent.height
             Text {
                 anchors.centerIn: parent
                 anchors.horizontalCenterOffset: strip.lx(strip.tn.iconX, strip.tn.iconY)
                 anchors.verticalCenterOffset: (root.vertical ? 0 : root.iconYOffset) + strip.ly(strip.tn.iconX, strip.tn.iconY)
                 text: mq.glyph; color: Theme.text; font.family: Theme.iconFont
-                font.pixelSize: root.sz.mq
-                renderType: root.vertical ? Text.QtRendering : Text.NativeRendering
+                opacity: cfg.mediaIcon === "music" ? 1 : 0.8   // dim play/pause only
+                font.pixelSize: root.sz.mq + (!root.vertical && cfg.mediaIcon === "music" ? 1 : 0)
+                rotation: root.vertical ? (root.edge === "left" ? 90 : -90) : 0
+                renderType: Text.NativeRendering
+            }
+        }
+        // fade mask for the scrolling title
+        readonly property int fadePx: 10
+        Rectangle {
+            id: fadeMask
+            width: strip.titleW; height: strip.height
+            visible: false; layer.enabled: mq.animating
+            readonly property real edge: Math.min(0.45, strip.fadePx / Math.max(1, width))
+            property real leftAlpha: mq.x < 0 ? 0 : 1    // 1 = no fade on the left
+            Behavior on leftAlpha { NumberAnimation { duration: 200 } }
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: Qt.rgba(0, 0, 0, fadeMask.leftAlpha) }
+                GradientStop { position: fadeMask.edge; color: "black" }
+                GradientStop { position: 1 - fadeMask.edge; color: "black" }
+                GradientStop { position: 1; color: "transparent" }
             }
         }
         // scrolling title
         Item {
-            x: strip.glyphW + strip.glyphGap + strip.lx(strip.tn.textX, strip.tn.textY)
+            x: strip.glyphSpace + strip.lx(strip.tn.textX, strip.tn.textY)
             y: strip.ly(strip.tn.textX, strip.tn.textY)
             width: strip.titleW; height: parent.height; clip: true
+            layer.enabled: mq.animating || root.vertical
+            layer.textureSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio),
+                                       Math.ceil(height * Screen.devicePixelRatio))
+            layer.effect: MultiEffect {
+                maskEnabled: mq.animating; maskSource: fadeMask
+                maskThresholdMin: 0.5; maskSpreadAtMin: 1.0
+            }
             Row {
                 x: mq.animating ? mq.x : 0; spacing: mq.gap
                 anchors.verticalCenter: parent.verticalCenter
@@ -1555,7 +1591,7 @@ Scope {
                         required property int index
                         text: mq.text; color: Theme.text; font.family: Theme.fontFamily
                         font.pixelSize: root.sz.mq
-                        renderType: root.vertical ? Text.QtRendering : Text.NativeRendering
+                        renderType: Text.NativeRendering
                         width: index === 0 ? (mq.animating ? mq.textW : strip.titleW)
                                            : implicitWidth
                         elide: index === 0 && !mq.animating ? Text.ElideRight : Text.ElideNone
@@ -2131,7 +2167,7 @@ Component {
             MarqueeStrip {
                 id: strip
                 visible: !minimal
-                anchors.centerIn: parent; width: totalW; height: 18
+                anchors.centerIn: parent; width: 2 * Math.ceil(totalW / 2); height: 18
                 anchors.horizontalCenterOffset: tn.x
                 anchors.verticalCenterOffset: tn.y
                 rotation: root.vertical ? (root.edge === "left" ? -90 : 90) : 0

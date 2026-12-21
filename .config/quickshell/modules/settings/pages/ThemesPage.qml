@@ -1258,9 +1258,7 @@ function parseTheme(text) {
                             required property bool generated
                             width: profGrid.cellW
                             rightPad: 26
-                            label: profBtn.pid.toUpperCase() + "  ·  "
-                                   + (profBtn.generated ? "GENERATED"
-                                      : (profBtn.preset === "" ? "NO THEME" : page.themeLabel(profBtn.preset)))
+                            label: profBtn.pid.toUpperCase()
                             onClicked: page.applyProfile(profBtn.pid, profBtn.wallpaper,
                                                          profBtn.preset, profBtn.generated)
 

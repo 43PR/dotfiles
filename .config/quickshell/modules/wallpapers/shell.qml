@@ -32,6 +32,7 @@ PanelWindow {
         edgeFade:           { min: 0,    max: 1,    def: 1,    step: 0.05, dec: 0, mult: 100, unit: "%" },
         edgeFadeWidth:      { min: 0.05, max: 1,    def: 0.35, step: 0.05, dec: 0, mult: 100, unit: "%" },
         baseSpacing:        { min: -100,    max: 100,  def: 0,    step: 2,    dec: 0, mult: 1,   unit: " px" },
+        laneSpacing:        { min: -400, max: 2000, def: 0,    step: 5,    dec: 0, mult: 1,   unit: " px" },
         skewFactor:         { min: -0.5, max: 0.5,  def: 0,    step: 0.05, dec: 2, mult: 1,   unit: "" },
         parallax:           { min: 0,    max: 1,    def: 1,  step: 0.05, dec: 0, mult: 100, unit: "%" },
         shadowOpacity:      { min: 0,    max: 1,    def: 0.2,  step: 0.05, dec: 0, mult: 100, unit: "%" },
@@ -125,6 +126,7 @@ PanelWindow {
     // longer then shrink near the edges, lower = shrink quickly near the center.
     property real sizeCurve: numSpec.sizeCurve.def
     property real baseSpacing: numSpec.baseSpacing.def   // px @1920 wide
+    property real laneSpacing: numSpec.laneSpacing.def   // gap between rows / columns
     property real skewFactor: numSpec.skewFactor.def
     property real parallax: numSpec.parallax.def
     // 3D tilt: rotation around the vertical axis, growing toward the screen edges.
@@ -669,8 +671,8 @@ PanelWindow {
         // toward the center are not hidden while their slot is still off-screen.
         // The window clips whatever is really off-screen. Symmetric => same center.
         readonly property real overscan: Math.abs(main.edgeSpacing) * main.axisU + tileLen
-        width: main.vertical ? tileCross : main.axisLen + 2 * overscan
-        height: main.vertical ? main.axisLen + 2 * overscan : tileCross
+        width: main.vertical ? stripCross : main.axisLen + 2 * overscan
+        height: main.vertical ? main.axisLen + 2 * overscan : stripCross
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.verticalCenter: parent.verticalCenter
         z: 1
@@ -713,9 +715,11 @@ PanelWindow {
 
         readonly property real tileCross: main.refHeight * main.ui
                                           * (main.vertical ? main.tileWidth : main.tileHeight)   // across the strip
-        readonly property real laneGap: main.baseSpacing * main.axisU
+        readonly property real laneGap: main.laneSpacing * (main.vertical ? main.uiW : main.ui)
         // size of one row / column across the strip (== tileCross when lanes is 1)
-        readonly property real laneCross: Math.max(1, (tileCross - laneGap * (main.lanes - 1)) / main.lanes)
+        readonly property real laneCross: Math.max(1, tileCross / main.lanes)
+        // total space across the strip, grows with the gap
+        readonly property real stripCross: tileCross + Math.max(0, laneGap) * (main.lanes - 1)
         // tileCount tiles fill the screen along the scrolling direction
         readonly property real tileLen: Math.max(1, (main.axisLen / Math.max(1, main.tileCount)
                                                      - (10 + main.baseSpacing) * main.axisU)
@@ -866,8 +870,8 @@ PanelWindow {
         }
         delegate: Item {
             id: delegateItem
-            width: main.vertical ? list.tileCross : list.tileLen
-            height: main.vertical ? list.tileLen : list.tileCross
+            width: main.vertical ? list.stripCross : list.tileLen
+            height: main.vertical ? list.tileLen : list.stripCross
 
             // `index` is the virtual *cell* index; a cell holds `main.lanes` tiles across the strip.
             readonly property int cell: index
@@ -929,7 +933,10 @@ PanelWindow {
                     id: content
                     required property int index
                     readonly property int lane: index
-                    readonly property real laneStart: lane * (list.laneCross + list.laneGap)
+                    // keeps the rows / columns centered, also with a negative gap
+                    readonly property real laneStart:
+                        (list.stripCross - main.lanes * list.laneCross - (main.lanes - 1) * list.laneGap) / 2
+                        + lane * (list.laneCross + list.laneGap)
 
                     // `cell * lanes + lane` is the virtual wallpaper index; the real one is that % n.
                     readonly property int realIndex: list.n > 0 ? (delegateItem.cell * main.lanes + lane) % list.n : 0
@@ -1317,6 +1324,7 @@ PanelWindow {
                         SliderRow { key: "tileWidth"; label: "Tile width" }
                         SliderRow { key: "tileHeight"; label: "Tile height" }
                         SliderRow { key: "baseSpacing"; label: "Gap between tiles" }
+                        SliderRow { key: "laneSpacing"; label: main.vertical ? "Column spacing" : "Row spacing"; enabled: main.lanes > 1 }
                         SliderRow { key: "zoomScale"; label: "Center tile size" }
                         SliderRow { key: "edgeScale"; label: "Edge tile size" }
                         SliderRow { key: "sizeCurve"; label: "Size falloff curve" }

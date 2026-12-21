@@ -49,6 +49,8 @@ Scope {
     property string borderColor: "accent2"
     property string textColor: "text"
     property string dimColor: "textDim"  // track info line
+    property bool textCustom: false      // use textHex instead of textColor
+    property string textHex: "#ffffff"
 
     // lyrics font (separate from the global Theme.fontFamily; "" = use the global font)
     property string fontFamily: ""
@@ -122,7 +124,7 @@ Scope {
         nextRows:      { min: 0,   max: 10,   def: 1 },
         prevRows:      { min: 0,   max: 10,   def: 0 }
     })
-    readonly property var boolKeys: ["showTrackInfo", "showContext", "clickToHide", "pinToWorkspace", "wordSync", "onTop"]
+    readonly property var boolKeys: ["showTrackInfo", "showContext", "clickToHide", "pinToWorkspace", "wordSync", "onTop", "textCustom"]
     readonly property var colorKeys: ["bgColor", "borderColor", "textColor", "dimColor"]
 
     FileView {
@@ -146,6 +148,7 @@ Scope {
                     if (typeof s[k] === "string" && root.colorChoices.indexOf(s[k]) >= 0) root[k] = s[k]
                 })
                 if (typeof s.fontFamily === "string") root.fontFamily = s.fontFamily
+                if (typeof s.textHex === "string" && /^#[0-9a-fA-F]{6}$/.test(s.textHex)) root.textHex = s.textHex
             } catch (e) {
                 console.warn("lyricsosd: could not read saved state:", e)
             }
@@ -194,6 +197,7 @@ Scope {
     property real polledPos: 0
     property real polledAt: 0
     readonly property bool playing: status === "Playing"
+    readonly property bool noLyrics: lyricsState === "none" || lyricsState === "error"  // hides the card
 
     onShownChanged: {
         if (!shown) { pinned = false; windowPinned = false; dragging = false; previewing = false }
@@ -258,7 +262,7 @@ Scope {
         return Qt.rgba(a.r + (b.r - a.r) * f, a.g + (b.g - a.g) * f, a.b + (b.b - a.b) * f, a.a + (b.a - a.a) * f)
     }
 
-    readonly property color wordOn: themeColor(textColor)
+    readonly property color wordOn: textCustom ? textHex : themeColor(textColor)
     readonly property color wordOff: Qt.rgba(wordOn.r, wordOn.g, wordOn.b, wordOn.a * dimOpacity / 100)
     // Words are kept for wrapping; each carries its first letter's index in the line
     // (start), its length (n) and the line's total letter count.
@@ -457,7 +461,7 @@ Scope {
             // The card takes input. While dragging, the whole window does, so a fast
             // cursor can't outrun the card.
             mask: Region {
-                Region { item: root.windowPinned ? null : card }
+                Region { item: root.windowPinned || root.noLyrics ? null : card }
                 Region { item: root.dragging ? scene : null }
             }
 
@@ -474,6 +478,7 @@ Scope {
 
                 Rectangle {
                     id: card
+                    visible: !root.noLyrics
                     parent: root.windowPinned && root.windowHost ? root.windowHost : scene
                     width: root.cardWidth
                     height: col.height + 28
@@ -571,7 +576,7 @@ Scope {
                                 text: root.lineAt(root.idx - dist) || " "
                                 font.family: root.effectiveFont
                                 font.pixelSize: root.textSize
-                                color: root.themeColor(root.textColor)
+                                color: root.wordOn
                                 opacity: root.dimOpacity / 100 * Math.pow(0.8, dist - 1)
                             }
                         }
@@ -587,7 +592,7 @@ Scope {
                             font.family: root.effectiveFont
                             font.pixelSize: root.textSize + 4
                             font.bold: true
-                            color: root.themeColor(root.textColor)
+                            color: root.wordOn
                             // includes idx so a repeated lyric still fades in
                             readonly property string animKey: root.idx + "|" + root.currentText
                             onAnimKeyChanged: lineAnim.restart()
@@ -731,7 +736,7 @@ Scope {
                                 text: root.lineAt(root.idx + dist) || " "
                                 font.family: root.effectiveFont
                                 font.pixelSize: root.textSize
-                                color: root.themeColor(root.textColor)
+                                color: root.wordOn
                                 opacity: root.dimOpacity / 100 * Math.pow(0.8, dist - 1)
                             }
                         }
@@ -780,6 +785,7 @@ Scope {
         FloatingWindow {
             title: "lyricsosd"
             color: "transparent"
+            mask: Region { item: root.noLyrics ? null : pinHost }
             implicitWidth: root.cardWidth
             implicitHeight: Math.ceil(root.cardH)
             minimumSize: Qt.size(implicitWidth, implicitHeight)
