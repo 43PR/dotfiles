@@ -449,6 +449,12 @@ Scope {
                     y: root.topGap + root.offY("bright")
                 }
 
+                SnapGrid {
+                    id: snapGrid
+                    active: root.dragging
+                    color: Theme.text
+                }
+
                 // ---- volume popup ----
                 OsdCard {
                     id: flyout
@@ -460,7 +466,7 @@ Scope {
                     height: root.flyoutHeight
                     radius: Math.min(root.flyoutRadius, height / 2)
 
-                    DragArea { anchors.fill: parent; enabled: flyout.open; scene: scene; kind: "vol" }
+                    DragArea { anchors.fill: parent; enabled: flyout.open; scene: scene; grid: snapGrid; kind: "vol" }
 
                     Text {
                         id: icon
@@ -519,7 +525,7 @@ Scope {
                     height: root.flyoutHeight
                     radius: Math.min(root.flyoutRadius, height / 2)
 
-                    DragArea { anchors.fill: parent; enabled: brightPanel.open; scene: scene; kind: "bright" }
+                    DragArea { anchors.fill: parent; enabled: brightPanel.open; scene: scene; grid: snapGrid; kind: "bright" }
 
                     Text {
                         id: brightIcon
@@ -643,6 +649,7 @@ Scope {
         id: da
         property var host: root
         property Item scene
+        property var grid
         property string kind: "vol"
         property real pressX: 0; property real pressY: 0; property real startX: 0; property real startY: 0
 
@@ -669,7 +676,16 @@ Scope {
         onPositionChanged: mouse => {
             if (!host.dragging) return
             var p = da.mapToItem(da.scene, mouse.x, mouse.y)
-            host.setPosition(da.kind, startX + (p.x - pressX), startY + (p.y - pressY))
+            var x = startX + (p.x - pressX), y = startY + (p.y - pressY)
+            if (da.grid) {
+                var w = da.width * host.scaleFactor, h = da.height * host.scaleFactor
+                // card centre relative to screen centre, when the y offset is 0
+                var base = host.topGap + h / 2 - da.scene.height / 2
+                var s = da.grid.snap(x, base + y, w, h)
+                x = s.x
+                y = s.y - base
+            }
+            host.setPosition(da.kind, x, y)
         }
         onReleased: finish()
         onCanceled: finish()

@@ -138,6 +138,12 @@ PanelWindow {
                width: 26; horizontalAlignment: Text.AlignRight; anchors { right: parent.right; verticalCenter: parent.verticalCenter } }
     }
 
+    SnapGrid {
+        id: snapGrid
+        active: headDrag.pressed && headDrag.moved
+        color: Theme.text
+    }
+
     Rectangle {
         id: card
         transformOrigin: Item.TopLeft
@@ -166,23 +172,46 @@ PanelWindow {
                     ctl.zoomEditor(w.angleDelta.y || w.angleDelta.x)
             }
         }
-
         // invisible drag handle over the top part (padding + color preview)
         MouseArea {
+            id: headDrag
             width: parent.width; height: card.pad + 72
             cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-            drag.target: card
-            drag.minimumX: 0
-            drag.maximumX: win.width - card.width * card.scale
-            drag.minimumY: 0
-            drag.maximumY: win.height - card.height * card.scale
-            property bool recentered: false
-            onPressed: { recentered = false; card.forceActiveFocus(); }
-            onReleased: if (!recentered) ctl.saveEditorPos(card.x, card.y)
+
+            property bool moved: false
+            property point start
+            property real startX: 0
+            property real startY: 0
+
+            onPressed: m => {
+                moved = false;
+                card.forceActiveFocus();
+                start = mapToItem(win.contentItem, m.x, m.y);
+                startX = card.x;
+                startY = card.y;
+            }
+
+            onPositionChanged: m => {
+                if (!pressed) return;
+                const p = mapToItem(win.contentItem, m.x, m.y);
+                const dx = p.x - start.x, dy = p.y - start.y;
+                // ignore tiny jitters so clicks and double clicks don't nudge the card
+                if (!moved && Math.abs(dx) + Math.abs(dy) < 5) return;
+                moved = true;
+
+                const cw = card.width * card.scale, ch = card.height * card.scale;
+                const midX = (win.width - cw) / 2, midY = (win.height - ch) / 2;
+                const snapped = snapGrid.snap(startX + dx - midX, startY + dy - midY, cw, ch);
+                card.x = Math.max(0, Math.min(win.width - cw, midX + snapped.x));
+                card.y = Math.max(0, Math.min(win.height - ch, midY + snapped.y));
+            }
+
+            onReleased: if (moved) ctl.saveEditorPos(card.x, card.y)
+            onCanceled: if (moved) ctl.saveEditorPos(card.x, card.y)
 
             // double click: forget the saved spot and go back to the center
             onDoubleClicked: {
-                recentered = true;
+                moved = false;
                 ctl.saveEditorPos(-1, -1);
                 // dragging broke the x / y bindings, so restore them
                 card.x = Qt.binding(() => (win.width - card.width * card.scale) / 2);
@@ -194,6 +223,8 @@ PanelWindow {
             id: col
             x: card.pad; y: card.pad; width: parent.width - 2 * card.pad
             spacing: 14
+
+            // ── Preview ──
 
             // ── Preview ──
             Rectangle {

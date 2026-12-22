@@ -404,6 +404,12 @@ Scope {
         // Release the decoded pixmap only after the fade-out has finished
         onVisibleChanged: if (!visible) root.imagePath = ""
 
+        SnapGrid {
+            id: snapGrid
+            active: root.dragging
+            color: Theme.text
+        }
+
         Rectangle {
             id: flyout
             width: root.osdWidth * root.k
@@ -567,7 +573,11 @@ Scope {
                 onPositionChanged: mouse => {
                     if (!root.dragging) return
                     var p = dragArea.mapToItem(null, mouse.x, mouse.y)
-                    root.setPosition(startX + (p.x - pressX), startY + (p.y - pressY))
+                    var x = startX + (p.x - pressX), y = startY + (p.y - pressY)
+                    // card centre relative to screen centre, when offsetY is 0
+                    var base = root.topGap + flyout.height / 2 - snapGrid.height / 2
+                    var s = snapGrid.snap(x, base + y, flyout.width, flyout.height)
+                    root.setPosition(s.x, s.y - base)
                 }
                 onReleased: finish()
                 onCanceled: finish()

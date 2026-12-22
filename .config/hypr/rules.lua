@@ -18,17 +18,6 @@ hl.window_rule({
     opacity = "1.0 override",
 })
 
--- Quickshell media OSD in "window mode" (title set in FloatingWindow)
-hl.window_rule({
-    name = "mediaosd-window",
-    match = { title = "^mediaosd$" },
-    float = true,
-    opacity = "1.0 override",
-    no_initial_focus = true,
-    no_shadow = true,
-    border_size = 0,
-})
-
 hl.layer_rule({
     match = { namespace = "quickshell|sidepanel" },
     blur = true,
@@ -39,6 +28,53 @@ hl.layer_rule({
 --    match = { class = "^brave-browser$" },
 --    opacity = "1.0 override",
 --})
+
+
+-- Quickshell media OSD in "window mode" (title set in FloatingWindow)
+hl.window_rule({
+    name = "mediaosd-window",
+    match = { title = "^mediaosd$" },
+    float = true,
+    opacity = "1.0 override",
+    no_initial_focus = true,
+    no_shadow = true,
+    border_size = 0,
+})
+-- Quickshell lyrics in "window mode"
+hl.window_rule({
+    name = "lyricsosd-window",
+    match = { title = "^lyricsosd$" },
+    float = true,
+    opacity = "1.0 override",
+    no_initial_focus = true,
+    no_shadow = true,
+    no_blur = true,
+    no_anim = true,
+    border_size = 0,
+})
+-- Quickshell visualizer in "window mode"
+hl.window_rule({
+    name = "visualizerosd-window",
+    match = { title = "^visualizerosd$" },
+    float = true,
+    opacity = "1.0 override",
+    no_initial_focus = true,
+    no_shadow = true,
+    no_blur = true,
+    no_anim = true,
+    border_size = 0,
+})
+-- Quickshell clock in "window mode"
+hl.window_rule({
+    name = "clockosd-window",
+    match = { title = "^clockosd$" },
+    float = true,
+    opacity = "1.0 override",
+    no_initial_focus = true,
+    no_shadow = true,
+    no_blur = true,
+    border_size = 0,
+})
 
 hl.window_rule({
     match = { class = "kitty" },

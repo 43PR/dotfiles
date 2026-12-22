@@ -604,6 +604,7 @@ Scope {
             mask: Region { item: win.dragging ? win.contentItem : card }
 
             property bool dragging: false
+            property bool dragMoved: false
             property real dragPx: 0
             property real dragPy: 0
             property real dragSx: 0
@@ -611,13 +612,20 @@ Scope {
             function dragBegin(item, mx, my) {
                 const p = item.mapToItem(win.contentItem, mx, my);
                 dragPx = p.x; dragPy = p.y; dragSx = cfg.offX; dragSy = cfg.offY;
+                dragMoved = false;
                 dragging = true;
             }
             function dragMove(item, mx, my) {
                 if (!dragging) return;
                 const p = item.mapToItem(win.contentItem, mx, my);
-                cfg.offX = Math.round(dragSx + p.x - dragPx);
-                cfg.offY = Math.round(dragSy + p.y - dragPy);
+                dragMoved = true;
+                // offY is relative to the full-height card, so shift to the visible card's centre
+                const lift = (card.fullH - card.height) / 2;
+                const snapped = snapGrid.snap(dragSx + p.x - dragPx,
+                                              dragSy + p.y - dragPy - lift,
+                                              card.width, card.height);
+                cfg.offX = Math.round(snapped.x);
+                cfg.offY = Math.round(snapped.y + lift);
             }
             function dragEnd() {
                 if (!dragging) return;
@@ -629,6 +637,12 @@ Scope {
             }
             function dragReset() {
                 dragging = false; cfg.offX = 0; cfg.offY = 0; cfgFile.writeAdapter();
+            }
+
+            SnapGrid {
+                id: snapGrid
+                active: win.dragging && win.dragMoved
+                color: Theme.text
             }
 
             Rectangle {

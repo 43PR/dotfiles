@@ -766,6 +766,13 @@ Scope {
                     }
                 }
 
+                SnapGrid {
+                    id: snapGrid
+                    rows: 0
+                    active: root.dragging && dragArea.moved
+                    color: Theme.text
+                }
+
                 // ---- input panel (the part you drag) -----------------------
                 Rectangle {
                     id: panel
@@ -1272,8 +1279,10 @@ Scope {
                         property real pressY: 0
                         property real startX: 0
                         property real startY: 0
+                        property bool moved: false
 
                         onPressed: function (mouse) {
+                            moved = false
                             var p = dragArea.mapToItem(menuRoot, mouse.x, mouse.y)
                             pressX = p.x
                             pressY = p.y
@@ -1284,8 +1293,15 @@ Scope {
 
                         onPositionChanged: function (mouse) {
                             if (!root.dragging) return
+                            moved = true
                             var p = dragArea.mapToItem(menuRoot, mouse.x, mouse.y)
-                            root.setPosition(startX + (p.x - pressX), startY + (p.y - pressY))
+                            // offsets are from the top-right; the grid wants them from the screen centre
+                            var baseX = root.winW / 2 - root.sideGap - panel.width / 2
+                            var baseY = root.topGap + panel.height / 2 - root.winH / 2
+                            var snapped = snapGrid.snap(baseX + startX + (p.x - pressX),
+                                                        baseY + startY + (p.y - pressY),
+                                                        panel.width, panel.height)
+                            root.setPosition(snapped.x - baseX, snapped.y - baseY)
                         }
 
                         onReleased: {

@@ -382,6 +382,12 @@ Scope {
                 onTriggered: win.animatePos = false
             }
 
+            SnapGrid {
+                id: snapGrid
+                active: win.dragging
+                color: Theme.text
+            }
+
             // fixed reference frame for drag coordinates
             Item {
                 id: area
@@ -464,8 +470,15 @@ Scope {
                         onPositionChanged: function (mouse) {
                             if (!win.dragging) return
                             const p = dragArea.mapToItem(area, mouse.x, mouse.y)
-                            root.setPosition(startTop + (p.y - pressY),
-                                             startRight - (p.x - pressX))
+                            const top = startTop + (p.y - pressY)
+                            const right = startRight - (p.x - pressX)
+                            // margins -> pill centre relative to screen centre
+                            const cx = area.width / 2 - right - pill.width / 2
+                            const cy = top + pill.height / 2 - area.height / 2
+                            const s = snapGrid.snap(cx, cy, pill.width, pill.height)
+                            // and back to margins
+                            root.setPosition(Math.round(s.y + area.height / 2 - pill.height / 2),
+                                             Math.round(area.width / 2 - s.x - pill.width / 2))
                         }
 
                         onReleased: {

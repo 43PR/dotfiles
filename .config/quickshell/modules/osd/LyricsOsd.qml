@@ -77,6 +77,62 @@ Scope {
     readonly property bool pinnedHere: pinned || windowPinned
 
     onPinToWorkspaceChanged: { pinned = false; windowPinned = false }
+    onWindowPinnedChanged: if (!windowPinned) winDragging = false
+
+    // ---- dragging the pinned window ------------------------------------------
+    property bool winDragging: false
+    property bool winMoved: false
+    property var gridRef: null
+    property var winScreen: null
+    property var cursorStart: null
+    property real grabX: 0; property real grabY: 0
+
+    function focusedScreen() {
+        var want = Hyprland.focusedMonitor?.name
+        for (var i = 0; i < Quickshell.screens.length; i++)
+            if (Quickshell.screens[i].name === want) return Quickshell.screens[i]
+        return Quickshell.screens[0]
+    }
+
+    // put the pinned window where offsetX / offsetY say
+    function moveWindow(scr) {
+        var x = Math.round(scr.x + scr.width / 2 + offsetX - cardWidth / 2)
+        var y = Math.round(scr.y + scr.height - bottomGap - Math.ceil(cardH) + offsetY)
+        Hyprland.dispatch('hl.dsp.window.move({ x = ' + x + ', y = ' + y + ', window = "title:^lyricsosd$" })')
+    }
+
+    function startWindowDrag(px, py) {
+        grabX = px; grabY = py
+        cursorStart = null
+        winMoved = false
+        winScreen = focusedScreen()
+        winDragging = true
+    }
+
+    function dragWindow(line) {
+        if (!winDragging || !gridRef) return
+        var c = line.split(",")
+        var cx = parseFloat(c[0]), cy = parseFloat(c[1])
+        if (isNaN(cx) || isNaN(cy)) return
+        if (!cursorStart) { cursorStart = Qt.point(cx, cy); return }
+        if (!winMoved && Math.abs(cx - cursorStart.x) + Math.abs(cy - cursorStart.y) < 4) return
+        winMoved = true
+
+        var scr = winScreen
+        var x = cx - grabX + cardWidth / 2 - (scr.x + scr.width / 2)
+        var y = cy - grabY + cardH / 2 - (scr.y + scr.height / 2)
+        // card centre relative to screen centre, when offsetY is 0
+        var base = scr.height / 2 - bottomGap - cardH / 2
+        var s = gridRef.snap(x, y, cardWidth, cardH)
+        setPosition(s.x, s.y - base, cardH)
+        moveWindow(scr)
+    }
+
+    Process {
+        running: root.winDragging
+        command: ["sh", "-c", "while :; do hyprctl cursorpos || exit; sleep 0.016; done"]
+        stdout: SplitParser { onRead: data => root.dragWindow(data) }
+    }
 
     function togglePinned() {
         if (windowPinned) {
@@ -132,7 +188,7 @@ Scope {
         path: Quickshell.env("HOME") + "/.config/quickshell/state/lyricsosd-state.json"
         printErrors: false
         watchChanges: true
-        onFileChanged: { if (!root.dragging) reload() }
+        onFileChanged: { if (!root.dragging && !root.winDragging) reload() }
 
         onLoaded: {
             try {
@@ -454,7 +510,7 @@ Scope {
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
 
-            WlrLayershell.layer: root.onTop ? WlrLayer.Top : WlrLayer.Bottom
+            WlrLayershell.layer: root.onTop || root.winDragging ? WlrLayer.Top : WlrLayer.Bottom
             WlrLayershell.namespace: "lyricsosd"
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
@@ -476,6 +532,13 @@ Scope {
                 id: scene
                 anchors.fill: parent
 
+                SnapGrid {
+                    id: snapGrid
+                    active: root.dragging || root.winDragging
+                    color: Theme.text
+                    Component.onCompleted: root.gridRef = snapGrid
+                }
+
                 Rectangle {
                     id: card
                     visible: !root.noLyrics
@@ -496,13 +559,18 @@ Scope {
                         id: da
                         anchors.fill: parent
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
-                        cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                        cursorShape: root.dragging || root.winDragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
 
                         property real pressX: 0; property real pressY: 0
                         property real startX: 0; property real startY: 0
                         property bool moved: false
 
                         function finish() {
+                            if (root.winDragging) {
+                                root.winDragging = false
+                                if (root.winMoved) root.savePosition()
+                                return
+                            }
                             if (!root.dragging) return
                             root.dragging = false
                             if (moved) root.savePosition()
@@ -514,9 +582,8 @@ Scope {
                                 return
                             }
                             if (root.windowPinned) {
-                                // The card lives in a real window: let the compositor move it.
-                                var w = da.Window.window
-                                if (w) w.startSystemMove()
+                                var local = da.mapToItem(null, mouse.x, mouse.y)
+                                root.startWindowDrag(local.x, local.y)
                                 return
                             }
                             var p = da.mapToItem(scene, mouse.x, mouse.y)
@@ -531,7 +598,10 @@ Scope {
                             var dx = p.x - pressX, dy = p.y - pressY
                             if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return   // ignore tiny jitter
                             moved = true
-                            root.setPosition(startX + dx, startY + dy, card.height)
+                            // card centre relative to screen centre, when offsetY is 0
+                            var base = scene.height / 2 - root.bottomGap - card.height / 2
+                            var s = snapGrid.snap(startX + dx, base + startY + dy, card.width, card.height)
+                            root.setPosition(s.x, s.y - base, card.height)
                         }
                         onReleased: mouse => {
                             var wasClick = !moved && mouse.button === Qt.LeftButton
@@ -792,26 +862,24 @@ Scope {
             maximumSize: Qt.size(implicitWidth, implicitHeight)
             onClosed: { root.windowPinned = false; if (root.previewing) root.shown = false }
 
-            // Open where the overlay card was (screen centre + offset, bottomGap from the bottom).
-            function pickScreen() {
-                var want = Hyprland.focusedMonitor?.name
-                for (var i = 0; i < Quickshell.screens.length; i++)
-                    if (Quickshell.screens[i].name === want) return Quickshell.screens[i]
-                return Quickshell.screens[0]
-            }
+            // Open at the same spot as the overlay card.
             Timer {
                 interval: 200            // give Hyprland time to map the window
                 running: true
                 onTriggered: {
-                    var scr = pickScreen()
-                    var x = Math.round(scr.x + scr.width / 2 + root.offsetX - root.cardWidth / 2)
-                    var y = Math.round(scr.y + scr.height - root.bottomGap - root.cardH + root.offsetY)
-                    placeProc.command = ["hyprctl", "dispatch", "movewindowpixel",
-                                         "exact " + x + " " + y + ",title:^lyricsosd$"]
-                    placeProc.running = true
+                    root.winScreen = root.focusedScreen()
+                    root.moveWindow(root.winScreen)
                 }
             }
-            Process { id: placeProc }
+
+            // Lyrics change the height: keep the bottom edge where it was.
+            onImplicitHeightChanged: replaceTimer.restart()
+            onImplicitWidthChanged: replaceTimer.restart()
+            Timer {
+                id: replaceTimer
+                interval: 30
+                onTriggered: if (root.winScreen && !root.winDragging) root.moveWindow(root.winScreen)
+            }
 
             Item {
                 id: pinHost

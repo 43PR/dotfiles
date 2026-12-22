@@ -121,6 +121,7 @@ Scope {
     readonly property bool pinnedHere: pinned || windowPinned
     readonly property bool mediaVisible: showing || windowPinned
     onPinToWorkspaceChanged: { pinned = false; windowPinned = false }
+    onWindowPinnedChanged: if (!windowPinned) winDragging = false
 
     // True while this OSD wants to handle volume changes itself. Bind VolumeOsd's
     // `mediaWins` to this so only one of the two cards appears.
@@ -437,7 +438,7 @@ Scope {
         if (!pinned && !windowPinned) preview = false   // unpinned: end the preview too
         hideTimer.restart()
     }
-    function closeAll() { preview = false; pinned = false; windowPinned = false; settingsOpen = false; dragging = false; showing = false }
+    function closeAll() { preview = false; pinned = false; windowPinned = false; dragging = false; showing = false }
 
     onShowingChanged: {
         if (showing) {
@@ -520,7 +521,61 @@ Scope {
         offsetX = 0; offsetY = 0
         saveState()
     }
+    // ---- dragging the pinned window ------------------------------------------
+    property bool winDragging: false
+    property bool winMoved: false
+    property var gridRef: null
+    property var winScreen: null
+    property var cursorStart: null
+    property real grabX: 0; property real grabY: 0
 
+    function focusedScreen() {
+        var want = Hyprland.focusedMonitor?.name
+        for (var i = 0; i < Quickshell.screens.length; i++)
+            if (Quickshell.screens[i].name === want) return Quickshell.screens[i]
+        return Quickshell.screens[0]
+    }
+
+    // put the pinned window where offsetX / offsetY say
+    function moveWindow(scr) {
+        var w = Math.ceil(cardW() * scaleFactor)
+        var x = Math.round(scr.x + scr.width / 2 + offsetX - w / 2)
+        var y = Math.round(scr.y + topGap + offsetY)
+        Hyprland.dispatch('hl.dsp.window.move({ x = ' + x + ', y = ' + y + ', window = "title:^mediaosd$" })')
+    }
+
+    function startWindowDrag(px, py) {
+        grabX = px; grabY = py
+        cursorStart = null
+        winMoved = false
+        winScreen = focusedScreen()
+        winDragging = true
+    }
+
+    function dragWindow(line) {
+        if (!winDragging || !gridRef) return
+        var c = line.split(",")
+        var cx = parseFloat(c[0]), cy = parseFloat(c[1])
+        if (isNaN(cx) || isNaN(cy)) return
+        if (!cursorStart) { cursorStart = Qt.point(cx, cy); return }
+        if (!winMoved && Math.abs(cx - cursorStart.x) + Math.abs(cy - cursorStart.y) < 4) return
+        winMoved = true
+
+        var scr = winScreen
+        var w = cardW() * scaleFactor, h = cardH * scaleFactor
+        var x = cx - grabX + w / 2 - (scr.x + scr.width / 2)
+        var y = cy - grabY - scr.y - topGap
+        var base = topGap + h / 2 - scr.height / 2
+        var s = gridRef.snap(x, base + y, w, h)
+        setPosition(s.x, s.y - base)
+        moveWindow(scr)
+    }
+
+    Process {
+        running: root.winDragging
+        command: ["sh", "-c", "while :; do hyprctl cursorpos || exit; sleep 0.016; done"]
+        stdout: SplitParser { onRead: data => root.dragWindow(data) }
+    }
     // ---- settings window position / zoom -------------------------------------
     function setSettingsPosition(x, y, sw, sh, pw, ph) {
         if (sw <= 0 || sh <= 0 || pw <= 0 || ph <= 0) { setOffsetX = x; setOffsetY = y; return }
@@ -828,6 +883,13 @@ Scope {
                 id: scene
                 anchors.fill: parent
 
+                SnapGrid {
+                    id: snapGrid
+                    active: root.dragging || root.winDragging
+                    color: Theme.text
+                    Component.onCompleted: root.gridRef = snapGrid
+                }
+
                 Item {
                     id: hitMedia
                     width: mediaPanel.width * root.scaleFactor
@@ -856,7 +918,7 @@ Scope {
                     readonly property bool lineShown: root.showBar && !root.showVisualizer
 
                     // Declared before the content so buttons stay clickable on top.
-                    DragArea { anchors.fill: parent; enabled: mediaPanel.open; scene: scene }
+                    DragArea { anchors.fill: parent; enabled: mediaPanel.open; scene: scene; grid: snapGrid }
 
                     Column {
                         id: mediaCol
@@ -1375,28 +1437,12 @@ Scope {
             minimumSize: Qt.size(implicitWidth, implicitHeight)
             maximumSize: Qt.size(implicitWidth, implicitHeight)
             onClosed: root.windowPinned = false
-
-            // Open at the same spot as the OSD card (screen centre + offset, topGap from the top).
-            function pickScreen() {
-                var want = Hyprland.focusedMonitor?.name
-                for (var i = 0; i < Quickshell.screens.length; i++)
-                    if (Quickshell.screens[i].name === want) return Quickshell.screens[i]
-                return Quickshell.screens[0]
-            }
+            // Open at the same spot as the OSD card.
             Timer {
                 interval: 200            // give Hyprland time to map the window
                 running: true
-                onTriggered: {
-                    var scr = pickScreen()
-                    var w = Math.ceil(root.cardW() * root.scaleFactor)
-                    var x = Math.round(scr.x + scr.width / 2 + root.offsetX - w / 2)
-                    var y = Math.round(scr.y + root.topGap + root.offsetY)
-                    placeProc.command = ["hyprctl", "dispatch", "movewindowpixel",
-                                         "exact " + x + " " + y + ",title:^mediaosd$"]
-                    placeProc.running = true
-                }
+                onTriggered: root.moveWindow(root.focusedScreen())
             }
-            Process { id: placeProc }
 
             Item {
                 id: pinHost
@@ -1527,15 +1573,17 @@ Scope {
         id: da
         property var host: root
         property Item scene
+        property var grid
         property real pressX: 0; property real pressY: 0; property real startX: 0; property real startY: 0
 
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        cursorShape: host.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+        cursorShape: host.dragging || host.winDragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
 
         function finish() {
-            if (!host.dragging) return
+            if (!host.dragging && !host.winDragging) return
             host.dragging = false
+            host.winDragging = false
             host.saveState()
         }
 
@@ -1545,9 +1593,8 @@ Scope {
                 return
             }
             if (host.windowPinned) {
-                // The card lives in a real window now: let the compositor move that window.
-                var w = da.Window.window
-                if (w) w.startSystemMove()
+                var local = da.mapToItem(null, mouse.x, mouse.y)
+                host.startWindowDrag(local.x, local.y)
                 return
             }
             var p = da.mapToItem(da.scene, mouse.x, mouse.y)
@@ -1558,10 +1605,22 @@ Scope {
         onPositionChanged: mouse => {
             if (!host.dragging) return
             var p = da.mapToItem(da.scene, mouse.x, mouse.y)
-            host.setPosition(startX + (p.x - pressX), startY + (p.y - pressY))
+            var x = startX + (p.x - pressX), y = startY + (p.y - pressY)
+            if (da.grid) {
+                var w = da.width * host.scaleFactor, h = da.height * host.scaleFactor
+                var base = host.topGap + h / 2 - da.scene.height / 2
+                var s = da.grid.snap(x, base + y, w, h)
+                x = s.x
+                y = s.y - base
+            }
+            host.setPosition(x, y)
         }
         onReleased: finish()
         onCanceled: finish()
-        onDoubleClicked: mouse => { if (mouse.button === Qt.LeftButton) host.resetPos() }
+        onDoubleClicked: mouse => {
+            if (mouse.button !== Qt.LeftButton) return
+            host.resetPos()
+            if (host.windowPinned) host.moveWindow(host.focusedScreen())
+        }
     }
 }
