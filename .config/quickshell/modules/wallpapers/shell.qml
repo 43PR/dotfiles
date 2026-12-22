@@ -153,8 +153,7 @@ PanelWindow {
     // Not in the menu (yet)
     property int speed: 5000
     property color shadowColor: '#000000'
-    property real shadowX: 4
-    property real shadowY: 4
+    property int shadowSize: 5      // how far the shadow spreads outside the tile
 
     property string wallpaperPath: configs.wallpaper_path.replace("$HOME", Quickshell.env("HOME"))
     property string cachePath: configs.cache_path.replace("$HOME", Quickshell.env("HOME"))
@@ -963,24 +962,44 @@ PanelWindow {
                                      : laneStart + (list.laneCross - height) / 2
                     transform: Matrix4x4 { matrix: delegateItem.tiltMatrix }
 
-                    Image {
-                        id: shadowImage
-                        x: main.shadowX * main.uiW
-                        y: main.shadowY * main.ui
-                        width: parent.width
-                        height: parent.height
-                        source: img.source
-                        sourceSize.width: img.sourceSize.width
-                        sourceSize.height: img.sourceSize.height
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        cache: true
-                        smooth: true
+                    // Antialiasing for tilted tiles: draw into a texture with a transparent border
+                    Item {
+                        id: smoother
+                        // room for the shadow and the skew, so nothing gets cut off
+                        readonly property int pad: Math.ceil(main.shadowSize * 1.5 * main.ui
+                            + Math.abs(main.skewFactor) * Math.max(content.width, content.height)) + 2
+                        anchors.fill: parent
+                        anchors.margins: -pad
+                        layer.enabled: main.tiltAngle !== 0 || main.skewFactor !== 0
+                        layer.smooth: true
+
+                    Item {
+                        anchors.fill: parent
+                        anchors.margins: smoother.pad
+
+                    // Hollow rings around the tile, fading outwards (nothing is drawn behind the image)
+                    Item {
+                        id: shadow
+                        anchors.fill: parent
                         visible: main.shadowEnabled
-                        opacity: main.shadowOpacity
-                        layer.enabled: true
-                        layer.effect: MultiEffect { brightness: -1 }
                         transform: Shear { xFactor: main.vertical ? 0 : main.skewFactor; yFactor: main.vertical ? main.skewFactor : 0 }
+
+                        readonly property int ringWidth: Math.max(1, Math.round(main.ui))
+
+                        Repeater {
+                            model: main.shadowSize
+                            delegate: Rectangle {
+                                required property int index
+                                readonly property real strength: 1 - index / main.shadowSize
+
+                                anchors.fill: parent
+                                anchors.margins: -(index + 1) * shadow.ringWidth
+                                color: "transparent"
+                                border.width: shadow.ringWidth
+                                border.color: Qt.rgba(main.shadowColor.r, main.shadowColor.g, main.shadowColor.b,
+                                                      main.shadowOpacity * strength * strength)
+                            }
+                        }
                     }
 
                     Text {
@@ -1073,6 +1092,9 @@ PanelWindow {
                         border.color: "white"
                         transform: Shear { xFactor: main.vertical ? 0 : main.skewFactor; yFactor: main.vertical ? main.skewFactor : 0 }
                     }
+
+                    }   // end of tile body
+                    }   // end of smoother
 
                     MouseArea {
                         anchors.fill: parent

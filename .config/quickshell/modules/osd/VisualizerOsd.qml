@@ -67,6 +67,14 @@ Scope {
     property string vizColor: "accent2"
     property bool vizCustom: false       // use vizHex instead of the theme colour
     property string vizHex: "#ffffff"    // #RRGGBB
+    property bool dupOwnColor: false     // duplicate uses its own colour
+    property string dupColor: "accent"
+    property bool dupCustom: false       // use dupHex instead of the theme colour
+    property string dupHex: "#ff66aa"
+    property bool innerOwnColor: false   // ring inner bars use their own colour
+    property string innerColor: "accent"
+    property bool innerCustom: false     // use innerHex instead of the theme colour
+    property string innerHex: "#66ccff"
     property string bgColor: "bg"
     property string borderColor: "accent2"
 
@@ -181,6 +189,10 @@ Scope {
     }
     // theme colour, or the custom hex when it is switched on and valid
     readonly property color vizBase: (vizCustom && /^#[0-9a-fA-F]{6}$/.test(vizHex)) ? vizHex : themeColor(vizColor)
+    readonly property color dupBase: !dupOwnColor ? vizBase
+        : (dupCustom && /^#[0-9a-fA-F]{6}$/.test(dupHex)) ? dupHex : themeColor(dupColor)
+    readonly property color innerBase: !innerOwnColor ? vizBase
+        : (innerCustom && /^#[0-9a-fA-F]{6}$/.test(innerHex)) ? innerHex : themeColor(innerColor)
 
     // size of the upright box around a rotated card (used for grabbing and clamping)
     function boxW(w, h, deg) {
@@ -247,8 +259,8 @@ Scope {
         borderOpacity: { min: 0,  max: 100,  def: 0 },
         borderWidth:   { min: 0,  max: 4,    def: 1 }
     })
-    readonly property var boolKeys: ["mirror", "roundCaps", "ringInnerBars", "clickToHide", "onTop", "showOnStartup", "pinToWorkspace", "dupOn", "customWidth", "dupCustomWidth", "vizCustom"]
-    readonly property var colorKeys: ["vizColor", "bgColor", "borderColor"]
+    readonly property var boolKeys: ["mirror", "roundCaps", "ringInnerBars", "clickToHide", "onTop", "showOnStartup", "pinToWorkspace", "dupOn", "customWidth", "dupCustomWidth", "vizCustom", "dupOwnColor", "dupCustom", "innerOwnColor", "innerCustom"]
+    readonly property var colorKeys: ["vizColor", "bgColor", "borderColor", "dupColor", "innerColor"]
 
     FileView {
         id: stateFile
@@ -274,6 +286,8 @@ Scope {
                 })
                 if (typeof s.style === "string" && root.styleChoices.indexOf(s.style) >= 0) root.style = s.style
                 if (typeof s.vizHex === "string" && /^#[0-9a-fA-F]{6}$/.test(s.vizHex)) root.vizHex = s.vizHex
+                if (typeof s.dupHex === "string" && /^#[0-9a-fA-F]{6}$/.test(s.dupHex)) root.dupHex = s.dupHex
+                if (typeof s.innerHex === "string" && /^#[0-9a-fA-F]{6}$/.test(s.innerHex)) root.innerHex = s.innerHex
                 root.vizRotation = typeof s.vizRotation === "number" ? s.vizRotation : 0
                 root.dupRotation = typeof s.dupRotation === "number" ? s.dupRotation : 0
             } catch (e) {
@@ -540,9 +554,9 @@ Scope {
                         rotation: root.dupRotation
 
                         // repaint with the original, and when the card becomes visible
-                        readonly property string key: canvas.paintKey + "|" + dupCard.visible + "|" + width
+                        readonly property string key: canvas.paintKey + "|" + root.css(root.dupBase, root.vizOpacity / 100) + "|" + dupCard.visible + "|" + width
                         onKeyChanged: requestPaint()
-                        onPaint: canvas.paintInto(getContext("2d"), width, height)
+                        onPaint: canvas.paintInto(getContext("2d"), width, height, root.dupBase)
 
                         Connections {
                             target: root
@@ -799,6 +813,7 @@ Scope {
                             root.sensitivity, root.mirror, root.roundCaps, root.ringInner,
                             root.ringInnerBars, root.innerBarSize,
                             root.css(root.vizBase, root.vizOpacity / 100),
+                            root.css(root.innerBase, root.vizOpacity / 100),
                             width, height
                         ].join("|")
                         onPaintKeyChanged: requestPaint()
@@ -869,10 +884,10 @@ Scope {
                             }
                         }
 
-                        onPaint: paintInto(getContext("2d"), width, height)
+                        onPaint: paintInto(getContext("2d"), width, height, root.vizBase)
 
                         // draws the picture into any canvas context (the duplicate uses it too)
-                        function paintInto(ctx, width, height) {
+                        function paintInto(ctx, width, height, baseColor) {
                             ctx.clearRect(0, 0, width, height)
                             var n = root.barCount
                             if (n < 2 || width < 2 || height < 2) return
@@ -881,8 +896,9 @@ Scope {
                             var k = root.sensitivity / 100
                             var lv = root.levels
                             var round = root.roundCaps
-                            var base = root.vizBase
+                            var base = baseColor
                             var col = root.css(base, root.vizOpacity / 100)
+                            var innerCol = root.css(root.innerBase, root.vizOpacity / 100)
                             var fillCol = root.css(base, root.vizOpacity / 100 * root.fillOpacity / 100)
 
                             function lvl(i) { return Math.max(0, Math.min(1, (lv[i] || 0) / 100 * k)) }
@@ -973,6 +989,7 @@ Scope {
                                 root.traceClosed(ctx, outerPts)
                                 ctx.stroke()
                                 if (root.ringInnerBars) {
+                                    ctx.strokeStyle = innerCol
                                     ctx.beginPath()
                                     root.traceClosed(ctx, innerPts)
                                     ctx.stroke()
@@ -1009,6 +1026,7 @@ Scope {
                                     var bwi = Math.max(1, 2 * Math.PI * (baseIn - availIn) / n - root.barSpacing)
                                     var capI = round ? bwi / 2 : 0
                                     ctx.lineWidth = bwi
+                                    ctx.strokeStyle = innerCol
                                     ctx.beginPath()
                                     for (var q = 0; q < n; q++) {
                                         var tq = q / n

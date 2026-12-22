@@ -88,7 +88,9 @@ Item {
         lineWidth: 1, fillOpacity: 25,
         padding: 0, cardRadius: 24, vizOpacity: 70, bgOpacity: 0, borderOpacity: 0, borderWidth: 1,
         vizColor: "accent2", bgColor: "bg", borderColor: "accent2",
-        vizCustom: false, vizHex: "#ffffff"
+        vizCustom: false, vizHex: "#ffffff",
+        dupOwnColor: false, dupColor: "accent", dupCustom: false, dupHex: "#ff66aa",
+        innerOwnColor: false, innerColor: "accent", innerCustom: false, innerHex: "#66ccff"
     })
     readonly property var shotDefaults: ({
         uiScale: 85, osdWidth: 320, osdHeight: 70, radius: 20, thumbSize: 60, imageRadius: 20,
@@ -1031,6 +1033,46 @@ Item {
                             enabled: viz.val("vizCustom")
                             value: viz.val("vizHex")
                             onAccepted: v => viz.set("vizHex", v)
+                        }
+                    }
+                    Column {
+                        width: parent.width; spacing: 8
+                        visible: !page.isCollapsed("vizColors") && !page.vizIsRing && viz.val("dupOn")
+                        ToggleGrid { cols: 1; store: viz; specs: [{ k: "dupOwnColor", l: "SEPARATE DUPLICATE COLOR" }] }
+                        CycleChoice {
+                            width: parent.width
+                            label: "DUPLICATE"
+                            enabled: viz.val("dupOwnColor") && !viz.val("dupCustom")
+                            options: page.colorIds; labels: page.colorLabels
+                            current: viz.val("dupColor")
+                            onPicked: v => viz.set("dupColor", v)
+                        }
+                        ToggleGrid { cols: 1; store: viz; specs: [{ k: "dupCustom", l: "CUSTOM DUPLICATE COLOR (HEX)", dep: "dupOwnColor" }] }
+                        HexField {
+                            label: "DUPLICATE HEX COLOR"
+                            enabled: viz.val("dupOwnColor") && viz.val("dupCustom")
+                            value: viz.val("dupHex")
+                            onAccepted: v => viz.set("dupHex", v)
+                        }
+                    }
+                    Column {
+                        width: parent.width; spacing: 8
+                        visible: !page.isCollapsed("vizColors") && page.vizIsRing && viz.val("ringInnerBars")
+                        ToggleGrid { cols: 1; store: viz; specs: [{ k: "innerOwnColor", l: "SEPARATE INNER BARS COLOR" }] }
+                        CycleChoice {
+                            width: parent.width
+                            label: "INNER BARS"
+                            enabled: viz.val("innerOwnColor") && !viz.val("innerCustom")
+                            options: page.colorIds; labels: page.colorLabels
+                            current: viz.val("innerColor")
+                            onPicked: v => viz.set("innerColor", v)
+                        }
+                        ToggleGrid { cols: 1; store: viz; specs: [{ k: "innerCustom", l: "CUSTOM INNER BARS COLOR (HEX)", dep: "innerOwnColor" }] }
+                        HexField {
+                            label: "INNER BARS HEX COLOR"
+                            enabled: viz.val("innerOwnColor") && viz.val("innerCustom")
+                            value: viz.val("innerHex")
+                            onAccepted: v => viz.set("innerHex", v)
                         }
                     }
 
