@@ -68,7 +68,7 @@ Item {
         ["bar",     "BAR",       ["bar-state.json"]],
         ["side",    "SIDE PANEL", ["sidepanel-state.json"]],
         ["picker",  "WALLPAPER PICKER", []],                          // picker's settings.json: handled separately
-        ["widgets", "WIDGETS",   ["mediaosd-state.json", "clockosd-state.json", "visualizerosd-state.json", "lyricsosd-state.json", "widgets-quick-state.json"]],
+        ["widgets", "WIDGETS",   ["mediaosd-state.json", "clockosd-state.json", "dateosd-state.json", "weatherosd-state.json", "visualizerosd-state.json", "lyricsosd-state.json", "widgets-quick-state.json"]],
         ["power",   "POWER MENU", ["powermenu-state.json"]],
         ["launcher", "LAUNCHER", ["launcher-state.json"]]
     ]

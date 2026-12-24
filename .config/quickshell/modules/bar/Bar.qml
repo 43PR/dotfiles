@@ -191,7 +191,7 @@ Scope {
         Component.onCompleted: { sync(); playing = livePlaying; }
         Timer { id: hideTimer; interval: 4000; onTriggered: { mq.held = false; mq.player = null; mq.title = ""; } }
         readonly property string glyph: cfg.mediaIcon === "music" ? "\uec1b"
-                                        : playing ? "\uDB80\uDFE4" : "\uDB81\uDC0A"
+                                        : playing ? "\uead1" : "\ueb2c"
         readonly property string text: title
         readonly property int maxW: cfg.mediaMaxW          // from the slider
         readonly property bool scrollOn: cfg.mediaScroll   // from the toggle
@@ -1534,8 +1534,8 @@ Scope {
         readonly property real titleW: Math.min(mq.textW, mq.maxW)
         readonly property real totalW: glyphSpace + titleW
         TextMetrics { id: gMusic; text: "\uDB81\uDF5A"; font.family: Theme.iconFont; font.pixelSize: root.sz.mq }
-        TextMetrics { id: gPlay;  text: "\uDB81\uDC0A"; font.family: Theme.iconFont; font.pixelSize: root.sz.mq }
-        TextMetrics { id: gPause; text: "\uDB80\uDFE4"; font.family: Theme.iconFont; font.pixelSize: root.sz.mq }
+        TextMetrics { id: gPlay;  text: "\ueb2c"; font.family: Theme.iconFont; font.pixelSize: root.sz.mq }
+        TextMetrics { id: gPause; text: "\uead1"; font.family: Theme.iconFont; font.pixelSize: root.sz.mq }
         // fixed icon
         Item {
             id: iconBox

@@ -109,6 +109,19 @@ Item {
         dev.forget()
     }
 
+    // connected first, then most recently used, then paired, then by name
+    function sortDevices(list) {
+        function isConnected(d) {
+            return d.state === BluetoothDeviceState.Connected ? 1 : 0
+        }
+        return [...list].sort(function (a, b) {
+            return (isConnected(b) - isConnected(a))
+                || ((BluetoothState.lastUsed[b.address] || 0) - (BluetoothState.lastUsed[a.address] || 0))
+                || (BluetoothState.isPaired(b) - BluetoothState.isPaired(a))
+                || (a.name || a.address).localeCompare(b.name || b.address)
+        })
+    }
+
     function actionLabel(dev) {
         if (!dev) return ""
         if (dev.pairing) return "PAIRING..."
@@ -484,7 +497,11 @@ Item {
 
                 Repeater {
                     id: repeater
-                    model: (page.adapter && page.powered) ? page.adapter.devices : null
+                    model: ScriptModel {
+                        values: (page.adapter && page.powered)
+                            ? page.sortDevices(page.adapter.devices.values)
+                            : []
+                    }
 
                     delegate: Item {
                         id: card

@@ -19,6 +19,8 @@ ShellRoot {
     MediaOsd {}
     LyricsOsd {}
     ClockOsd {}
+    DateOsd {}
+    WeatherOsd {}
     VisualizerOsd {}
     SystemOsd {}
     SettingsWindow {}

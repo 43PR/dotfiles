@@ -65,15 +65,15 @@ Item {
         textCustom: false, textHex: "#ffffff"
     })
     readonly property var clockDefaults: ({
-        showSeconds: true, use24h: true, showAmPm: false, showDate: false, bold: false,
+        showSeconds: true, use24h: true, showAmPm: false, showDate: false, dateUpper: false, bold: false,
         clickToHide: false, onTop: false, showOnStartup: false, pinToWorkspace: false,
-        globalScale: 100,
+        globalScale: 80,
         hourSize: 56, minuteSize: 72, secondsSize: 56, dateSize: 18, letterSpacing: 0, lineSpacing: 4, padding: 20,
         cardRadius: 24, bgOpacity: 0, borderOpacity: 0, borderWidth: 1,
         dateFormat: "short", dateOrder: "md", fontFamily: "",
-        vertical: true, vertSpacing: -10, hourOpacity: 40, minuteOpacity: 60, secondsOpacity: 40, dateOpacity: 100,
+        vertical: true, vertSpacing: -10, hourOpacity: 60, minuteOpacity: 60, secondsOpacity: 60, dateOpacity: 100,
         bgColor: "bg", borderColor: "accent2", hourColor: "text", minuteColor: "text", secondsColor: "text", dateColor: "textDim",
-        clockGradient: false, gradStart: 0, gradEnd: 100, gradColorA: "white", gradColorB: "textDim"
+        clockGradient: true, gradStart: 0, gradEnd: 100, gradColorA: "textDim", gradColorB: "text"
     })
     readonly property var vizDefaults: ({
         style: "ring", vizRotation: 0, mirror: true, roundCaps: true,
@@ -92,6 +92,52 @@ Item {
         dupOwnColor: false, dupColor: "accent", dupCustom: false, dupHex: "#ff66aa",
         innerOwnColor: false, innerColor: "accent", innerCustom: false, innerHex: "#66ccff"
     })
+    readonly property var dateDefaults: ({
+        clickToHide: false, onTop: false, showOnStartup: false, pinToWorkspace: false,
+        globalScale: 80, cardW: 340, cardH: 240, cardRadius: 24, bgOpacity: 0, bgColor: "bg", fontFamily: "",
+        gradient: true, gradStart: 0, gradEnd: 100, gradColorA: "textDim", gradColorB: "text",
+        dayPad: true, dayBold: false, monBold: true, wdBold: false, wdShort: true, wdUpper: true, monShort: false, monUpper: true,
+        dayOn: true, daySize: 30,  dayX: 0, dayY: 41,  dayRot: 0, dayOp: 60,  daySpacing: 0, dayWeight: 700, dayColor: "text",
+        monOn: true, monSize: 40,  monX: 0, monY: 0,   monRot: 0, monOp: 60,  monSpacing: 4, monWeight: 700, monColor: "text",
+        wdOn: true,  wdSize: 30,   wdX: 0,  wdY: -41,  wdRot: 0,  wdOp: 60,   wdSpacing: 6,  wdWeight: 500,  wdColor: "textDim"
+    })
+    readonly property var dateColors: [
+        { k: "dayColor", l: "DAY NUMBER" }, { k: "monColor", l: "MONTH" }, { k: "wdColor", l: "WEEKDAY" }
+    ]
+    readonly property var dateGradColors: [
+        { k: "gradColorA", l: "COLOR A (TOP)", dep: "gradient" },
+        { k: "gradColorB", l: "COLOR B (BOTTOM)", dep: "gradient" }
+    ]
+    readonly property var dateGradSliders: [
+        { k: "gradStart", l: "START", min: 0, max: 100, step: 5, unit: "%", dep: "gradient" },
+        { k: "gradEnd", l: "END", min: 0, max: 100, step: 5, unit: "%", dep: "gradient" }
+    ]
+    readonly property var dateElements: [
+        { p: "day", l: "DAY NUMBER", extra: [{ k: "dayPad", l: "LEADING ZERO" }, { k: "dayBold", l: "BOLD" }] },
+        { p: "mon", l: "MONTH", extra: [{ k: "monShort", l: "SHORT" }, { k: "monUpper", l: "UPPERCASE" }, { k: "monBold", l: "BOLD" }] },
+        { p: "wd", l: "WEEKDAY", extra: [{ k: "wdShort", l: "SHORT" }, { k: "wdUpper", l: "UPPERCASE" }, { k: "wdBold", l: "BOLD" }] }
+    ]
+    function dateSpecs(p) {
+        const s = [
+            { k: p + "Size", l: p === "line" ? "LENGTH" : "SIZE", min: 8, max: 500, step: 1, unit: " px" },
+            { k: p + "X", l: "HORIZONTAL", min: -400, max: 400, step: 1, unit: " px" },
+            { k: p + "Y", l: "VERTICAL", min: -300, max: 300, step: 1, unit: " px" },
+            { k: p + "Rot", l: "ROTATION", min: -180, max: 180, step: 5, unit: "°" },
+            { k: p + "Op", l: "OPACITY", min: 0, max: 100, step: 5, unit: "%" }
+        ]
+        if (p !== "line") s.push(
+            { k: p + "Spacing", l: "LETTER SPACING", min: -10, max: 30, step: 1, unit: " px" },
+            { k: p + "Weight", l: "WEIGHT", min: 100, max: 900, step: 100, unit: "" })
+        return s
+    }
+    readonly property var dateCardSliders: [
+        { k: "globalScale", l: "SCALE", min: 30, max: 200, step: 5, unit: "%" },
+        { k: "cardW", l: "CARD WIDTH", min: 80, max: 900, step: 10, unit: " px" },
+        { k: "cardH", l: "CARD HEIGHT", min: 60, max: 600, step: 10, unit: " px" },
+        { k: "cardRadius", l: "CORNER RADIUS", min: 0, max: 80, step: 2, unit: " px" },
+        { k: "bgOpacity", l: "BACKGROUND", min: 0, max: 100, step: 5, unit: "%" }
+    ]
+
     readonly property var shotDefaults: ({
         uiScale: 85, osdWidth: 320, osdHeight: 70, radius: 20, thumbSize: 60, imageRadius: 20,
         textSize: 13, bgOpacity: 60, showMs: 2200, animMs: 150,
@@ -102,6 +148,90 @@ Item {
         radius: 12, showMs: 5000, animMs: 150,
         showIcon: true, showBody: false, borderWidth: 1, borderOpacity: 12, hoverPause: true
     })
+    // ---- shared layout lists ----
+    readonly property var uiWindowToggles: [
+        { k: "clickToHide", l: "CLICK TO HIDE" }, { k: "onTop", l: "ABOVE WINDOWS" },
+        { k: "showOnStartup", l: "SHOW ON STARTUP" }, { k: "pinToWorkspace", l: "PIN TO WORKSPACE" }
+    ]
+    function uiSlider(k, l, min, max, step, unit, dep) {
+        return { k: k, l: l, min: min, max: max, step: step, unit: unit, dep: dep }
+    }
+    function uiOpacity(k, l, dep) { return uiSlider(k, l, 0, 100, 5, "%", dep) }
+    readonly property var uiRadius: uiSlider("cardRadius", "CORNER RADIUS", 0, 80, 2, " px")
+    readonly property var uiBorder: uiSlider("borderWidth", "BORDER WIDTH", 0, 4, 1, " px")
+    readonly property var uiBorderOp: uiSlider("borderOpacity", "BORDER", 0, 100, 1, "%", "borderWidth")
+
+    // lyrics
+    readonly property var uiLyricsGeneral: [
+        { k: "clickToHide", l: "CLICK TO HIDE" }, { k: "onTop", l: "ABOVE WINDOWS" },
+        { k: "pinToWorkspace", l: "PIN TO WORKSPACE" }
+    ]
+    readonly property var uiLyricsContent: [
+        { k: "showTrackInfo", l: "TRACK INFO" }, { k: "showContext", l: "CONTEXT LINES" },
+        { k: "wordSync", l: "WORD BY WORD" }
+    ]
+    readonly property var uiLyricsContentSliders: [
+        uiSlider("prevRows", "PREVIOUS LINES", 0, 10, 1, "", "showContext"),
+        uiSlider("nextRows", "FOLLOWING LINES", 0, 10, 1, "", "showContext"),
+        uiSlider("wobble", "WORD WOBBLE", 0, 100, 5, "%", "wordSync")
+    ]
+    readonly property var uiLyricsLayout: [
+        uiSlider("cardWidth", "WIDTH", 200, 1400, 10, " px"),
+        uiSlider("textSize", "TEXT SIZE", 8, 48, 1, " px"),
+        uiSlider("bottomGap", "DISTANCE FROM BOTTOM", 0, 1000, 10, " px"),
+        uiRadius, uiBorder
+    ]
+    readonly property var uiLyricsOpacity: [
+        uiOpacity("bgOpacity", "BACKGROUND"), uiOpacity("dimOpacity", "CONTEXT LINES", "showContext"), uiBorderOp
+    ]
+
+    // clock
+    readonly property var uiClockContent: [
+        { k: "showSeconds", l: "SECONDS" }, { k: "use24h", l: "24 HOUR" },
+        { k: "showAmPm", l: "AM / PM" }, { k: "showDate", l: "DATE" },
+        { k: "dateUpper", l: "UPPERCASE DATE", dep: "showDate" }
+    ]
+    readonly property var uiClockLayoutToggles: [ { k: "vertical", l: "VERTICAL" }, { k: "bold", l: "BOLD" } ]
+    readonly property var uiClockLayout: [
+        uiSlider("hourSize", "HOUR SIZE", 24, 300, 2, " px"),
+        uiSlider("minuteSize", "MINUTES SIZE", 24, 300, 2, " px"),
+        uiSlider("secondsSize", "SECONDS / AM PM SIZE", 8, 300, 2, " px"),
+        uiSlider("dateSize", "DATE SIZE", 8, 80, 1, " px", "showDate"),
+        uiSlider("letterSpacing", "LETTER SPACING", 0, 20, 1, " px"),
+        uiSlider("lineSpacing", "DATE SPACING", 0, 40, 1, " px", "showDate"),
+        uiSlider("vertSpacing", "VERTICAL SPACING", -80, 40, 2, " px", "vertical"),
+        uiSlider("padding", "PADDING", 0, 80, 2, " px"),
+        uiRadius, uiBorder
+    ]
+    readonly property var uiClockOpacity: [
+        uiOpacity("hourOpacity", "HOUR"), uiOpacity("minuteOpacity", "MINUTES"),
+        uiOpacity("secondsOpacity", "SECONDS / AM PM"), uiOpacity("dateOpacity", "DATE", "showDate"),
+        uiOpacity("bgOpacity", "BACKGROUND"), uiBorderOp
+    ]
+
+    // date
+    readonly property var uiDateContent: [
+        { k: "dayOn", l: "DAY NUMBER" }, { k: "dayPad", l: "DAY LEADING ZERO", dep: "dayOn" },
+        { k: "monOn", l: "MONTH" }, { k: "monShort", l: "SHORT MONTH", dep: "monOn" },
+        { k: "wdOn", l: "WEEKDAY" }, { k: "wdShort", l: "SHORT WEEKDAY", dep: "wdOn" },
+        { k: "monUpper", l: "UPPERCASE MONTH", dep: "monOn" }, { k: "wdUpper", l: "UPPERCASE WEEKDAY", dep: "wdOn" }
+    ]
+    readonly property var uiDateLayout: [
+        uiSlider("cardW", "CARD WIDTH", 80, 900, 10, " px"),
+        uiSlider("cardH", "CARD HEIGHT", 60, 600, 10, " px"),
+        uiRadius
+    ]
+    readonly property var uiDateOpacity: [
+        uiOpacity("dayOp", "DAY NUMBER", "dayOn"), uiOpacity("monOp", "MONTH", "monOn"),
+        uiOpacity("wdOp", "WEEKDAY", "wdOn"), uiOpacity("bgOpacity", "BACKGROUND")
+    ]
+
+    // visualizer
+    readonly property var uiVizGeneral: [
+        uiSlider("sensitivity", "SENSITIVITY", 20, 300, 10, "%"),
+        uiSlider("barFps", "FRAME RATE", 5, 144, 5, " fps")
+    ]
+    readonly property var uiVizShape: [ uiSlider("padding", "PADDING", 0, 80, 2, " px"), uiRadius, uiBorder ]
     readonly property var colorIds: ["text", "textDim", "accent", "accent2", "bg", "black", "white"]
     readonly property var colorLabels: ({ text: "TEXT", textDim: "DIM TEXT", accent: "ACCENT", accent2: "ACCENT 2", bg: "BACKGROUND", black: "BLACK", white: "WHITE" })
 
@@ -208,33 +338,43 @@ Item {
         { k: "textColor", l: "LYRICS TEXT" }, { k: "dimColor", l: "TRACK INFO", dep: "showTrackInfo" }
     ]
     readonly property var clockToggles: [
-        { k: "showSeconds", l: "SECONDS" }, { k: "use24h", l: "24 HOUR" },
-        { k: "showAmPm", l: "AM / PM" }, { k: "showDate", l: "DATE" },
-        { k: "bold", l: "BOLD" }, { k: "clickToHide", l: "CLICK TO HIDE" },
-        { k: "showOnStartup", l: "SHOW ON STARTUP" },
-        { k: "vertical", l: "VERTICAL" },
-        { k: "pinToWorkspace", l: "PIN TO WORKSPACE" }
+        { k: "clickToHide", l: "CLICK TO HIDE" }, { k: "onTop", l: "ABOVE WINDOWS" },
+        { k: "showOnStartup", l: "SHOW ON STARTUP" }, { k: "pinToWorkspace", l: "PIN TO WORKSPACE" },
+        { k: "vertical", l: "VERTICAL" }, { k: "use24h", l: "24 HOUR" },
+        { k: "bold", l: "BOLD" }
     ]
-    readonly property var clockSliders: [
+    readonly property var clockCardSliders: [
         { k: "globalScale", l: "SCALE", min: 30, max: 200, step: 5, unit: "%" },
-        { k: "hourSize", l: "HOUR SIZE", min: 24, max: 300, step: 2, unit: " px" },
-        { k: "minuteSize", l: "MINUTES SIZE", min: 24, max: 300, step: 2, unit: " px" },
-        { k: "secondsSize", l: "SECONDS / AM PM SIZE", min: 8, max: 300, step: 2, unit: " px" },
-        { k: "dateSize", l: "DATE SIZE", min: 8, max: 80, step: 1, unit: " px", dep: "showDate" },
-        { k: "letterSpacing", l: "LETTER SPACING", min: 0, max: 20, step: 1, unit: " px" },
-        { k: "lineSpacing", l: "DATE SPACING", min: 0, max: 40, step: 1, unit: " px", dep: "showDate" },
-        { k: "vertSpacing", l: "VERTICAL SPACING", min: -80, max: 40, step: 2, unit: " px", dep: "vertical" },
         { k: "padding", l: "PADDING", min: 0, max: 80, step: 2, unit: " px" },
+        { k: "letterSpacing", l: "LETTER SPACING", min: 0, max: 20, step: 1, unit: " px" },
+        { k: "vertSpacing", l: "VERTICAL SPACING", min: -80, max: 40, step: 2, unit: " px", dep: "vertical" },
         { k: "cardRadius", l: "CORNER RADIUS", min: 0, max: 80, step: 2, unit: " px" },
-        { k: "borderWidth", l: "BORDER WIDTH", min: 0, max: 4, step: 1, unit: " px" }
-    ]
-    readonly property var clockOpacitySliders: [
-        { k: "hourOpacity", l: "HOUR", min: 0, max: 100, step: 5, unit: "%" },
-        { k: "minuteOpacity", l: "MINUTES", min: 0, max: 100, step: 5, unit: "%" },
-        { k: "secondsOpacity", l: "SECONDS / AM PM", min: 0, max: 100, step: 5, unit: "%" },
-        { k: "dateOpacity", l: "DATE", min: 0, max: 100, step: 5, unit: "%", dep: "showDate" },
         { k: "bgOpacity", l: "BACKGROUND", min: 0, max: 100, step: 5, unit: "%" },
-        { k: "borderOpacity", l: "BORDER", min: 0, max: 100, step: 1, unit: "%", dep: "borderWidth" }
+        { k: "borderWidth", l: "BORDER WIDTH", min: 0, max: 4, step: 1, unit: " px" },
+        { k: "borderOpacity", l: "BORDER OPACITY", min: 0, max: 100, step: 1, unit: "%", dep: "borderWidth" }
+    ]
+    readonly property var clockElements: [
+        { p: "hour", l: "HOUR", toggles: [], sliders: [
+            { k: "hourSize", l: "SIZE", min: 24, max: 300, step: 2, unit: " px" },
+            { k: "hourOpacity", l: "OPACITY", min: 0, max: 100, step: 5, unit: "%" }
+        ] },
+        { p: "minute", l: "MINUTES", toggles: [], sliders: [
+            { k: "minuteSize", l: "SIZE", min: 24, max: 300, step: 2, unit: " px" },
+            { k: "minuteOpacity", l: "OPACITY", min: 0, max: 100, step: 5, unit: "%" }
+        ] },
+        { p: "seconds", l: "SECONDS / AM PM",
+          toggles: [{ k: "showSeconds", l: "SECONDS" }, { k: "showAmPm", l: "AM / PM" }],
+          sliders: [
+            { k: "secondsSize", l: "SIZE", min: 8, max: 300, step: 2, unit: " px" },
+            { k: "secondsOpacity", l: "OPACITY", min: 0, max: 100, step: 5, unit: "%" }
+        ] },
+        { p: "date", l: "DATE",
+          toggles: [{ k: "showDate", l: "SHOW" }, { k: "dateUpper", l: "UPPERCASE", dep: "showDate" }],
+          sliders: [
+            { k: "dateSize", l: "SIZE", min: 8, max: 80, step: 1, unit: " px", dep: "showDate" },
+            { k: "dateOpacity", l: "OPACITY", min: 0, max: 100, step: 5, unit: "%", dep: "showDate" },
+            { k: "lineSpacing", l: "DATE SPACING", min: 0, max: 40, step: 1, unit: " px", dep: "showDate" }
+        ] }
     ]
     readonly property var clockColors: [
         { k: "bgColor", l: "BACKGROUND" }, { k: "borderColor", l: "BORDER", dep: "borderWidth" },
@@ -437,10 +577,10 @@ Item {
     // !! settings.json, reactive.sh and commands.sh in it)
     readonly property string pickerDir: Quickshell.env("HOME") + "/.config/quickshell/modules/wallpapers"
 
-    readonly property var quickDefaults: ({ clock: true, visualizer: true, lyrics: true, reactive: true })
+    readonly property var quickDefaults: ({ clock: true, date: true, visualizer: true, lyrics: true, reactive: true, weather: true})
     // persisted in state/widgets-quick-state.json so it survives page navigation
     readonly property var quickSel: ({
-        clock: quick.val("clock"), visualizer: quick.val("visualizer"),
+        clock: quick.val("clock"), date: quick.val("date"), visualizer: quick.val("visualizer"), weather: quick.val("weather"),
         lyrics: quick.val("lyrics"), reactive: quick.val("reactive")
     })
     function quickSelect(t, on) { quick.set(t, on) }
@@ -489,11 +629,41 @@ Item {
     }
 
     function quickToggle() {
-        const targets = ["clock", "visualizer", "lyrics"]
+        const targets = ["clock", "date", "visualizer", "lyrics", "weather"]
         for (let i = 0; i < targets.length; i++)
             if (quickSel[targets[i]])
                 Quickshell.execDetached(["qs", "ipc", "call", targets[i], "toggle"])
         if (quickSel.reactive) toggleReactive()
+    }
+    readonly property var weatherDefaults: ({
+        clickToHide: false, onTop: false, showOnStartup: false, pinToWorkspace: false,
+        globalScale: 75, cardW: 340, cardH: 280, cardRadius: 24, bgOpacity: 0, bgColor: "bg", fontFamily: "",
+        gradient: true, gradStart: 0, gradEnd: 100, gradColorA: "textDim", gradColorB: "text",
+        forecastDays: 5, alignLeft: true, infoShort: true,
+        iconOn: true,  iconSize: 64, iconX: -62, iconY: -74, iconRot: 0, iconOp: 70, iconSpacing: 0, iconWeight: 400, iconColor: "text",
+        tempOn: true,  tempSize: 64, tempX: 48,  tempY: -74, tempRot: 0, tempOp: 70, tempSpacing: 0, tempWeight: 500, tempColor: "text",
+        condOn: false, condSize: 20, condX: 0,   condY: -18, condRot: 0, condOp: 70, condSpacing: 2, condWeight: 600, condColor: "text",
+        cityOn: false, citySize: 13, cityX: 0,   cityY: 8,   cityRot: 0, cityOp: 60, citySpacing: 3, cityWeight: 500, cityColor: "textDim",
+        infoOn: true,  infoSize: 16, infoX: 0,   infoY: 40,  infoRot: 0, infoOp: 60, infoSpacing: 0, infoWeight: 500, infoColor: "textDim",
+        daysOn: false, daysSize: 13, daysX: 0,   daysY: 96,  daysRot: 0, daysOp: 70, daysSpacing: 0, daysWeight: 600, daysColor: "text"
+    })
+    readonly property var weatherElements: [
+        { p: "icon", l: "ICON" }, { p: "temp", l: "TEMPERATURE" }, { p: "cond", l: "CONDITION" },
+        { p: "city", l: "CITY" }, { p: "info", l: "DETAILS" }, { p: "days", l: "FORECAST" }
+    ]
+    Store { id: weather; path: page.stateDir + "/weatherosd-state.json"; defaults: page.weatherDefaults }
+    property bool weatherPreviewOn: false
+    function toggleWeatherPreview() {
+        weatherPreviewOn = !weatherPreviewOn
+        Quickshell.execDetached(weatherPreviewOn ? ["qs", "ipc", "call", "weather", "preview", "weather"]
+                                                 : ["qs", "ipc", "call", "weather", "previewOff"])
+    }
+    Store { id: dateW; path: page.stateDir + "/dateosd-state.json"; defaults: page.dateDefaults }
+    property bool datePreviewOn: false
+    function toggleDatePreview() {
+        datePreviewOn = !datePreviewOn
+        Quickshell.execDetached(datePreviewOn ? ["qs", "ipc", "call", "date", "preview", "date"]
+                                              : ["qs", "ipc", "call", "date", "previewOff"])
     }
     function stopPreview() {
         if (previewing === "") return
@@ -520,11 +690,12 @@ Item {
         previewing = id
         Quickshell.execDetached(["qs", "ipc", "call", target, "preview", kind])
     }
-    onVisibleChanged: if (!visible) { stopPreview(); setNotifPinned(false) }
-    Component.onDestruction: { stopPreview(); setNotifPinned(false) }
+    onVisibleChanged: if (!visible) { stopPreview(); if (notifPinned) setNotifPinned(false) }
+    Component.onDestruction: { stopPreview(); if (notifPinned) setNotifPinned(false) }
     // ---- shared kit (SettingsKit.qml) ----
-    SettingsKit.FoldState { id: foldState; file: "widgets-page-ui.json" }
-    function isCollapsed(k) { return foldState.isCollapsed(k) }
+    // the saved flag means "opened by the user", so anything never touched stays closed
+    SettingsKit.FoldState { id: foldState; file: "widgets-page-open.json" }
+    function isCollapsed(k) { return !foldState.isCollapsed(k) }
     function toggleSection(k) { foldState.toggle(k) }
 
     // ------------------------------------------------------------------
@@ -598,7 +769,20 @@ Item {
     component SmallButton: SettingsKit.SmallButton {}
     component ToggleRow: SettingsKit.ToggleRow {}
     component CycleChoice: SettingsKit.CycleChoice {}
-
+    component SettingGroup: Column {
+        id: sg
+        property string title: ""
+        property string key: ""
+        default property alias content: body.data
+        width: parent.width; spacing: 8
+        Divider {}
+        SubHeader { title: sg.title; key: sg.key }
+        Column {
+            id: body
+            width: parent.width; spacing: 8
+            visible: !page.isCollapsed(sg.key)
+        }
+    }
     component BarSlider: ValueSlider {
         onEditFinished: page.searchFocusReleased()
         onEscapePressed: page.closeRequested()
@@ -673,8 +857,10 @@ Item {
             delegate: ToggleRow {
                 required property var modelData
                 label: modelData.l
-                checked: tgr.store.val(modelData.k)
-                enabled: !modelData.dep || tgr.store.val(modelData.dep)
+                checked: !!tgr.store.val(modelData.k)
+                enabled: !modelData.dep || !!tgr.store.val(modelData.dep)
+                Component.onCompleted: if (tgr.store.defaults[modelData.k] === undefined)
+                    console.warn("missing default for toggle:", modelData.k)
                 onToggled: v => tgr.store.set(modelData.k, v)
             }
         }
@@ -731,8 +917,8 @@ Item {
                 SmallButton {
                     width: parent.width
                     label: "⏻ TOGGLE SELECTED WIDGETS"
-                    buttonEnabled: page.quickSel.clock || page.quickSel.visualizer
-                                   || page.quickSel.lyrics || page.quickSel.reactive
+                    buttonEnabled: page.quickSel.clock || page.quickSel.date || page.quickSel.visualizer
+                                   || page.quickSel.lyrics || page.quickSel.weather || page.quickSel.reactive 
                     onClicked: page.quickToggle()
                 }
                 Cols {
@@ -743,6 +929,11 @@ Item {
                         onToggled: v => page.quickSelect("clock", v)
                     }
                     ToggleRow {
+                        label: "DATE"
+                        checked: page.quickSel.date
+                        onToggled: v => page.quickSelect("date", v)
+                    }
+                    ToggleRow {
                         label: "VISUALIZER"
                         checked: page.quickSel.visualizer
                         onToggled: v => page.quickSelect("visualizer", v)
@@ -751,6 +942,11 @@ Item {
                         label: "LYRICS"
                         checked: page.quickSel.lyrics
                         onToggled: v => page.quickSelect("lyrics", v)
+                    }
+                    ToggleRow {
+                        label: "WEATHER"
+                        checked: page.quickSel.weather
+                        onToggled: v => page.quickSelect("weather", v)
                     }
                     ToggleRow {
                         label: "AUDIO REACTIVE WALLPAPER"
@@ -772,8 +968,6 @@ Item {
                         current: page.mediaPreviewOn
                         onClicked: page.togglePreview("mediaosd", "media")
                     }
-
-                    Note { text: "Pops up on track change (and optionally on volume change). Drag it to move it, right-click for live-preview settings." }
 
                     SubHeader { title: "GENERAL"; key: "mediaGeneral" }
                     Column {
@@ -831,9 +1025,7 @@ Item {
 
             // ---------------- LYRICS ----------------
             Section {
-                id: secLyrics
-                title: "LYRICS"; key: "lyrics" 
-
+                title: "LYRICS"; key: "lyrics"
                 Card {
                     SmallButton {
                         width: parent.width
@@ -841,41 +1033,40 @@ Item {
                         current: page.lyricsPreviewOn
                         onClicked: page.togglePreview("lyrics", "lyrics")
                     }
-
-                    Note { text: "Shows the current lyric line, synced to the playing track. Lyrics come from lrclib.net (needs curl and a network connection); tracks it doesn't have show 'No synced lyrics found'." }
-
-                    GroupLabel { text: "CONTENT" }
-                    ToggleGrid { store: lyrics; specs: page.lyricsToggles }
-                    CycleChoice {
-                        width: parent.width
-                        label: "LYRICS FONT"
-                        options: page.clockFontOptions
-                        labels: page.clockFontLabels
-                        current: lyrics.val("fontFamily")
-                        onPicked: v => lyrics.set("fontFamily", v)
+                    SettingGroup {
+                        title: "GENERAL"; key: "lyricsGeneral"
+                        ToggleGrid { store: lyrics; specs: page.uiLyricsGeneral }
+                        BarSlider {
+                            width: parent.width
+                            label: "FADE LENGTH"
+                            from: 0; to: 1000; step: 25; unit: " ms"
+                            value: lyrics.val("animMs")
+                            defaultValue: page.lyricsDefaults["animMs"]
+                            onMoved: v => lyrics.set("animMs", v)
+                        }
                     }
-
-                    Divider {}
-                    GroupLabel { text: "SIZE & OPACITY" }
-                    SliderGrid { store: lyrics; specs: page.lyricsSliders }
-
-                    Divider {}
-                    GroupLabel { text: "ANIMATION" }
-                    BarSlider {
-                        width: parent.width
-                        label: "FADE LENGTH"
-                        from: 0; to: 1000; step: 25; unit: " ms"
-                        value: lyrics.val("animMs")
-                        defaultValue: page.lyricsDefaults["animMs"]
-                        onMoved: v => lyrics.set("animMs", v)
+                    SettingGroup {
+                        title: "CONTENT"; key: "lyricsContent"
+                        ToggleGrid { store: lyrics; specs: page.uiLyricsContent }
+                        SliderGrid { store: lyrics; specs: page.uiLyricsContentSliders }
                     }
-
-                    Divider {}
-                    SubHeader { title: "COLORS"; key: "lyricsColors" }
-                    ColorGrid { visible: !page.isCollapsed("lyricsColors"); store: lyrics; specs: page.lyricsColors }
-                    Column {
-                        width: parent.width; spacing: 8
-                        visible: !page.isCollapsed("lyricsColors")
+                    SettingGroup {
+                        title: "LAYOUT"; key: "lyricsLayout"
+                        CycleChoice {
+                            width: parent.width; label: "FONT"
+                            options: page.clockFontOptions; labels: page.clockFontLabels
+                            current: lyrics.val("fontFamily")
+                            onPicked: v => lyrics.set("fontFamily", v)
+                        }
+                        SliderGrid { store: lyrics; specs: page.uiLyricsLayout }
+                    }
+                    SettingGroup {
+                        title: "OPACITY"; key: "lyricsOpacity"
+                        SliderGrid { store: lyrics; specs: page.uiLyricsOpacity }
+                    }
+                    SettingGroup {
+                        title: "COLORS"; key: "lyricsColors"
+                        ColorGrid { store: lyrics; specs: page.lyricsColors }
                         ToggleGrid { cols: 1; store: lyrics; specs: [{ k: "textCustom", l: "CUSTOM LYRICS COLOR (HEX)" }] }
                         HexField {
                             label: "HEX COLOR"
@@ -900,11 +1091,10 @@ Item {
                     }
                 }
             }
+
             // ---------------- CLOCK ----------------
             Section {
-                id: secClock
-                title: "CLOCK"; key: "clock" 
-
+                title: "CLOCK"; key: "clock"
                 Card {
                     SmallButton {
                         width: parent.width
@@ -912,55 +1102,49 @@ Item {
                         current: page.clockPreviewOn
                         onClicked: page.togglePreview("clock", "clock")
                     }
-
-                    Note { text: "A simple clock card. Drag it to move it, right-click for these settings. Toggle it with: qs ipc call clock toggle" }
-
-                    GroupLabel { text: "CONTENT" }
-                    ToggleGrid { store: clock; specs: page.clockToggles }
-                    CycleChoice {
-                        width: parent.width
-                        label: "DATE FORMAT"
-                        enabled: clock.val("showDate")
-                        options: ["long", "short", "numeric"]
-                        labels: ({ long: "LONG", short: "SHORT", numeric: "NUMERIC" })
-                        current: clock.val("dateFormat")
-                        onPicked: v => clock.set("dateFormat", v)
+                    SettingGroup {
+                        title: "GENERAL"; key: "clockGeneral"
+                        ToggleGrid { store: clock; specs: page.uiWindowToggles }
+                        SliderGrid { store: clock; specs: [page.uiSlider("globalScale", "SCALE", 30, 200, 5, "%")] }
                     }
-                    CycleChoice {
-                        width: parent.width
-                        label: "DATE ORDER"
-                        enabled: clock.val("showDate")
-                        options: ["dm", "md"]
-                        labels: ({ dm: "DAY / MONTH", md: "MONTH / DAY" })
-                        current: clock.val("dateOrder")
-                        onPicked: v => clock.set("dateOrder", v)
+                    SettingGroup {
+                        title: "CONTENT"; key: "clockContent"
+                        ToggleGrid { store: clock; specs: page.uiClockContent }
+                        CycleChoice {
+                            width: parent.width; label: "DATE FORMAT"
+                            enabled: clock.val("showDate")
+                            options: ["long", "short", "numeric"]
+                            labels: ({ long: "LONG", short: "SHORT", numeric: "NUMERIC" })
+                            current: clock.val("dateFormat")
+                            onPicked: v => clock.set("dateFormat", v)
+                        }
+                        CycleChoice {
+                            width: parent.width; label: "DATE ORDER"
+                            enabled: clock.val("showDate")
+                            options: ["dm", "md"]
+                            labels: ({ dm: "DAY / MONTH", md: "MONTH / DAY" })
+                            current: clock.val("dateOrder")
+                            onPicked: v => clock.set("dateOrder", v)
+                        }
                     }
-                    CycleChoice {
-                        width: parent.width
-                        label: "CLOCK FONT"
-                        options: page.clockFontOptions
-                        labels: page.clockFontLabels
-                        current: clock.val("fontFamily")
-                        onPicked: v => clock.set("fontFamily", v)
+                    SettingGroup {
+                        title: "LAYOUT"; key: "clockLayout"
+                        ToggleGrid { store: clock; specs: page.uiClockLayoutToggles }
+                        CycleChoice {
+                            width: parent.width; label: "FONT"
+                            options: page.clockFontOptions; labels: page.clockFontLabels
+                            current: clock.val("fontFamily")
+                            onPicked: v => clock.set("fontFamily", v)
+                        }
+                        SliderGrid { store: clock; specs: page.uiClockLayout }
                     }
-
-                    Divider {}
-                    GroupLabel { text: "SIZE & OPACITY" }
-                    SliderGrid { store: clock; specs: page.clockSliders }
-
-                    Divider {}
-                    SubHeader { title: "OPACITY"; key: "clockOpacity" }
-                    SliderGrid { visible: !page.isCollapsed("clockOpacity"); store: clock; specs: page.clockOpacitySliders }
-
-                    Divider {}
-                    SubHeader { title: "COLORS"; key: "clockColors" }
-                    ColorGrid { visible: !page.isCollapsed("clockColors"); store: clock; specs: page.clockColors }
-
-                    Divider {}
-                    SubHeader { title: "GRADIENT"; key: "clockGrad" }
-                    Column {
-                        width: parent.width; spacing: 8
-                        visible: !page.isCollapsed("clockGrad")
+                    SettingGroup {
+                        title: "OPACITY"; key: "clockOpacity"
+                        SliderGrid { store: clock; specs: page.uiClockOpacity }
+                    }
+                    SettingGroup {
+                        title: "COLORS"; key: "clockColors"
+                        ColorGrid { store: clock; specs: page.clockColors }
                         ToggleGrid { cols: 1; store: clock; specs: page.clockGradToggles }
                         ColorGrid { store: clock; specs: page.clockGradColors }
                         SliderGrid { store: clock; specs: page.clockGradSliders }
@@ -981,11 +1165,160 @@ Item {
                     }
                 }
             }
+
+            // ---------------- DATE ----------------
+            Section {
+                title: "DATE"; key: "datewidget"
+                Card {
+                    SmallButton {
+                        width: parent.width
+                        label: page.datePreviewOn ? "■ STOP PREVIEW" : "▶ PREVIEW"
+                        current: page.datePreviewOn
+                        onClicked: page.toggleDatePreview()
+                    }
+                    SettingGroup {
+                        title: "GENERAL"; key: "dateGeneral"
+                        ToggleGrid { store: dateW; specs: page.uiWindowToggles }
+                        SliderGrid { store: dateW; specs: [page.uiSlider("globalScale", "SCALE", 30, 200, 5, "%")] }
+                    }
+                    SettingGroup {
+                        title: "CONTENT"; key: "dateContent"
+                        ToggleGrid { store: dateW; specs: page.uiDateContent }
+                    }
+                    SettingGroup {
+                        title: "LAYOUT"; key: "dateLayout"
+                        CycleChoice {
+                            width: parent.width; label: "FONT"
+                            options: page.clockFontOptions; labels: page.clockFontLabels
+                            current: dateW.val("fontFamily")
+                            onPicked: v => dateW.set("fontFamily", v)
+                        }
+                        SliderGrid { store: dateW; specs: page.uiDateLayout }
+                    }
+                    Repeater {
+                        model: page.dateElements
+                        delegate: SettingGroup {
+                            id: elBox
+                            required property var modelData
+                            title: modelData.l; key: "date_" + modelData.p
+                            ToggleGrid { store: dateW; specs: [{ k: elBox.modelData.p + "Bold", l: "BOLD" }] }
+                            SliderGrid {
+                                store: dateW
+                                specs: page.dateSpecs(elBox.modelData.p).filter(s => s.k !== elBox.modelData.p + "Op")
+                            }
+                        }
+                    }
+                    SettingGroup {
+                        title: "OPACITY"; key: "dateOpacityGroup"
+                        SliderGrid { store: dateW; specs: page.uiDateOpacity }
+                    }
+                    SettingGroup {
+                        title: "COLORS"; key: "dateColors"
+                        ColorGrid { store: dateW; specs: page.dateColors }
+                        ToggleGrid { cols: 1; store: dateW; specs: [{ k: "gradient", l: "GRADIENT" }] }
+                        ColorGrid { store: dateW; specs: page.dateGradColors }
+                        SliderGrid { store: dateW; specs: page.dateGradSliders }
+                    }
+
+                    Divider {}
+                    Cols {
+                        cols: 2
+                        SmallButton {
+                            width: parent.cellWidth; label: "RESET POSITION"
+                            onClicked: dateW.setMany({ offsetX: 0, offsetY: 0 })
+                        }
+                        SmallButton {
+                            width: parent.cellWidth; label: "RESET ALL"
+                            buttonEnabled: dateW.modified
+                            onClicked: dateW.resetAll()
+                        }
+                    }
+                }
+            }
+            // ---------------- WEATHER ----------------
+            Section {
+                title: "WEATHER"; key: "weatherwidget"
+                Card {
+                    SmallButton {
+                        width: parent.width
+                        label: page.weatherPreviewOn ? "■ STOP PREVIEW" : "▶ PREVIEW"
+                        current: page.weatherPreviewOn
+                        onClicked: page.toggleWeatherPreview()
+                    }
+                    Note { text: "A weather card (needs curl). Toggle it with: qs ipc call weather toggle" }
+
+                    SettingGroup {
+                        title: "GENERAL"; key: "weatherGeneral"
+                        ToggleGrid { store: weather; specs: page.uiWindowToggles }
+                        SliderGrid { store: weather; specs: [page.uiSlider("globalScale", "SCALE", 30, 200, 5, "%")] }
+                    }
+                    SettingGroup {
+                        title: "CONTENT"; key: "weatherContent"
+                        ToggleGrid { store: weather; specs: page.weatherElements.map(e => ({ k: e.p + "On", l: e.l })) }
+                        ToggleGrid { store: weather; specs: [{ k: "infoShort", l: "SHORT DETAILS", dep: "infoOn" }] }
+                        SliderGrid { store: weather; specs: [page.uiSlider("forecastDays", "FORECAST DAYS", 1, 7, 1, "", "daysOn")] }
+                    }
+                    SettingGroup {
+                        title: "LAYOUT"; key: "weatherLayout"
+                        ToggleGrid { store: weather; specs: [{ k: "alignLeft", l: "ALIGN LEFT" }] }
+                        CycleChoice {
+                            width: parent.width; label: "FONT"
+                            options: page.clockFontOptions; labels: page.clockFontLabels
+                            current: weather.val("fontFamily")
+                            onPicked: v => weather.set("fontFamily", v)
+                        }
+                        SliderGrid { store: weather; specs: page.uiDateLayout }
+                    }
+                    Repeater {
+                        model: page.weatherElements
+                        delegate: SettingGroup {
+                            id: wxBox
+                            required property var modelData
+                            title: modelData.l; key: "weather_" + modelData.p
+                            SliderGrid {
+                                store: weather
+                                specs: page.dateSpecs(wxBox.modelData.p).filter(s => {
+                                    const n = s.k.slice(wxBox.modelData.p.length)
+                                    if (n === "Op") return false
+                                    return wxBox.modelData.p !== "icon" || (n !== "Spacing" && n !== "Weight")
+                                })
+                            }
+                        }
+                    }
+                    SettingGroup {
+                        title: "OPACITY"; key: "weatherOpacity"
+                        SliderGrid {
+                            store: weather
+                            specs: page.weatherElements.map(e => page.uiOpacity(e.p + "Op", e.l, e.p + "On"))
+                                   .concat([page.uiOpacity("bgOpacity", "BACKGROUND")])
+                        }
+                    }
+                    SettingGroup {
+                        title: "COLORS"; key: "weatherColors"
+                        ColorGrid { store: weather; specs: page.weatherElements.map(e => ({ k: e.p + "Color", l: e.l })) }
+                        ToggleGrid { cols: 1; store: weather; specs: [{ k: "gradient", l: "GRADIENT" }] }
+                        ColorGrid { store: weather; specs: page.dateGradColors }
+                        SliderGrid { store: weather; specs: page.dateGradSliders }
+                    }
+
+                    Divider {}
+                    Cols {
+                        cols: 2
+                        SmallButton {
+                            width: parent.cellWidth; label: "RESET POSITION"
+                            onClicked: weather.setMany({ offsetX: 0, offsetY: 0 })
+                        }
+                        SmallButton {
+                            width: parent.cellWidth; label: "RESET ALL"
+                            buttonEnabled: weather.modified
+                            onClicked: weather.resetAll()
+                        }
+                    }
+                }
+            }
             // ---------------- VISUALIZER ----------------
             Section {
-                id: secViz
-                title: "VISUALIZER"; key: "visualizer" 
-
+                title: "VISUALIZER"; key: "visualizer"
                 Card {
                     SmallButton {
                         width: parent.width
@@ -993,40 +1326,52 @@ Item {
                         current: page.vizPreviewOn
                         onClicked: page.togglePreview("visualizer", "viz")
                     }
-
-                    Note { text: "Audio visualizer (needs cava). Drag it to move it, right-click for these settings. Toggle it with: qs ipc call visualizer toggle" }
-
-                    GroupLabel { text: "STYLE" }
-                    CycleChoice {
-                        width: parent.width
-                        label: "STYLE"
-                        options: ["bars", "wave", "ring", "ringwave"]
-                        labels: ({ bars: "BARS", wave: "WAVE", ring: "RING", ringwave: "RADIAL" })
-                        current: viz.val("style")
-                        onPicked: v => viz.set("style", v)
+                    SettingGroup {
+                        title: "GENERAL"; key: "vizGeneral"
+                        ToggleGrid { store: viz; specs: page.uiWindowToggles }
+                        SliderGrid { store: viz; specs: page.uiVizGeneral }
                     }
-                    ToggleGrid { store: viz; specs: page.vizToggles }
-
-                    Divider {}
-                    GroupLabel { text: "SIZE & SHAPE" }
-                    SliderGrid { visible: !page.vizIsRing; store: viz; specs: page.vizRectSliders }
-                    ToggleGrid { visible: !page.vizIsRing; store: viz; specs: page.vizDupToggles }
-                    ToggleGrid { visible: page.vizIsRing; store: viz; specs: page.vizRingToggles }
-                    SliderGrid { visible: page.vizIsRing; store: viz; specs: page.vizRingSliders }
-                    SliderGrid { visible: page.vizStyle === "bars" || page.vizStyle === "ring"; store: viz; specs: page.vizBarSliders }
-                    SliderGrid { visible: page.vizStyle === "wave" || page.vizStyle === "ringwave"; store: viz; specs: page.vizWaveSliders }
-                    SliderGrid { store: viz; specs: page.vizCommonSliders }
-
-                    Divider {}
-                    SubHeader { title: "OPACITY"; key: "vizOpacity" }
-                    SliderGrid { visible: !page.isCollapsed("vizOpacity"); store: viz; specs: page.vizOpacitySliders }
-
-                    Divider {}
-                    SubHeader { title: "COLORS"; key: "vizColors" }
-                    ColorGrid { visible: !page.isCollapsed("vizColors"); store: viz; specs: page.vizColors }
-                    Column {
-                        width: parent.width; spacing: 8
-                        visible: !page.isCollapsed("vizColors")
+                    SettingGroup {
+                        title: "CONTENT"; key: "vizContent"
+                        CycleChoice {
+                            width: parent.width; label: "STYLE"
+                            options: ["bars", "wave", "ring", "ringwave"]
+                            labels: ({ bars: "BARS", wave: "WAVE", ring: "RING", ringwave: "RADIAL" })
+                            current: viz.val("style")
+                            onPicked: v => viz.set("style", v)
+                        }
+                        ToggleGrid { store: viz; specs: [{ k: "mirror", l: "MIRROR" }, { k: "roundCaps", l: "ROUND ENDS" }] }
+                        ToggleGrid { visible: !page.vizIsRing; store: viz; specs: [{ k: "dupOn", l: "DUPLICATE" }] }
+                        ToggleGrid { visible: page.vizIsRing; store: viz; specs: page.vizRingToggles }
+                        SliderGrid { store: viz; specs: [page.uiSlider("barCount", "BARS / POINTS", 4, 128, 2, "")] }
+                    }
+                    SettingGroup {
+                        title: "LAYOUT"; key: "vizLayout"
+                        ToggleGrid {
+                            visible: !page.vizIsRing; store: viz
+                            specs: [{ k: "customWidth", l: "CUSTOM WIDTH" },
+                                    { k: "dupCustomWidth", l: "DUPLICATE CUSTOM WIDTH", dep: "dupOn" }]
+                        }
+                        SliderGrid { visible: !page.vizIsRing; store: viz; specs: page.vizRectSliders }
+                        SliderGrid { visible: page.vizIsRing; store: viz; specs: page.vizRingSliders }
+                        SliderGrid { visible: page.vizStyle === "bars" || page.vizStyle === "ring"; store: viz; specs: page.vizBarSliders }
+                        SliderGrid {
+                            visible: page.vizStyle === "wave" || page.vizStyle === "ringwave"; store: viz
+                            specs: [page.uiSlider("lineWidth", "LINE THICKNESS", 1, 12, 1, " px")]
+                        }
+                        SliderGrid { store: viz; specs: page.uiVizShape }
+                    }
+                    SettingGroup {
+                        title: "OPACITY"; key: "vizOpacity"
+                        SliderGrid { store: viz; specs: page.vizOpacitySliders }
+                        SliderGrid {
+                            visible: page.vizStyle === "wave" || page.vizStyle === "ringwave"; store: viz
+                            specs: [page.uiOpacity("fillOpacity", "FILL")]
+                        }
+                    }
+                    SettingGroup {
+                        title: "COLORS"; key: "vizColors"
+                        ColorGrid { store: viz; specs: page.vizColors }
                         ToggleGrid { cols: 1; store: viz; specs: [{ k: "vizCustom", l: "CUSTOM VISUALIZER COLOR (HEX)" }] }
                         HexField {
                             label: "HEX COLOR"
@@ -1034,45 +1379,43 @@ Item {
                             value: viz.val("vizHex")
                             onAccepted: v => viz.set("vizHex", v)
                         }
-                    }
-                    Column {
-                        width: parent.width; spacing: 8
-                        visible: !page.isCollapsed("vizColors") && !page.vizIsRing && viz.val("dupOn")
-                        ToggleGrid { cols: 1; store: viz; specs: [{ k: "dupOwnColor", l: "SEPARATE DUPLICATE COLOR" }] }
-                        CycleChoice {
-                            width: parent.width
-                            label: "DUPLICATE"
-                            enabled: viz.val("dupOwnColor") && !viz.val("dupCustom")
-                            options: page.colorIds; labels: page.colorLabels
-                            current: viz.val("dupColor")
-                            onPicked: v => viz.set("dupColor", v)
+                        Column {
+                            width: parent.width; spacing: 8
+                            visible: !page.vizIsRing && viz.val("dupOn")
+                            ToggleGrid { cols: 1; store: viz; specs: [{ k: "dupOwnColor", l: "SEPARATE DUPLICATE COLOR" }] }
+                            CycleChoice {
+                                width: parent.width; label: "DUPLICATE"
+                                enabled: viz.val("dupOwnColor") && !viz.val("dupCustom")
+                                options: page.colorIds; labels: page.colorLabels
+                                current: viz.val("dupColor")
+                                onPicked: v => viz.set("dupColor", v)
+                            }
+                            ToggleGrid { cols: 1; store: viz; specs: [{ k: "dupCustom", l: "CUSTOM DUPLICATE COLOR (HEX)", dep: "dupOwnColor" }] }
+                            HexField {
+                                label: "DUPLICATE HEX COLOR"
+                                enabled: viz.val("dupOwnColor") && viz.val("dupCustom")
+                                value: viz.val("dupHex")
+                                onAccepted: v => viz.set("dupHex", v)
+                            }
                         }
-                        ToggleGrid { cols: 1; store: viz; specs: [{ k: "dupCustom", l: "CUSTOM DUPLICATE COLOR (HEX)", dep: "dupOwnColor" }] }
-                        HexField {
-                            label: "DUPLICATE HEX COLOR"
-                            enabled: viz.val("dupOwnColor") && viz.val("dupCustom")
-                            value: viz.val("dupHex")
-                            onAccepted: v => viz.set("dupHex", v)
-                        }
-                    }
-                    Column {
-                        width: parent.width; spacing: 8
-                        visible: !page.isCollapsed("vizColors") && page.vizIsRing && viz.val("ringInnerBars")
-                        ToggleGrid { cols: 1; store: viz; specs: [{ k: "innerOwnColor", l: "SEPARATE INNER BARS COLOR" }] }
-                        CycleChoice {
-                            width: parent.width
-                            label: "INNER BARS"
-                            enabled: viz.val("innerOwnColor") && !viz.val("innerCustom")
-                            options: page.colorIds; labels: page.colorLabels
-                            current: viz.val("innerColor")
-                            onPicked: v => viz.set("innerColor", v)
-                        }
-                        ToggleGrid { cols: 1; store: viz; specs: [{ k: "innerCustom", l: "CUSTOM INNER BARS COLOR (HEX)", dep: "innerOwnColor" }] }
-                        HexField {
-                            label: "INNER BARS HEX COLOR"
-                            enabled: viz.val("innerOwnColor") && viz.val("innerCustom")
-                            value: viz.val("innerHex")
-                            onAccepted: v => viz.set("innerHex", v)
+                        Column {
+                            width: parent.width; spacing: 8
+                            visible: page.vizIsRing && viz.val("ringInnerBars")
+                            ToggleGrid { cols: 1; store: viz; specs: [{ k: "innerOwnColor", l: "SEPARATE INNER BARS COLOR" }] }
+                            CycleChoice {
+                                width: parent.width; label: "INNER BARS"
+                                enabled: viz.val("innerOwnColor") && !viz.val("innerCustom")
+                                options: page.colorIds; labels: page.colorLabels
+                                current: viz.val("innerColor")
+                                onPicked: v => viz.set("innerColor", v)
+                            }
+                            ToggleGrid { cols: 1; store: viz; specs: [{ k: "innerCustom", l: "CUSTOM INNER BARS COLOR (HEX)", dep: "innerOwnColor" }] }
+                            HexField {
+                                label: "INNER BARS HEX COLOR"
+                                enabled: viz.val("innerOwnColor") && viz.val("innerCustom")
+                                value: viz.val("innerHex")
+                                onAccepted: v => viz.set("innerHex", v)
+                            }
                         }
                     }
 
@@ -1092,6 +1435,7 @@ Item {
                     }
                 }
             }
+
             // ---------------- OSDs (group) ----------------
             Section {
                 id: secOsds
@@ -1245,6 +1589,5 @@ Item {
 
     Component.onCompleted: {
         stateDirProcess.running = true; pFonts.running = true
-        console.warn("QT FONTS:", Qt.fontFamilies().filter(f => /inter|iosevka|hack|roboto/i.test(f)).join(" | "))
     }
 }

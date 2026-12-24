@@ -20,6 +20,8 @@ Singleton {
     property var rememberedDevices: []
     property var deviceVolumes: ({})
     property var reconnectBackoff: ({})   // address -> { next: ms timestamp, delay: ms, tries: n }
+    property var lastUsed: ({})           // address -> ms timestamp
+    property var connectedSeen: ({})      // address -> true while connected (not saved)
     property bool stateLoaded: false
     property bool reconnectPaused: false
     property string trackedSink: ""
@@ -144,6 +146,8 @@ Singleton {
                         root.rememberedDevices = s.devices.filter(function (a) { return typeof a === "string" })
                     if (s.volumes && typeof s.volumes === "object")
                         root.deviceVolumes = s.volumes
+                    if (s.lastUsed && typeof s.lastUsed === "object")
+                        root.lastUsed = s.lastUsed
                     if (s.power === "on" || s.power === "off")
                         root.wantPower = s.power
                 }
@@ -169,6 +173,7 @@ Singleton {
             removing: root.removingDevices,
             devices: root.rememberedDevices,
             volumes: root.deviceVolumes,
+            lastUsed: root.lastUsed,
             power: root.wantPower
         }))
     }
@@ -269,6 +274,11 @@ Singleton {
         updated[key] = Date.now()
         root.removingDevices = updated
         root.forget(dev.address)
+        if (dev.address && root.lastUsed[dev.address] !== undefined) {
+            var used = Object.assign({}, root.lastUsed)
+            delete used[dev.address]
+            root.lastUsed = used
+        }
         if (dev.address && root.deviceVolumes[dev.address] !== undefined) {
             var vols = Object.assign({}, root.deviceVolumes)
             delete vols[dev.address]
@@ -281,9 +291,26 @@ Singleton {
         if (!root.stateLoaded)
             return
         var devs = root.deviceList()
+        var used = Object.assign({}, root.lastUsed)
+        var changed = false
         for (var i = 0; i < devs.length; i++) {
-            if (devs[i].state === BluetoothDeviceState.Connected && devs[i].address)
-                root.remember(devs[i].address)
+            var a = devs[i].address
+            if (!a || root.removingDevices[a])
+                continue
+            var connected = devs[i].state === BluetoothDeviceState.Connected
+            if (connected)
+                root.remember(a)
+
+            // stamp only on connect / disconnect, not on every tick
+            if (connected !== !!root.connectedSeen[a]) {
+                root.connectedSeen[a] = connected
+                used[a] = Date.now()
+                changed = true
+            }
+        }
+        if (changed) {
+            root.lastUsed = used
+            root.saveState()
         }
     }
 

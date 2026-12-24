@@ -26,18 +26,19 @@ Scope {
     property bool use24h: true
     property bool showAmPm: false        // only used when use24h is off
     property bool showDate: false
+    property bool dateUpper: false
     property bool bold: false
     property bool vertical: true         // hour on top, minutes below
     property int vertSpacing: -10        // gap between stacked lines (negative = tighter)
-    property int hourOpacity: 40
+    property int hourOpacity: 60
     property int minuteOpacity: 60
-    property int secondsOpacity: 40
+    property int secondsOpacity: 60
     property int dateOpacity: 100
     property string dateFormat: "short"  // long | short | numeric
     property string dateOrder: "md"      // dm = day / month, md = month / day
-    property bool clockGradient: false
-    property string gradColorA: "white"
-    property string gradColorB: "textDim"
+    property bool clockGradient: true
+    property string gradColorA: "textDim"
+    property string gradColorB: "text"
     property int gradStart: 0
     property int gradEnd: 100
 
@@ -59,7 +60,7 @@ Scope {
     property int bgOpacity: 0
     property int borderOpacity: 0
     property int borderWidth: 1
-    property int globalScale: 100                 // % of everything inside the card
+    property int globalScale: 80                 // % of everything inside the card
     readonly property real gs: globalScale / 100
 
     property string bgColor: "bg"
@@ -213,7 +214,7 @@ Scope {
 
     // ---- saved settings (written by the Widgets page) ---------------------------
     readonly property var numSpec: ({
-        globalScale:   { min: 30, max: 200, def: 100 },
+        globalScale:   { min: 30, max: 200, def: 80 },
         hourSize:      { min: 24, max: 300, def: 56 },
         minuteSize:    { min: 24, max: 300, def: 72 },
         secondsSize:   { min: 8,  max: 300, def: 56 },
@@ -233,7 +234,7 @@ Scope {
         gradStart:      { min: 0, max: 100, def: 0 },
         gradEnd:        { min: 0, max: 100, def: 100 }
     })
-    readonly property var boolKeys: ["showSeconds", "use24h", "showAmPm", "showDate", "bold",
+    readonly property var boolKeys: ["showSeconds", "use24h", "showAmPm", "showDate", "dateUpper", "bold",
                                      "clickToHide", "onTop", "showOnStartup", "pinToWorkspace", "vertical", "clockGradient"]
     readonly property var colorKeys: ["bgColor", "borderColor", "hourColor", "minuteColor", "secondsColor", "dateColor", "gradColorA", "gradColorB"]
 
@@ -485,10 +486,9 @@ Scope {
                             // ":" (horizontal only, follows the hour)
                             Text {
                                 id: colonLabel
-                                visible: !root.vertical
                                 x: timeLabel.implicitWidth
                                 y: timeLabel.y
-                                text: ":"
+                                text: root.vertical ? "" : ":"
                                 renderType: Text.QtRendering
                                 font: timeLabel.font
                                 color: timeLabel.color
@@ -513,7 +513,6 @@ Scope {
                             // seconds: beside the minutes, or under them
                             Text {
                                 id: secLabel
-                                visible: text !== ""
                                 x: root.vertical ? (timeRow.width - width) / 2 : minLabel.x + minLabel.implicitWidth
                                 y: root.vertical
                                    ? minLabel.y + minLabel.implicitHeight + root.vertSpacing
@@ -574,6 +573,7 @@ Scope {
                             text: root.dateText
                             font.family: root.effectiveFont
                             font.pixelSize: root.dateSize
+                            font.capitalization: root.dateUpper ? Font.AllUppercase : Font.MixedCase
                             color: root.fade(root.themeColor(root.dateColor), root.dateOpacity)
                         }
                     }
