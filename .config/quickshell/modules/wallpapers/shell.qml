@@ -54,7 +54,7 @@ PanelWindow {
     })
     readonly property var numKeys: Object.keys(numSpec)
 
-    readonly property var boolDefaults: ({ shadowEnabled: true, reactiveEnabled: false })
+    readonly property var boolDefaults: ({ shadowEnabled: false, reactiveEnabled: false })
     readonly property var boolKeys: Object.keys(boolDefaults)
 
     // Wallpaper change transition (passed to commands.sh -> awww)
@@ -153,7 +153,7 @@ PanelWindow {
     // Not in the menu (yet)
     property int speed: 5000
     property color shadowColor: '#000000'
-    property int shadowSize: 5      // how far the shadow spreads outside the tile
+    property int shadowSize: 4      // how far the shadow spreads outside the tile
 
     property string wallpaperPath: configs.wallpaper_path.replace("$HOME", Quickshell.env("HOME"))
     property string cachePath: configs.cache_path.replace("$HOME", Quickshell.env("HOME"))

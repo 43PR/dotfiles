@@ -104,7 +104,7 @@ Scope {
 
     function show(m) {
         const fm = Hyprland.focusedMonitor;
-        screenName = fm ? fm.name : (Quickshell.screens[0] ? Quickshell.screens[0].name : "");
+        screenName = (fm && fm.name) || (Quickshell.screens[0] && Quickshell.screens[0].name) || "";
         query = "";
         mode = modes.indexOf(m) >= 0 ? m : cfg.startMode;
         if (mode === "clipboard") refreshClip();

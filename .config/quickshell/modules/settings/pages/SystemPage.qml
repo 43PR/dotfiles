@@ -295,6 +295,11 @@ Item {
     }
 
     // ── Avatar handling ───────────────────────────────────────
+    function hideAvatarTip() {
+        tipDelay.stop()
+        tipHide.stop()
+        avatarTip.shown = false
+    }
     function reloadAvatar() {
         // blank first so Qt re-reads the file even if the path is unchanged
         avatar.source = ""
@@ -545,6 +550,7 @@ Process {
 
                 Item {
                     id: avatarBox
+                    z: 1                 // keeps the tooltip above the info column
                     width: 150
                     height: 150
 
@@ -590,37 +596,75 @@ Process {
                         opacity: page.avatarOpacity
                     }
 
-                    // Barely-visible change button: left click = pick, right click = reset
-                    Text {
-                        id: changeBtn
-                        anchors { right: parent.right; bottom: parent.bottom }
-                        text: "✎"
-                        color: Theme.textDim
-                        font.family: page.mono
-                        font.pixelSize: Theme.textSizeGroup
-                        opacity: btnArea.containsMouse ? 0.9 : (hoverArea.containsMouse ? 0.8 : 0.1)
-                        Behavior on opacity { NumberAnimation { duration: 150 } }
+                    // The picture is the button: left click = pick, right click = reset
+                    MouseArea {
+                        id: btnArea
+                        anchors.fill: avatar
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
 
-                        MouseArea {
-                            id: btnArea
-                            anchors.fill: parent
-                            anchors.margins: -6
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            acceptedButtons: Qt.LeftButton | Qt.RightButton
-                            onClicked: function(mouse) {
-                                if (mouse.button === Qt.RightButton) page.resetAvatar()
-                                else page.pickAvatar()
+                        // only the circle is clickable, not the square corners
+                        containmentMask: QtObject {
+                            function contains(p: point): bool {
+                                const r = btnArea.width / 2
+                                return Math.hypot(p.x - r, p.y - r) <= r
                             }
                         }
+
+                        onEntered: tipDelay.restart()
+                        onExited: page.hideAvatarTip()
+                        onClicked: function(mouse) {
+                            page.hideAvatarTip()
+                            if (mouse.button === Qt.RightButton) page.resetAvatar()
+                            else page.pickAvatar()
+                        }
                     }
-                    // lets the button fade in when hovering the picture
-                    MouseArea {
-                        id: hoverArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        acceptedButtons: Qt.NoButton
-                        z: -1
+
+                    // small delay so the tooltip doesn't flash when the mouse just passes by
+                    Timer {
+                        id: tipDelay
+                        interval: 500
+                        onTriggered: {
+                            avatarTip.anchorPos = avatar.mapToItem(page, avatar.width / 2, 0)
+                            avatarTip.shown = true
+                            tipHide.restart()
+                        }
+                    }
+
+                    // autohide after 2 seconds
+                    Timer {
+                        id: tipHide
+                        interval: 2000
+                        onTriggered: avatarTip.shown = false
+                    }
+
+                    Rectangle {
+                        id: avatarTip
+                        property bool shown: false
+                        property point anchorPos: Qt.point(0, 0)   // top center of the picture
+                        parent: page             // outside the scroll area, so it isn't clipped
+                        z: 100
+                        x: Math.max(0, anchorPos.x - width / 2)
+                        y: anchorPos.y + 2       
+                        width: tipText.implicitWidth + 20
+                        height: tipText.implicitHeight + 14
+                        radius: 4
+                        color: Theme.bg          // swap for your Theme background color
+                        border.width: 0
+                        opacity: shown ? 1 : 0
+                        visible: opacity > 0
+                        Behavior on opacity { NumberAnimation { duration: 150 } }
+
+                        Text {
+                            id: tipText
+                            anchors.centerIn: parent
+                            text: "LMB: Change pfp\nRMB: Reset\nScroll: Opacity "
+                                + Math.round(page.avatarOpacity * 100) + "%"
+                            color: Theme.text
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.textSizeSmall
+                        }
                     }
                     // hover state for the picture
                     HoverHandler { id: avatarHover }
@@ -629,6 +673,7 @@ Process {
                         enabled: avatarHover.hovered
                         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                         onWheel: function(event) {
+                            page.hideAvatarTip()
                             page.setAvatarOpacity(page.avatarOpacity + event.angleDelta.y / 120 * 0.05)
                             event.accepted = true
                         }
