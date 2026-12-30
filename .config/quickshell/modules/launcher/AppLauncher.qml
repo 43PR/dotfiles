@@ -23,14 +23,16 @@ Scope {
 
     // Keep in sync with `defaults` in AppLauncherPage.qml
     readonly property var defaults: ({
-        width: 420, lines: 3, typingLines: 4, inputAlpha: 0, iconAlpha: 1, iconColor: "accent", dragEnabled: true, syncOpacity: false, offX: 0, offY: 0, itemH: 44, iconSize: 24, radius: 10, inputH: 38, scale: 1, borderWidth: 1, dim: 0,
+        width: 360, lines: 3, typingLines: 4, itemH: 44, iconSize: 24, radius: 13, inputH: 38, scale: 1, borderWidth: 1, dim: 0,
+        inputAlpha: 0, iconAlpha: 1, iconColor: "accent", dragEnabled: true, syncOpacity: false, offX: 0, offY: 0,
         startMode: "apps", matching: "prefix", sortMode: "recent",
         showWindows: true, showIcons: true, showTabs: true, centerInput: false,
+        tabIcons: true, tabText: true, tabCount: false,
         hoverSelect: true, clickToExit: true, wrapNav: true, animate: true, placeholder: "",
         clipMax: 200, opacityMin: 20, opacityStep: 10,
-        appsCols: 1, clipCols: 1, opacityCols: 1,
+        appsCols: 1, clipCols: 2, opacityCols: 2,
         calcDecimals: 8, calcRounding: "round", calcSeparators: true, calcDegrees: false, calcAuto: true,
-        calcHistRows: 3, calcCloseOnCopy: true,
+        calcHistRows: 1, calcCloseOnCopy: false,
         opacityScript: "~/.config/hypr/scripts/opacity.sh"
     })
     readonly property var modes: ["apps", "clipboard", "opacity", "calc"]
@@ -41,6 +43,7 @@ Scope {
         "pi": "\u03c0", "sqrt(": "\u221a", "sin(": "sin", "cos(": "cos", "tan(": "tan", "ln(": "ln", "log(": "log"
     })
     readonly property var config: cfg
+    readonly property bool tabsShown: cfg.showTabs && (cfg.tabIcons || cfg.tabText || cfg.tabCount)
 
     FileView {
         id: cfgFile; path: Quickshell.env("HOME") + "/.config/quickshell/state/launcher-state.json"; printErrors: false
@@ -63,6 +66,9 @@ Scope {
             property string sortMode: root.defaults.sortMode
             property bool showWindows: root.defaults.showWindows; property bool showIcons: root.defaults.showIcons
             property bool showTabs: root.defaults.showTabs
+            property bool tabIcons: root.defaults.tabIcons
+            property bool tabText: root.defaults.tabText
+            property bool tabCount: root.defaults.tabCount
             property bool centerInput: root.defaults.centerInput; property bool hoverSelect: root.defaults.hoverSelect
             property bool clickToExit: root.defaults.clickToExit; property bool wrapNav: root.defaults.wrapNav
             property bool animate: root.defaults.animate; property string placeholder: root.defaults.placeholder
@@ -652,7 +658,7 @@ Scope {
                 readonly property int maxRows: Math.max(cfg.lines, cfg.typingLines)
                 // tallest the card can get, counting only the parts that are actually shown
                 readonly property real fullH: pad * 2 + root.s(cfg.inputH)
-                    + (cfg.showTabs ? root.s(12) + root.s(16) : 0)
+                    + (root.tabsShown ? root.s(12) + root.s(16) : 0)
                     + (maxRows > 0 ? root.s(12) + maxRows * root.s(cfg.itemH) + (maxRows - 1) * gap : 0)
                 readonly property real baseX: (win.width - width) / 2
                 readonly property real baseY: (win.height - fullH) / 2
@@ -1000,11 +1006,10 @@ Scope {
                             }
                         }
                     }
-
                     // ---- mode tabs (optional): minimal footer, no border / background ----
                     RowLayout {
                         Layout.fillWidth: true; Layout.preferredHeight: root.s(16)
-                        visible: cfg.showTabs; spacing: root.s(10)
+                        visible: root.tabsShown; spacing: root.s(10)
                         Repeater {
                             model: root.modes
                             delegate: Item {
@@ -1017,12 +1022,14 @@ Scope {
                                     anchors.centerIn: parent; spacing: root.s(5)
                                     opacity: tab.cur ? 1 : (tabMa.containsMouse ? 0.85 : 0.5)
                                     Text {
+                                        visible: cfg.tabIcons
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: root.modeGlyphs[tab.modelData]
                                         color: tab.cur ? Theme.accent : Theme.textDim
                                         font.family: Theme.iconFont; font.pixelSize: root.s(9)
                                     }
                                     Text {
+                                        visible: cfg.tabText
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: root.modeLabels[tab.modelData]
                                         color: tab.cur ? Theme.accent : Theme.textDim
@@ -1031,9 +1038,9 @@ Scope {
                                     }
                                     // extra info: number of results in the active tab
                                     Text {
-                                        visible: tab.cur
+                                        visible: cfg.tabCount && tab.cur
                                         anchors.verticalCenter: parent.verticalCenter
-                                        text: "\u00b7 " + root.results.length
+                                        text: (cfg.tabIcons || cfg.tabText ? "\u00b7 " : "") + root.results.length
                                         color: Theme.textDim
                                         font.family: Theme.fontFamily; font.pixelSize: root.s(9)
                                     }

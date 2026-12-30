@@ -121,7 +121,7 @@ Scope {
         sideGap:      { min: 0,   max: 120, def: 24,  step: 4,  unit: "px" },
         panelRadius:  { min: 0,   max: 40,  def: 40,  step: 2,  unit: "px" },
         itemRadius:   { min: 0,   max: 40,  def: 36,  step: 2,  unit: "px" },
-        iconSize:     { min: 12,  max: 56,  def: 18,  step: 2,  unit: "px" },
+        iconSize:     { min: 12,  max: 56,  def: 22,  step: 2,  unit: "px" },
         labelSize:    { min: 9,   max: 22,  def: 9,   step: 1,  unit: "px" },
         borderWidth:  { min: 0,   max: 4,   def: 1,   step: 1,  unit: "px" },
         inactiveBorderWidth: { min: 0, max: 4, def: 1, step: 1, unit: "px" },
@@ -129,7 +129,7 @@ Scope {
         panelOpacity: { min: 0,   max: 100, def: 0,   step: 5,  unit: "%" },
         itemOpacity:  { min: 0,   max: 100, def: 30,  step: 5,  unit: "%" },
         hoverBoost:   { min: 0,   max: 40,  def: 20,  step: 2,  unit: "%" },
-        dimOpacity:   { min: 0,   max: 100, def: 20,  step: 5,  unit: "%" },
+        dimOpacity:   { min: 0,   max: 100, def: 30,  step: 5,  unit: "%" },
 
         labelOpacity:          { min: 0, max: 100, def: 100, step: 5, unit: "%" },
         labelActiveOpacity:    { min: 0, max: 100, def: 100, step: 5, unit: "%" },
@@ -385,11 +385,11 @@ Scope {
     //   logout    nf-md-logout         U+F0343
     //   hibernate nf-md-sleep          U+F04B2
     readonly property var actions: [
-        { name: "shutdown",  label: "Shut down", glyph: "\udb81\udc25", key: "s", danger: true,  iconScale: 1.1, cmd: ["systemctl", "poweroff"] },
+        { name: "shutdown",  label: "Shut down", glyph: "\udb81\udc25", key: "s", danger: true,  iconScale: 1.1, iconOffsetH: 1, cmd: ["systemctl", "poweroff"] },
         { name: "reboot",    label: "Reboot",    glyph: "\uead2",       key: "r", danger: true,  iconScale: 1.1, cmd: ["systemctl", "reboot"] },
         { name: "suspend",   label: "Suspend",   glyph: "\uf186",       key: "z", danger: false, iconScale: 1, cmd: ["systemctl", "suspend"] },
-        { name: "lock",      label: "Lock",      glyph: "\uf456",       key: "l", danger: false, delayed: true, cmd: ["qs", "ipc", "call", "lock", "lock"] },
-        { name: "logout",    label: "Log out",   glyph: "\udb80\udf43", key: "e", danger: true,  iconOffsetH: 1, dispatch: "hl.dsp.exit()" },
+        { name: "lock",      label: "Lock",      glyph: "\uf456",       key: "l", danger: false, iconOffsetH: 1, delayed: true, cmd: ["qs", "ipc", "call", "lock", "lock"] },
+        { name: "logout",    label: "Log out",   glyph: "\udb80\udf43", key: "e", danger: true,  iconOffsetH: 2, dispatch: "hl.dsp.exit()" },
         { name: "hibernate", label: "Hibernate", glyph: "\udb82\udd01", key: "h", danger: false, iconScale: 1.1, cmd: ["systemctl", "hibernate"] }
     ]
 

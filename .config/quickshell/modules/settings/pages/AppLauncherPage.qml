@@ -21,13 +21,14 @@ Item {
     // Launcher config (shared with AppLauncher.qml through state/launcher-state.json)
     // Keep in sync with `defaults` in AppLauncher.qml
     readonly property var defaults: ({
-        width: 420, lines: 3, typingLines: 4, itemH: 44, iconSize: 24, radius: 10, inputH: 38, scale: 1, borderWidth: 1, dim: 0,
+        width: 360, lines: 3, typingLines: 4, itemH: 44, iconSize: 24, radius: 13, inputH: 38, scale: 1, borderWidth: 1, dim: 0,
         inputAlpha: 0, iconAlpha: 1, iconColor: "accent", dragEnabled: true, syncOpacity: false, offX: 0, offY: 0,
         startMode: "apps", matching: "prefix", sortMode: "recent",
         showWindows: true, showIcons: true, showTabs: true, centerInput: false,
+        tabIcons: true, tabText: true, tabCount: false,
         hoverSelect: true, clickToExit: true, wrapNav: true, animate: true, placeholder: "",
         clipMax: 200, opacityMin: 20, opacityStep: 10,
-        appsCols: 1, clipCols: 1, opacityCols: 1,
+        appsCols: 1, clipCols: 2, opacityCols: 2,
         calcDecimals: 8, calcRounding: "round", calcSeparators: true, calcDegrees: false, calcAuto: true,
         calcHistRows: 1, calcCloseOnCopy: false,
         opacityScript: "~/.config/hypr/scripts/opacity.sh"
@@ -242,13 +243,6 @@ Item {
                             defaultValue: page.defaults["inputAlpha"]
                             onMoved: v => page.set("inputAlpha", v)
                         }
-                        LSlider {
-                            label: "ICON OPACITY"
-                            from: 0.1; to: 1; step: 0.05; unit: "%"; displayScale: 100
-                            value: page.val("iconAlpha")
-                            defaultValue: page.defaults["iconAlpha"]
-                            onMoved: v => page.set("iconAlpha", v)
-                        }
                     }
 
                     Divider {}
@@ -280,6 +274,26 @@ Item {
                             options: page.iconColorModes; labels: page.iconColorLabels
                             current: page.val("iconColor")
                             onPicked: v => page.set("iconColor", v)
+                        }
+                    }
+
+                    Divider { visible: page.val("showTabs") }
+                    GroupLabel { text: "TAB CONTENTS"; visible: page.val("showTabs") }
+
+                    Cols {
+                        cols: 3
+                        visible: page.val("showTabs")
+                        ToggleRow {
+                            label: "TAB ICON"; checked: page.val("tabIcons")
+                            onToggled: v => page.set("tabIcons", v)
+                        }
+                        ToggleRow {
+                            label: "TAB TEXT"; checked: page.val("tabText")
+                            onToggled: v => page.set("tabText", v)
+                        }
+                        ToggleRow {
+                            label: "TAB NUMBER"; checked: page.val("tabCount")
+                            onToggled: v => page.set("tabCount", v)
                         }
                     }
                 }
