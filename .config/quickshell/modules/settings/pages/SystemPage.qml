@@ -26,7 +26,7 @@ Item {
     readonly property string imgDir: homeDir + "/.config/quickshell/assets/imgs"
     readonly property string defaultAvatar: imgDir + "/pfp3.png"
     readonly property string customAvatar: imgDir + "/pfp_custom"
-    readonly property string fastfetchLogo: imgDir + "/pfp_anim.gif" 
+    readonly property string secondaryAvatar: imgDir + "/pfp.gif"
 
     // ── Avatar opacity (scroll over the picture to change, saved to disk) ──
     readonly property string stateDir: homeDir + "/.config/quickshell/state"
@@ -313,11 +313,6 @@ Item {
     function resetAvatar() {
         pReset.running = true
     }
-    function syncFastfetchLogo(force) {
-        if (pSync.running) return
-        pSync.mode = force ? "force" : "auto"
-        pSync.running = true
-    }
     // ── Components ────────────────────────────────────────────
     component InfoRow: Column {
         property string icon: ""
@@ -478,34 +473,19 @@ Item {
             }
         }
     }
-Process {
-    id: pCopy
-    onExited: { page.reloadAvatar(); page.syncFastfetchLogo(true) }
-}
-Process {
-    id: pReset
-    command: ["rm", "-f", "--", page.customAvatar]
-    onExited: { page.reloadAvatar(); page.syncFastfetchLogo(true) }
-}
-Component.onCompleted: { reloadAvatar(); syncFastfetchLogo(false) }
-Process {
-    id: pSync
-    property string mode: "auto"
-    command: ["sh", "-c",
-        "mkdir -p \"$(dirname \"$2\")\"; " +
-        "if [ -f \"$1\" ]; then src=\"$1\"; else src=\"$3\"; fi; " +
-        "if [ \"$4\" != force ] && [ -f \"$2\" ] && [ \"$2\" -nt \"$src\" ]; then exit 0; fi; " +
-        "if command -v magick >/dev/null; then IM=magick; " +
-        "elif command -v convert >/dev/null; then IM=convert; " +
-        "else cp -f -- \"$src\" \"$2\"; exit 0; fi; " +
-        "mask=$(mktemp --suffix=.png); " +
-        "nice -n 19 $IM -limit thread 1 -size 400x400 xc:none -fill white -draw 'circle 200,200 200,0' \"$mask\"; " +
-        "nice -n 19 $IM -limit thread 1 \"$src\" -coalesce -resize 400x400^ -gravity center -extent 400x400 " +
-        "null: \"$mask\" -gravity center -compose DstIn -layers composite " +
-        "\"$2.tmp.gif\" && mv -f \"$2.tmp.gif\" \"$2\"; " +
-        "rm -f \"$mask\" \"$2.tmp.gif\"",
-        "sh", page.customAvatar, page.fastfetchLogo, page.defaultAvatar, mode]
-}
+    Process {
+        id: pCopy
+        onExited: page.reloadAvatar()
+    }
+    Process {
+        id: pReset
+        // picture set -> remove it (pfp3); showing pfp3 -> use pfp.gif
+        command: ["sh", "-c",
+            "if [ -e \"$1\" ]; then rm -f -- \"$1\"; else cp -f -- \"$2\" \"$1\"; fi",
+            "sh", page.customAvatar, page.secondaryAvatar]
+        onExited: page.reloadAvatar()
+    }
+    Component.onCompleted: reloadAvatar()
 
     Timer {
         interval: 10000
@@ -571,8 +551,13 @@ Process {
                         // no custom picture (or unreadable) -> default one
                         onStatusChanged: {
                             var def = "file://" + page.defaultAvatar
-                            if (status === Image.Error && source.toString() !== def)
+                            if (status === Image.Error && source.toString() !== def) {
                                 source = def
+                            } else if (status === Image.Ready) {
+                                // restart the animation after every reload
+                                playing = false
+                                playing = Qt.binding(() => page.visible)
+                            }
                         }
                     }
 
@@ -659,7 +644,7 @@ Process {
                         Text {
                             id: tipText
                             anchors.centerIn: parent
-                            text: "LMB: Change pfp\nRMB: Reset\nScroll: Opacity "
+                            text: "LMB: Change pfp\nRMB: Reset / Alt pfp\nScroll: Opacity "
                                 + Math.round(page.avatarOpacity * 100) + "%"
                             color: Theme.text
                             font.family: Theme.fontFamily
