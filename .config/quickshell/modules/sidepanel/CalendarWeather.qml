@@ -138,6 +138,7 @@ Item {
         try {
             const j = JSON.parse(barFile.text())
             if (typeof j.weatherF === "boolean") useF = j.weatherF
+            if (typeof j.clock24 === "boolean") clock24 = j.clock24
             if (typeof j.weatherCity === "string") city = j.weatherCity
         } catch (e) {}
     }
@@ -716,7 +717,7 @@ Item {
                             width: remBox.width
                             sz: 10
                             color: modelData.notified ? Theme.textDim : cw.accent
-                            text: Qt.formatTime(new Date(modelData.ts), "HH:mm") + "   " + modelData.text.split("\n")[0]
+                            text: Qt.formatTime(new Date(modelData.ts), cw.clock24 ? "HH:mm" : "h:mm ap") + "   " + modelData.text.split("\n")[0]
                         }
                     }
 

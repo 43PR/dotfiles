@@ -29,6 +29,22 @@ import Quickshell.Services.Mpris
 Scope {
     id: root
 
+    // 12/24h comes from the Bar settings page (bar-state.json)
+    property bool clock24: true
+    FileView {
+        path: Quickshell.env("HOME") + "/.config/quickshell/state/bar-state.json"
+        blockLoading: true
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                const j = JSON.parse(text())
+                if (typeof j.clock24 === "boolean") root.clock24 = j.clock24
+            } catch (e) {}
+        }
+    }
+
     // ======================================================================
     // runtime state
     // ======================================================================
@@ -177,7 +193,6 @@ Scope {
         showCaps: true,
         showMedia: true,
         showControls: true,
-        clock24: true,
         clockSeconds: false,
         fadeOnEmpty: false,
         showFailText: true,
@@ -352,7 +367,7 @@ Scope {
     }
 
     // clock pieces (the view lays them out horizontally or stacked)
-    function hourText(d) { return Qt.formatDateTime(d, cfg.clock24 ? "hh" : "h") }
+    function hourText(d) { return clock24 ? Qt.formatDateTime(d, "hh") : String(d.getHours() % 12 || 12) }
     function ampmText(d) { return Qt.formatDateTime(d, cfg.ampmLower ? "ap" : "AP") }
 
     // theme colour with its own opacity slider applied
@@ -387,7 +402,7 @@ Scope {
     property real settingsX: 0
     property real settingsY: 0
     property bool settingsDragging: false
-    property var collapsedSections: ({ clock: true, gradient: true, positions: true, general: true, sizes: true, colors: true, elements: true, profile: true, field: true })
+    property var collapsedSections: ({ general: true, layout: true, sizes: true, field: true, appearance: true, colors: true, gradient: true, content: true })
 
     // same source as the power menu: settingsScale from state/hub.json (clamped 0.6-1.2)
     property real hubScale: 1.0
@@ -1376,254 +1391,547 @@ Scope {
                 width: flick.width - 48 * card.u
 
                 // ---------------- GENERAL ----------------
-                SecHeader { skey: "general"; label: "Background & font" }
-                Grid {
+                SecHeader { skey: "general"; label: "General" }
+                Column {
                     visible: !root.isCollapsed("general")
-                    width: parent.width; columns: 2; columnSpacing: 18 * card.u
-                    SliderRow { key: "blur"; label: "Blur"; enabled: root.cfg.useScreenshot }
-                    SliderRow { key: "dim"; label: "Dim" }
-                    ToggleRow { key: "useScreenshot"; label: "Blurred wallpaper" }
-                    FontPickRow {}
+                    width: parent.width
+                    Text {
+                        width: parent.width
+                        height: 28 * card.u
+                        verticalAlignment: Text.AlignBottom
+                        bottomPadding: 3 * card.u
+                        text: "Background"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.textSizeSmall * card.u
+                        font.bold: true
+                        color: Theme.textDim
+                    }
+                    Grid {
+                        width: parent.width; columns: 2; columnSpacing: 18 * card.u
+                        ToggleRow { key: "useScreenshot"; label: "Blurred wallpaper" }
+                        FontPickRow {}
+                        SliderRow { key: "blur"; label: "Blur"; enabled: root.cfg.useScreenshot }
+                        SliderRow { key: "dim"; label: "Dim" }
+                    }
+                    Text {
+                        width: parent.width
+                        height: 28 * card.u
+                        verticalAlignment: Text.AlignBottom
+                        bottomPadding: 3 * card.u
+                        text: "Animation speed"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.textSizeSmall * card.u
+                        font.bold: true
+                        color: Theme.textDim
+                    }
+                    Grid {
+                        width: parent.width; columns: 2; columnSpacing: 18 * card.u
+                        SliderRow { key: "fadeMs"; label: "Fade in (lock)" }
+                        SliderRow { key: "fadeOutMs"; label: "Fade out (unlock)" }
+                        SliderRow { key: "slideMs"; label: "Clock slide (on typing)"; enabled: root.cfg.centerClock }
+                        SliderRow { key: "revealMs"; label: "UI reveal (on typing)"; enabled: root.cfg.hideUntilKey }
+                    }
+                    Text {
+                        width: parent.width
+                        height: 28 * card.u
+                        verticalAlignment: Text.AlignBottom
+                        bottomPadding: 3 * card.u
+                        text: "Behaviour"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.textSizeSmall * card.u
+                        font.bold: true
+                        color: Theme.textDim
+                    }
+                    Grid {
+                        width: parent.width; columns: 2; columnSpacing: 18 * card.u
+                        ToggleRow { key: "centerClock"; label: "Center clock until key press" }
+                        ToggleRow { key: "hideUntilKey"; label: "Hide UI until key press" }
+                        ToggleRow { key: "settleZoom"; label: "Settle zoom on lock" }
+                    }
                 }
 
-                // ---------------- ANIMATIONS ----------------
-                SecHeader { skey: "animations"; label: "Animations" }
-                Grid {
-                    visible: !root.isCollapsed("animations")
-                    width: parent.width; columns: 2; columnSpacing: 18 * card.u
-                    SliderRow { key: "fadeMs"; label: "Fade in (lock)" }
-                    SliderRow { key: "fadeOutMs"; label: "Fade out (unlock)" }
-                    SliderRow { key: "slideMs"; label: "Clock slide (on typing)"; enabled: root.cfg.centerClock }
-                    SliderRow { key: "revealMs"; label: "UI reveal (on typing)"; enabled: root.cfg.hideUntilKey }
-                    ToggleRow { key: "centerClock"; label: "Center clock until key press" }
-                    ToggleRow { key: "hideUntilKey"; label: "Hide UI until key press" }
-                    ToggleRow { key: "fadeOnEmpty"; label: "Fade input when empty" }
-                    ToggleRow { key: "dotAnim"; label: "Dot pop animation" }
-                    ToggleRow { key: "settleZoom"; label: "Settle zoom on lock" }
+                // ---------------- APPEARANCE ----------------
+                SecHeader { skey: "appearance"; label: "Appearance" }
+                Column {
+                    visible: !root.isCollapsed("appearance")
+                    width: parent.width
+                    Text {
+                        width: parent.width
+                        height: 28 * card.u
+                        verticalAlignment: Text.AlignBottom
+                        bottomPadding: 3 * card.u
+                        text: "Clock"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.textSizeSmall * card.u
+                        font.bold: true
+                        color: Theme.textDim
+                    }
+                    Grid {
+                        width: parent.width; columns: 2; columnSpacing: 18 * card.u
+                        ToggleRow { key: "clockVertical"; label: "Vertical clock" }
+                        ToggleRow { key: "clockBold"; label: "Bold" }
+                    }
+                    Text {
+                        width: parent.width
+                        height: 28 * card.u
+                        verticalAlignment: Text.AlignBottom
+                        bottomPadding: 3 * card.u
+                        text: "Opacity"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.textSizeSmall * card.u
+                        font.bold: true
+                        color: Theme.textDim
+                    }
+                    Grid {
+                        width: parent.width; columns: 2; columnSpacing: 18 * card.u
+                        SliderRow { key: "hourOpacity"; label: "Hour opacity" }
+                        SliderRow { key: "minuteOpacity"; label: "Minutes opacity" }
+                        SliderRow { key: "secondsOpacity"; label: "Seconds opacity" }
+                        SliderRow { key: "dateOpacity"; label: "Date opacity" }
+                        SliderRow { key: "pfpOpacity"; label: "Picture opacity"; enabled: root.cfg.showPfp }
+                    }
                 }
-                // ---------------- CLOCK ----------------
-                SecHeader { skey: "clock"; label: "Clock" }
-                Grid {
-                    visible: !root.isCollapsed("clock")
-                    width: parent.width; columns: 2; columnSpacing: 18 * card.u
-                    ToggleRow { key: "clock24"; label: "24-hour clock" }
-                    ToggleRow { key: "clockSeconds"; label: "Seconds" }
-                    ToggleRow { key: "clockVertical"; label: "Vertical clock" }
-                    ToggleRow { key: "clockBold"; label: "Bold" }
-                    ToggleRow { key: "showAmPm"; label: "Show AM/PM"; enabled: !root.cfg.clock24 }
-                    ToggleRow { key: "ampmLower"; label: "Lowercase am/pm"; enabled: !root.cfg.clock24 }
-                    ToggleRow { key: "dateMonthFirst"; label: "Month first (date)" }
+
+                // ---------------- LAYOUT ----------------
+                SecHeader { skey: "layout"; label: "Layout" }
+                Column {
+                    visible: !root.isCollapsed("layout")
+                    width: parent.width
+                    Text {
+                        width: parent.width
+                        height: 28 * card.u
+                        verticalAlignment: Text.AlignBottom
+                        bottomPadding: 3 * card.u
+                        text: "Position"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.textSizeSmall * card.u
+                        font.bold: true
+                        color: Theme.textDim
+                    }
+                    Grid {
+                        width: parent.width; columns: 2; columnSpacing: 18 * card.u
+                        SliderRow { key: "timeY"; label: "Time (from top)" }
+                        SliderRow { key: "dateY"; label: "Date (min. from top)" }
+                        SliderRow { key: "pfpY"; label: "Position (min. from top)" }
+                        SliderRow { key: "layoutY"; label: "Layout (from mid)" }
+                        SliderRow { key: "mediaY"; label: "Now playing" }
+                        SliderRow { key: "controlsY"; label: "Controls" }
+                    }
+                    Text {
+                        width: parent.width
+                        height: 28 * card.u
+                        verticalAlignment: Text.AlignBottom
+                        bottomPadding: 3 * card.u
+                        text: "Spacing"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.textSizeSmall * card.u
+                        font.bold: true
+                        color: Theme.textDim
+                    }
+                    Grid {
+                        width: parent.width; columns: 2; columnSpacing: 18 * card.u
+                        SliderRow { key: "stackGap"; label: "Spacing below clock" }
+                        SliderRow { key: "userGap"; label: "Name spacing"; enabled: root.cfg.showUser && root.cfg.showPfp }
+                        SliderRow { key: "ampmGap"; label: "AM/PM spacing" }
+                        SliderRow { key: "vertSpacing"; label: "Line spacing (vertical)"; enabled: root.cfg.clockVertical }
+                        SliderRow { key: "letterSpacing"; label: "Letter spacing" }
+                        SliderRow { key: "controlSpacing"; label: "Control spacing" }
+                    }
+                }
+
+                // ---------------- CONTENT ----------------
+                SecHeader { skey: "content"; label: "Content" }
+                Column {
+                    visible: !root.isCollapsed("content")
+                    width: parent.width
+                    Text {
+                        width: parent.width
+                        height: 28 * card.u
+                        verticalAlignment: Text.AlignBottom
+                        bottomPadding: 3 * card.u
+                        text: "Clock and date"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.textSizeSmall * card.u
+                        font.bold: true
+                        color: Theme.textDim
+                    }
+                    Grid {
+                        width: parent.width; columns: 2; columnSpacing: 18 * card.u
+                        ToggleRow { key: "showTime"; label: "Time" }
+                        ToggleRow { key: "showDate"; label: "Date" }
+                        ToggleRow { key: "clockSeconds"; label: "Seconds" }
+                        ToggleRow { key: "showAmPm"; label: "Show AM/PM"; enabled: !root.clock24 }
+                        ToggleRow { key: "ampmLower"; label: "Lowercase am/pm"; enabled: !root.clock24 }
+                        ToggleRow { key: "dateMonthFirst"; label: "Month first (date)" }
+                        Item {
+                            width: root.cellW(parent)
+                            height: 30 * card.u
+
+                            Text {
+                                anchors.left: parent.left
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "Date format"
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.textSizeBody * card.u
+                                color: Theme.text
+                            }
+                            Text {
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: root.dateFormatLabel()
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.textSizeBody * card.u
+                                color: Theme.textDim
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                onClicked: mouse => root.cycleDateFormat(mouse.button === Qt.RightButton ? -1 : 1)
+                            }
+                        }
+                    }
+                    Text {
+                        width: parent.width
+                        height: 28 * card.u
+                        verticalAlignment: Text.AlignBottom
+                        bottomPadding: 3 * card.u
+                        text: "Profile"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.textSizeSmall * card.u
+                        font.bold: true
+                        color: Theme.textDim
+                    }
+                    Grid {
+                        width: parent.width; columns: 2; columnSpacing: 18 * card.u
+                        ToggleRow { key: "showPfp"; label: "Profile picture" }
+                        ToggleRow { key: "showUser"; label: "Name" }
+                    }
                     Item {
-                        width: root.cellW(parent)
-                        height: 30 * card.u
+                        width: parent.width
+                        height: 34 * card.u
+                        opacity: root.cfg.showUser ? 1 : 0.4
 
                         Text {
                             anchors.left: parent.left
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "Date format"
+                            text: "Name text"
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.textSizeBody * card.u
                             color: Theme.text
                         }
-                        Text {
+                        Rectangle {
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
-                            text: root.dateFormatLabel()
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.textSizeBody * card.u
-                            color: Theme.textDim
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            acceptedButtons: Qt.LeftButton | Qt.RightButton
-                            onClicked: mouse => root.cycleDateFormat(mouse.button === Qt.RightButton ? -1 : 1)
-                        }
-                    }
-                    SliderRow { key: "minuteSize"; label: "Minutes size" }
-                    SliderRow { key: "secondsSize"; label: "Seconds / AM-PM size" }
-                    SliderRow { key: "vertSpacing"; label: "Line spacing (vertical)"; enabled: root.cfg.clockVertical }
-                    SliderRow { key: "letterSpacing"; label: "Letter spacing" }
-                    SliderRow { key: "hourOpacity"; label: "Hour opacity" }
-                    SliderRow { key: "minuteOpacity"; label: "Minutes opacity" }
-                    SliderRow { key: "secondsOpacity"; label: "Seconds opacity" }
-                    SliderRow { key: "dateOpacity"; label: "Date opacity" }
-                }
-                // ---------------- GRADIENT (clock + dots) ----------------
-                SecHeader { skey: "gradient"; label: "Gradient" }
-                Grid {
-                    visible: !root.isCollapsed("gradient")
-                    width: parent.width; columns: 2; columnSpacing: 18 * card.u
-                    ToggleRow { key: "clockGradient"; label: "Clock gradient" }
-                    Item { width: root.cellW(parent); height: 30 * card.u }
-                    ColorPickRow { key: "gradColorA"; label: "Clock color A" }
-                    ColorPickRow { key: "gradColorB"; label: "Clock color B" }
-                    SliderRow { key: "gradStart"; label: "Clock start"; enabled: root.cfg.clockGradient }
-                    SliderRow { key: "gradEnd"; label: "Clock end"; enabled: root.cfg.clockGradient }
-                    ToggleRow { key: "dotGradient"; label: "Dots gradient" }
-                    Item { width: root.cellW(parent); height: 30 * card.u }
-                    ColorPickRow { key: "dotGradColorA"; label: "Dots color A" }
-                    ColorPickRow { key: "dotGradColorB"; label: "Dots color B" }
-                    SliderRow { key: "dotGradStart"; label: "Dots start"; enabled: root.cfg.dotGradient }
-                    SliderRow { key: "dotGradEnd"; label: "Dots end"; enabled: root.cfg.dotGradient }
-                    ToggleRow { key: "outlineGradient"; label: "Outline gradient" }
-                    Item { width: root.cellW(parent); height: 30 * card.u }
-                    ColorPickRow { key: "outlineGradColorA"; label: "Outline color A" }
-                    ColorPickRow { key: "outlineGradColorB"; label: "Outline color B" }
-                    SliderRow { key: "outlineGradStart"; label: "Outline start"; enabled: root.cfg.outlineGradient }
-                    SliderRow { key: "outlineGradEnd"; label: "Outline end"; enabled: root.cfg.outlineGradient }
-                }
+                            width: parent.width * 0.55
+                            height: 24 * card.u
+                            radius: 6 * card.u
+                            color: Theme.alpha(Theme.text, nameInput.activeFocus ? 0.1 : 0.05)
+                            border.width: 1
+                            border.color: nameInput.activeFocus ? Theme.accentSolid : Theme.alpha(Theme.text, 0.2)
 
-                // ---------------- ELEMENTS ----------------
-                SecHeader { skey: "elements"; label: "Show / hide" }
-                Grid {
-                    visible: !root.isCollapsed("elements")
-                    width: parent.width; columns: 2; columnSpacing: 18 * card.u
-                    ToggleRow { key: "showTime"; label: "Time" }
-                    ToggleRow { key: "showDate"; label: "Date" }
-                    ToggleRow { key: "showLayout"; label: "Layout label" }
-                    ToggleRow { key: "showCaps"; label: "Caps Lock hint" }
-                    ToggleRow { key: "showMedia"; label: "Now playing" }
-                    ToggleRow { key: "showControls"; label: "Media controls" }
-                }
-
-                // ---------------- PROFILE ----------------
-                SecHeader { skey: "profile"; label: "Profile" }
-                Grid {
-                    visible: !root.isCollapsed("profile")
-                    width: parent.width; columns: 2; columnSpacing: 18 * card.u
-                    ToggleRow { key: "showPfp"; label: "Profile picture" }
-                    ToggleRow { key: "showUser"; label: "Name" }
-                    SliderRow { key: "pfpSize"; label: "Picture size"; enabled: root.cfg.showPfp }
-                    SliderRow { key: "pfpOpacity"; label: "Picture opacity"; enabled: root.cfg.showPfp }
-                    SliderRow { key: "userSize"; label: "Name size"; enabled: root.cfg.showUser }
-                    SliderRow { key: "userGap"; label: "Name spacing"; enabled: root.cfg.showUser && root.cfg.showPfp }
-                    SliderRow { key: "pfpY"; label: "Position (min. from top)" }
-                }
-                Item {
-                    visible: !root.isCollapsed("profile")
-                    width: parent.width
-                    height: 34 * card.u
-                    opacity: root.cfg.showUser ? 1 : 0.4
-
-                    Text {
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "Name text"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.textSizeBody * card.u
-                        color: Theme.text
-                    }
-                    Rectangle {
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width * 0.55
-                        height: 24 * card.u
-                        radius: 6 * card.u
-                        color: Theme.alpha(Theme.text, nameInput.activeFocus ? 0.1 : 0.05)
-                        border.width: 1
-                        border.color: nameInput.activeFocus ? Theme.accentSolid : Theme.alpha(Theme.text, 0.2)
-
-                        TextInput {
-                            id: nameInput
-                            anchors.fill: parent
-                            anchors.leftMargin: 8 * card.u
-                            anchors.rightMargin: 8 * card.u
-                            verticalAlignment: TextInput.AlignVCenter
-                            clip: true
-                            enabled: root.cfg.showUser
-                            maximumLength: 40
-                            selectByMouse: true
-                            text: root.cfg.userText
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.textSizeBody * card.u
-                            color: Theme.text
-                            selectionColor: Theme.accentSolid
-                            onTextEdited: { root.setCfg("userText", text); saveTimer.restart() }
-                            onAccepted: { nameInput.focus = false; if (card.view) card.view.forceActiveFocus() }
-                            Keys.onEscapePressed: event => {
-                                nameInput.focus = false
-                                if (card.view) card.view.forceActiveFocus()
-                                event.accepted = true
+                            TextInput {
+                                id: nameInput
+                                anchors.fill: parent
+                                anchors.leftMargin: 8 * card.u
+                                anchors.rightMargin: 8 * card.u
+                                verticalAlignment: TextInput.AlignVCenter
+                                clip: true
+                                enabled: root.cfg.showUser
+                                maximumLength: 40
+                                selectByMouse: true
+                                text: root.cfg.userText
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.textSizeBody * card.u
+                                color: Theme.text
+                                selectionColor: Theme.accentSolid
+                                onTextEdited: { root.setCfg("userText", text); saveTimer.restart() }
+                                onAccepted: { nameInput.focus = false; if (card.view) card.view.forceActiveFocus() }
+                                Keys.onEscapePressed: event => {
+                                    nameInput.focus = false
+                                    if (card.view) card.view.forceActiveFocus()
+                                    event.accepted = true
+                                }
+                            }
+                            Text {
+                                anchors.fill: nameInput
+                                verticalAlignment: Text.AlignVCenter
+                                visible: nameInput.text === "" && !nameInput.activeFocus
+                                text: root.sysUser
+                                elide: Text.ElideRight
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.textSizeBody * card.u
+                                color: Theme.textDim
+                                opacity: 0.6
                             }
                         }
-                        Text {
-                            anchors.fill: nameInput
-                            verticalAlignment: Text.AlignVCenter
-                            visible: nameInput.text === "" && !nameInput.activeFocus
-                            text: root.sysUser
-                            elide: Text.ElideRight
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.textSizeBody * card.u
-                            color: Theme.textDim
-                            opacity: 0.6
-                        }
+                    }
+                    Text {
+                        width: parent.width
+                        height: 28 * card.u
+                        verticalAlignment: Text.AlignBottom
+                        bottomPadding: 3 * card.u
+                        text: "Media and labels"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.textSizeSmall * card.u
+                        font.bold: true
+                        color: Theme.textDim
+                    }
+                    Grid {
+                        width: parent.width; columns: 2; columnSpacing: 18 * card.u
+                        ToggleRow { key: "showMedia"; label: "Now playing" }
+                        ToggleRow { key: "showControls"; label: "Media controls" }
+                        ToggleRow { key: "showLayout"; label: "Layout label" }
+                        ToggleRow { key: "showCaps"; label: "Caps Lock hint" }
                     }
                 }
 
-                // ---------------- INPUT FIELD ----------------
-                SecHeader { skey: "field"; label: "Password field" }
-                Grid {
-                    visible: !root.isCollapsed("field")
-                    width: parent.width; columns: 2; columnSpacing: 18 * card.u
-                    SliderRow { key: "fieldScale"; label: "Scale" }
-                    SliderRow { key: "fieldWidth"; label: "Width" }
-                    SliderRow { key: "fieldHeight"; label: "Height" }
-                    SliderRow { key: "outlineWidth"; label: "Outline" }
-                    SliderRow { key: "fieldRadius"; label: "Roundness" }
-                    SliderRow { key: "dotSize"; label: "Dot size" }
-                    SliderRow { key: "dotSpacing"; label: "Dot spacing" }
-                    SliderRow { key: "fieldOffsetY"; label: "Vertical offset" }
-                    SliderRow { key: "fieldBgOpacity"; label: "Background opacity" }
-                    ToggleRow { key: "fadeOnEmpty"; label: "Fade when empty" }
-                    ToggleRow { key: "showFailText"; label: "Fail text" }
-                    ToggleRow { key: "showSwitchUser"; label: "Switch user button" }
-                }
-
-                // ---------------- TEXT SIZES (folded) ----------------
-                SecHeader { skey: "sizes"; label: "Text sizes" }
-                Grid {
+                // ---------------- SIZE ----------------
+                SecHeader { skey: "sizes"; label: "Size" }
+                Column {
                     visible: !root.isCollapsed("sizes")
-                    width: parent.width; columns: 2; columnSpacing: 18 * card.u
-                    SliderRow { key: "timeSize"; label: "Time" }
-                    SliderRow { key: "dateSize"; label: "Date" }
-                    SliderRow { key: "layoutSize"; label: "Layout label" }
-                    SliderRow { key: "mediaSize"; label: "Now playing" }
-                    SliderRow { key: "controlSize"; label: "Media controls" }
+                    width: parent.width
+                    Text {
+                        width: parent.width
+                        height: 28 * card.u
+                        verticalAlignment: Text.AlignBottom
+                        bottomPadding: 3 * card.u
+                        text: "Clock and date"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.textSizeSmall * card.u
+                        font.bold: true
+                        color: Theme.textDim
+                    }
+                    Grid {
+                        width: parent.width; columns: 2; columnSpacing: 18 * card.u
+                        SliderRow { key: "timeSize"; label: "Time" }
+                        SliderRow { key: "minuteSize"; label: "Minutes size" }
+                        SliderRow { key: "secondsSize"; label: "Seconds / AM-PM size" }
+                        SliderRow { key: "dateSize"; label: "Date" }
+                    }
+                    Text {
+                        width: parent.width
+                        height: 28 * card.u
+                        verticalAlignment: Text.AlignBottom
+                        bottomPadding: 3 * card.u
+                        text: "Profile"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.textSizeSmall * card.u
+                        font.bold: true
+                        color: Theme.textDim
+                    }
+                    Grid {
+                        width: parent.width; columns: 2; columnSpacing: 18 * card.u
+                        SliderRow { key: "pfpSize"; label: "Picture size"; enabled: root.cfg.showPfp }
+                        SliderRow { key: "userSize"; label: "Name size"; enabled: root.cfg.showUser }
+                    }
+                    Text {
+                        width: parent.width
+                        height: 28 * card.u
+                        verticalAlignment: Text.AlignBottom
+                        bottomPadding: 3 * card.u
+                        text: "Media and labels"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.textSizeSmall * card.u
+                        font.bold: true
+                        color: Theme.textDim
+                    }
+                    Grid {
+                        width: parent.width; columns: 2; columnSpacing: 18 * card.u
+                        SliderRow { key: "mediaSize"; label: "Now playing" }
+                        SliderRow { key: "mediaWidth"; label: "Marquee width" }
+                        SliderRow { key: "controlSize"; label: "Media controls" }
+                        SliderRow { key: "layoutSize"; label: "Layout label" }
+                    }
                 }
 
-                // ---------------- POSITIONS (folded) ----------------
-                SecHeader { skey: "positions"; label: "Positions" }
-                Grid {
-                    visible: !root.isCollapsed("positions")
-                    width: parent.width; columns: 2; columnSpacing: 18 * card.u
-                    SliderRow { key: "timeY"; label: "Time (from top)" }
-                    SliderRow { key: "dateY"; label: "Date (min. from top)" }
-                    SliderRow { key: "layoutY"; label: "Layout (from mid)" }
-                    SliderRow { key: "mediaY"; label: "Now playing" }
-                    SliderRow { key: "controlsY"; label: "Controls" }
-                    SliderRow { key: "mediaWidth"; label: "Marquee width" }
-                    SliderRow { key: "controlSpacing"; label: "Control spacing" }
-                    SliderRow { key: "stackGap"; label: "Spacing below clock" }
-                    SliderRow { key: "ampmGap"; label: "AM/PM spacing" }
-                }
-
-                // ---------------- COLORS (folded) ----------------
+                // ---------------- COLORS ----------------
                 SecHeader { skey: "colors"; label: "Colors" }
-                Grid {
+                Column {
                     visible: !root.isCollapsed("colors")
-                    width: parent.width; columns: 1
-                    ColorPickRow { key: "outlineColor"; label: "Outline" }
-                    ColorPickRow { key: "checkColor"; label: "Checking" }
-                    ColorPickRow { key: "failColor"; label: "Failed" }
-                    ColorPickRow { key: "dotColor"; label: "Dots" }
-                    ColorPickRow { key: "timeColor"; label: "Hour / time" }
-                    ColorPickRow { key: "minuteColor"; label: "Minutes" }
-                    ColorPickRow { key: "secondsColor"; label: "Seconds / AM-PM" }
-                    ColorPickRow { key: "dateColor"; label: "Date" }
-                    ColorPickRow { key: "layoutColor"; label: "Layout label" }
-                    ColorPickRow { key: "mediaColor"; label: "Now playing / controls" }
-                    ColorPickRow { key: "userColor"; label: "Name" }
+                    width: parent.width
+                    Text {
+                        width: parent.width
+                        height: 28 * card.u
+                        verticalAlignment: Text.AlignBottom
+                        bottomPadding: 3 * card.u
+                        text: "Clock and date"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.textSizeSmall * card.u
+                        font.bold: true
+                        color: Theme.textDim
+                    }
+                    Grid {
+                        width: parent.width; columns: 1
+                        ColorPickRow { key: "timeColor"; label: "Hour / time" }
+                        ColorPickRow { key: "minuteColor"; label: "Minutes" }
+                        ColorPickRow { key: "secondsColor"; label: "Seconds / AM-PM" }
+                        ColorPickRow { key: "dateColor"; label: "Date" }
+                    }
+                    Text {
+                        width: parent.width
+                        height: 28 * card.u
+                        verticalAlignment: Text.AlignBottom
+                        bottomPadding: 3 * card.u
+                        text: "Password field"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.textSizeSmall * card.u
+                        font.bold: true
+                        color: Theme.textDim
+                    }
+                    Grid {
+                        width: parent.width; columns: 1
+                        ColorPickRow { key: "dotColor"; label: "Dots" }
+                        ColorPickRow { key: "outlineColor"; label: "Outline" }
+                        ColorPickRow { key: "checkColor"; label: "Checking" }
+                        ColorPickRow { key: "failColor"; label: "Failed" }
+                    }
+                    Text {
+                        width: parent.width
+                        height: 28 * card.u
+                        verticalAlignment: Text.AlignBottom
+                        bottomPadding: 3 * card.u
+                        text: "Other"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.textSizeSmall * card.u
+                        font.bold: true
+                        color: Theme.textDim
+                    }
+                    Grid {
+                        width: parent.width; columns: 1
+                        ColorPickRow { key: "userColor"; label: "Name" }
+                        ColorPickRow { key: "layoutColor"; label: "Layout label" }
+                        ColorPickRow { key: "mediaColor"; label: "Now playing / controls" }
+                    }
+                }
+
+                // ---------------- GRADIENTS ----------------
+                SecHeader { skey: "gradient"; label: "Gradients" }
+                Column {
+                    visible: !root.isCollapsed("gradient")
+                    width: parent.width
+                    Text {
+                        width: parent.width
+                        height: 28 * card.u
+                        verticalAlignment: Text.AlignBottom
+                        bottomPadding: 3 * card.u
+                        text: "Clock"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.textSizeSmall * card.u
+                        font.bold: true
+                        color: Theme.textDim
+                    }
+                    Grid {
+                        width: parent.width; columns: 2; columnSpacing: 18 * card.u
+                        ToggleRow { key: "clockGradient"; label: "Clock gradient" }
+                        Item { width: root.cellW(parent); height: 30 * card.u }
+                        ColorPickRow { key: "gradColorA"; label: "Clock color A" }
+                        ColorPickRow { key: "gradColorB"; label: "Clock color B" }
+                        SliderRow { key: "gradStart"; label: "Clock start"; enabled: root.cfg.clockGradient }
+                        SliderRow { key: "gradEnd"; label: "Clock end"; enabled: root.cfg.clockGradient }
+                    }
+                    Text {
+                        width: parent.width
+                        height: 28 * card.u
+                        verticalAlignment: Text.AlignBottom
+                        bottomPadding: 3 * card.u
+                        text: "Dots"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.textSizeSmall * card.u
+                        font.bold: true
+                        color: Theme.textDim
+                    }
+                    Grid {
+                        width: parent.width; columns: 2; columnSpacing: 18 * card.u
+                        ToggleRow { key: "dotGradient"; label: "Dots gradient" }
+                        Item { width: root.cellW(parent); height: 30 * card.u }
+                        ColorPickRow { key: "dotGradColorA"; label: "Dots color A" }
+                        ColorPickRow { key: "dotGradColorB"; label: "Dots color B" }
+                        SliderRow { key: "dotGradStart"; label: "Dots start"; enabled: root.cfg.dotGradient }
+                        SliderRow { key: "dotGradEnd"; label: "Dots end"; enabled: root.cfg.dotGradient }
+                    }
+                    Text {
+                        width: parent.width
+                        height: 28 * card.u
+                        verticalAlignment: Text.AlignBottom
+                        bottomPadding: 3 * card.u
+                        text: "Outline"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.textSizeSmall * card.u
+                        font.bold: true
+                        color: Theme.textDim
+                    }
+                    Grid {
+                        width: parent.width; columns: 2; columnSpacing: 18 * card.u
+                        ToggleRow { key: "outlineGradient"; label: "Outline gradient" }
+                        Item { width: root.cellW(parent); height: 30 * card.u }
+                        ColorPickRow { key: "outlineGradColorA"; label: "Outline color A" }
+                        ColorPickRow { key: "outlineGradColorB"; label: "Outline color B" }
+                        SliderRow { key: "outlineGradStart"; label: "Outline start"; enabled: root.cfg.outlineGradient }
+                        SliderRow { key: "outlineGradEnd"; label: "Outline end"; enabled: root.cfg.outlineGradient }
+                    }
+                }
+
+                // ---------------- PASSWORD FIELD ----------------
+                SecHeader { skey: "field"; label: "Password field" }
+                Column {
+                    visible: !root.isCollapsed("field")
+                    width: parent.width
+                    Text {
+                        width: parent.width
+                        height: 28 * card.u
+                        verticalAlignment: Text.AlignBottom
+                        bottomPadding: 3 * card.u
+                        text: "Shape"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.textSizeSmall * card.u
+                        font.bold: true
+                        color: Theme.textDim
+                    }
+                    Grid {
+                        width: parent.width; columns: 2; columnSpacing: 18 * card.u
+                        SliderRow { key: "fieldScale"; label: "Scale" }
+                        SliderRow { key: "fieldWidth"; label: "Width" }
+                        SliderRow { key: "fieldHeight"; label: "Height" }
+                        SliderRow { key: "fieldRadius"; label: "Roundness" }
+                        SliderRow { key: "outlineWidth"; label: "Outline" }
+                        SliderRow { key: "fieldOffsetY"; label: "Vertical offset" }
+                        SliderRow { key: "fieldBgOpacity"; label: "Background opacity" }
+                    }
+                    Text {
+                        width: parent.width
+                        height: 28 * card.u
+                        verticalAlignment: Text.AlignBottom
+                        bottomPadding: 3 * card.u
+                        text: "Dots"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.textSizeSmall * card.u
+                        font.bold: true
+                        color: Theme.textDim
+                    }
+                    Grid {
+                        width: parent.width; columns: 2; columnSpacing: 18 * card.u
+                        SliderRow { key: "dotSize"; label: "Dot size" }
+                        SliderRow { key: "dotSpacing"; label: "Dot spacing" }
+                        ToggleRow { key: "dotAnim"; label: "Dot pop animation" }
+                    }
+                    Text {
+                        width: parent.width
+                        height: 28 * card.u
+                        verticalAlignment: Text.AlignBottom
+                        bottomPadding: 3 * card.u
+                        text: "Options"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.textSizeSmall * card.u
+                        font.bold: true
+                        color: Theme.textDim
+                    }
+                    Grid {
+                        width: parent.width; columns: 2; columnSpacing: 18 * card.u
+                        ToggleRow { key: "fadeOnEmpty"; label: "Fade input when empty" }
+                        ToggleRow { key: "showFailText"; label: "Fail text" }
+                        ToggleRow { key: "showSwitchUser"; label: "Switch user button" }
+                    }
                 }
             }
         }
@@ -1932,7 +2240,7 @@ Scope {
                 }
                 Text {
                     id: apT
-                    visible: !root.cfg.clock24 && root.cfg.showAmPm
+                    visible: !root.clock24 && root.cfg.showAmPm
                     x: timeLbl.vert ? (timeLbl.width - width) / 2
                                     : (secT.visible ? secT.x + secT.implicitWidth
                                                     : minT.x + minT.implicitWidth) + timeLbl.hgap

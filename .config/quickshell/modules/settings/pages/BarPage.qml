@@ -121,10 +121,11 @@ Item {
               "insetH", "insetV", "margin", "scale", "borderOpacity", "borderWidth",
               "border", "allScreens", "dragModules", "syncOpacity", "noReserve"],
         modules: ["hidden"],
-        clock: ["clockScale", "clockBold", "dateBold", "clock24", "clockSeconds", "clockPadHour",
+        units: ["clock24", "weatherF"],
+        clock: ["clockScale", "clockBold", "dateBold", "clockSeconds", "clockPadHour",
                 "clockAmPm", "clockDate", "clockDay", "clockDot", "clockDayOnly", "clockCase",
                 "dateOrder", "clockDivider"],
-        weather: ["weatherF", "weatherSymbol", "weatherNumber", "weatherIcon", "weatherCase"],
+        weather: ["weatherSymbol", "weatherNumber", "weatherIcon", "weatherCase"],
         workspaces: ["wsStyle", "wsText", "wsTextScale", "wsDot", "wsGap",
                      "tasksScale", "tasksGap", "tasksColor"],
         media: ["mediaStyle", "mediaIcon", "mediaScroll", "mediaMusicOnly", "mediaMaxW", "mediaVizWidth",
@@ -575,7 +576,29 @@ Item {
                     }
                 }
             }
-
+            // ---------------- TIME & TEMPERATURE (bar, panel, lock screen) ----------------
+            Section {
+                id: secUnits
+                title: "TIME & TEMPERATURE"; key: "units"
+                Card {
+                    BarChoice {
+                        label: "CLOCK FORMAT"
+                        options: ["12", "24"]
+                        labels: ({ "12": "12-HOUR", "24": "24-HOUR" })
+                        maxCols: 2
+                        current: page.val("clock24") ? "24" : "12"
+                        onPicked: v => page.set("clock24", v === "24")
+                    }
+                    BarChoice {
+                        label: "TEMPERATURE"
+                        options: ["c", "f"]
+                        labels: ({ c: "°C", f: "°F" })
+                        maxCols: 2
+                        current: page.val("weatherF") ? "f" : "c"
+                        onPicked: v => page.set("weatherF", v === "f")
+                    }
+                }
+            }
             // ---------------- CLOCK ----------------
             // Calendar / side panel appearance is configured inside SidePanel settings.
             Section {
@@ -603,10 +626,6 @@ Item {
                             label: "BOLD DATE"; checked: page.val("dateBold")
                             enabled: page.val("clockDate")
                             onToggled: v => page.set("dateBold", v)
-                        }
-                        ToggleRow {
-                            label: "24-HOUR"; checked: page.val("clock24")
-                            onToggled: v => page.set("clock24", v)
                         }
                         ToggleRow {
                             label: "SECONDS"; checked: page.val("clockSeconds")
@@ -681,10 +700,6 @@ Item {
 
                     Cols {
                         cols: 3
-                        ToggleRow {
-                            label: "FAHRENHEIT"; checked: page.val("weatherF")
-                            onToggled: v => page.set("weatherF", v)
-                        }
                         ToggleRow {
                             label: "° SYMBOL"; checked: page.val("weatherSymbol")
                             enabled: page.val("weatherNumber")
