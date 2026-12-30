@@ -133,6 +133,7 @@ property var navItems: [
         { page: "SidePanelPage", title: "Calendar & weather", key: "calendar" },
         { page: "SidePanelPage", title: "Quick actions", key: "quick" },
         { page: "SidePanelPage", title: "Notifications", key: "notifs" },
+        { page: "SidePanelPage", title: "Background image", key: "image" },
         { page: "SidePanelPage", title: "Sections", key: "sections" },
         { page: "SidePanelPage", title: "Tips", key: "tips" },
 
@@ -238,7 +239,7 @@ property var navItems: [
     property bool dragging: false
     property bool resizing: false
 
-    property real cardHeightCenter: Math.min(680, root.winH - cardMargin * 2)
+    property real cardHeightCenter: Math.min(670, root.winH - cardMargin * 2)
     property real cardHeightSnapped: cardHeightCenter * 0.6
     property real cardWidthCenter: Math.min(980, root.winW - cardMargin * 2)
     property real cardWidthSnapped: cardWidthCenter * 0.85
@@ -300,15 +301,15 @@ property var navItems: [
     function applySnap(pos) {
         switch (pos) {
         case "top":
-            cardWidth = cardWidthCenter
-            cardHeight = cardHeightSnapped
+            cardWidth = cardWidthCenter * 0.9
+            cardHeight = cardHeightSnapped * 0.9
             cardX = (root.winW - cardWidth) / 2
             // compensate for scale so the *visible* top edge is ~10 px from the screen
             cardY = 10 - cardHeight * (1 - sc) / 2
             break
         case "bottom":
-            cardWidth = cardWidthCenter
-            cardHeight = cardHeightSnapped
+            cardWidth = cardWidthCenter * 0.9
+            cardHeight = cardHeightSnapped * 0.9
             cardX = (root.winW - cardWidth) / 2
             // compensate for scale so the *visible* bottom edge is ~10 px from the screen
             cardY = root.winH - cardHeight + cardHeight * (1 - sc) / 2 - 10

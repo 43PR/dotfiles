@@ -1048,7 +1048,7 @@ mask_other_notification_daemons
 
     # --- flathub ---
     if is_installed flatpak && [[ "$ONLINE" -eq 1 ]]; then
-        if sudo flatpak remote-add --if-not-exists --noninteractive flathub https://dl.flathub.org/repo/flathub.flatpakrepo; then
+        if sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo; then
             info "Flathub remote configured."
         else
             note_warning "Could not add the Flathub remote."

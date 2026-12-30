@@ -76,6 +76,7 @@ PanelWindow {
     property var categories: []          // "" = loose files in the root folder
     property string category: ""
     property string wantedCategory: ""   // last one you picked (saved)
+    property string mainName: ""          // custom label for the Main category ("" = "Main")
     readonly property string wallpaperRoot: wallpaperPath.replace(/\/+$/, "")
     property string shownCategory: ""     // folder on screen (changes after the fade-out)
     readonly property string categoryDir: shownCategory === "" ? "" : encodeURIComponent(shownCategory) + "/"
@@ -237,7 +238,11 @@ PanelWindow {
 
     // ---- Settings state / helpers ----------------------------------------
     // ---- Folded menu sections (saved in settings.json as "collapsed": [...]) ----
-    property var collapsedSections: ({})
+    // Default for a new user: everything folded
+    property var collapsedSections: ({
+        layout: true, categories: true, edges: true, tilt3d: true, style: true,
+        behavior: true, audio: true, change: true, tips: true
+    })
     function isCollapsed(name) { return collapsedSections[name] === true }
     function toggleSection(name) {
         var c = Object.assign({}, collapsedSections)   // new object, so bindings update
@@ -296,6 +301,7 @@ PanelWindow {
         || resize !== resizeDefault
         || layoutMode !== layoutDefault
         || lanes !== lanesDefault
+        || mainName !== ""
 
     function snap(key, v) {
         var s = numSpec[key]
@@ -332,6 +338,7 @@ PanelWindow {
         resize = resizeDefault
         layoutMode = layoutDefault
         lanes = lanesDefault
+        mainName = ""
         applyResizeLive()
         applyReactive()
         saveState()
@@ -350,8 +357,8 @@ PanelWindow {
         if (Math.abs(menuZoom - 1) > 1e-6) s.menuZoom = menuZoom
         if (panelX >= 0 && panelY >= 0) { s.panelX = panelX; s.panelY = panelY }
         if (wantedCategory !== "") s.category = wantedCategory
-        var folded = Object.keys(collapsedSections)
-        if (folded.length > 0) s.collapsed = folded
+        if (mainName !== "") s.mainName = mainName
+        s.collapsed = Object.keys(collapsedSections)
         stateFile.setText(JSON.stringify(s))
     }
 
@@ -380,6 +387,7 @@ PanelWindow {
                     main.panelY = s.panelY
                 }
                 if (typeof s.category === "string") main.wantedCategory = s.category
+                if (typeof s.mainName === "string") main.mainName = s.mainName
                 if (Array.isArray(s.collapsed)) {
                     var folded = {}
                     s.collapsed.forEach(k => { if (typeof k === "string") folded[k] = true })
@@ -580,31 +588,44 @@ PanelWindow {
             horizontalAlignment: Text.AlignHCenter
         }
     }
+
     Item {
         id: categoryBar
-        readonly property real gap: 140 * main.ui    // distance between names
-        readonly property real angle: 0              // horizontal
+        readonly property real gap: 100 * main.ui      // horizontal distance from center to sides
+        readonly property real rise: 22 * main.ui     // how much higher the selected one sits
+        readonly property real nameWidth: 100 * main.ui
+        readonly property real angle: 0               // horizontal
         readonly property string font: "Bebas Neue"
+        readonly property int count: main.categories.length
         readonly property int current: Math.max(0, main.categories.indexOf(main.category))
-        readonly property int maxShown: 4
-        readonly property int shown: Math.min(main.categories.length, maxShown)
-        property int first: 0       // index of the leftmost visible name
 
-        // Moves the visible window only when the selection leaves it
+        // Endless position: it keeps counting up / down, and wraps with mod()
+        property int turn: 0
+        property real pos: turn                       // animated version of turn
+        property bool ready: false                    // no sliding on startup
+        Behavior on pos {
+            enabled: categoryBar.ready
+            NumberAnimation { duration: 280; easing.type: Easing.OutCubic }
+        }
+
+        function mod(a, m) { return ((a % m) + m) % m }
+
+        // Rotates to the selected category, taking the shortest way around
         function follow() {
-            var f = first
-            if (current < f) f = current
-            else if (current >= f + maxShown) f = current - maxShown + 1
-            first = Math.max(0, Math.min(f, main.categories.length - shown))
+            if (count === 0) return
+            let d = mod(current - mod(turn, count), count)
+            if (d > count / 2) d -= count
+            turn += d
+            ready = true
         }
         onCurrentChanged: Qt.callLater(follow)
-        onShownChanged: Qt.callLater(follow)
+        onCountChanged: Qt.callLater(follow)
 
-        visible: main.categories.length > 0
+        visible: count > 0
         opacity: main.fade
         z: 5
-        width: shown * gap + 100 * main.ui
-        height: 50 * main.ui
+        width: 2 * gap + nameWidth + 40 * main.ui
+        height: 70 * main.ui
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 24 * main.ui
@@ -623,26 +644,33 @@ PanelWindow {
             }
         }
 
+        // 3 visible names, plus one hidden on each side to fade in / out
         Repeater {
-            model: main.categories
+            model: 5
             delegate: Text {
                 id: cat
-                required property string modelData
                 required property int index
-                readonly property int slot: index - categoryBar.first   // position in the window
-                readonly property bool inView: slot >= 0 && slot < categoryBar.shown
-                readonly property bool selected: index === categoryBar.current
+                readonly property int virtualIndex: Math.round(categoryBar.pos) + index - 2
+                readonly property real offset: virtualIndex - categoryBar.pos   // 0 = center
+                readonly property real dist: Math.abs(offset)
+                readonly property string name: categoryBar.count > 0
+                    ? (main.categories[categoryBar.mod(virtualIndex, categoryBar.count)] ?? "") : ""
 
-                text: modelData === "" ? "Main" : modelData
-                width: 110 * main.ui
+                text: name === "" ? (main.mainName.trim() || "Main") : name
+                width: categoryBar.nameWidth
                 elide: Text.ElideRight
                 horizontalAlignment: Text.AlignHCenter
-                x: categoryBar.width / 2 - width / 2 + (slot - (categoryBar.shown - 1) / 2) * categoryBar.gap
-                y: (categoryBar.height - height) / 2
+                // Each step is a quarter turn: top -> side -> bottom (hidden)
+                readonly property real turnAngle: offset * Math.PI / 2
+                x: categoryBar.width / 2 - width / 2 + Math.sin(turnAngle) * categoryBar.gap
+                y: 8 * main.ui + (1 - Math.cos(turnAngle)) * categoryBar.rise
+                z: 2 - dist
                 transformOrigin: Item.Center
                 rotation: categoryBar.angle
-                scale: selected ? 1.25 : 1
-                opacity: !inView ? 0 : selected ? 1 : 0.6
+                scale: 1 + 0.25 * Math.max(0, 1 - dist)
+                opacity: categoryBar.count === 1 ? (dist < 0.5 ? 1 : 0)
+                         : dist <= 1 ? 1 - 0.4 * dist
+                         : 0.6 * Math.max(0, 2 - dist)
                 visible: opacity > 0
                 color: "#ffffff"
                 style: Text.Raised
@@ -651,14 +679,14 @@ PanelWindow {
                 font.pixelSize: 14 * main.ui
                 font.letterSpacing: 2 * main.ui
 
-                Behavior on x { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
-                Behavior on scale { NumberAnimation { duration: 200 } }
-                Behavior on opacity { NumberAnimation { duration: 200 } }
-
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: main.pickCategory(cat.modelData)
+                    onClicked: {
+                        const picked = cat.name
+                        categoryBar.turn = cat.virtualIndex   // slide from the side you clicked
+                        main.pickCategory(picked)
+                    }
                 }
             }
         }
@@ -1352,6 +1380,12 @@ PanelWindow {
                         SliderRow { key: "sizeCurve"; label: "Size falloff curve" }
                     }
 
+                    FoldHeader { section: "categories"; title: "Categories" }
+                    SectionBody {
+                        section: "categories"
+                        TextRow { label: "Main category name" }
+                    }
+
                     FoldHeader { section: "edges"; title: "Edges" }
                     SectionBody {
                         section: "edges"
@@ -1798,7 +1832,76 @@ PanelWindow {
             }
         }
     }
+    // Text field for the Main category name. Up / Down move focus, Esc closes the menu.
+    component TextRow: Item {
+        id: txr
+        property var host: main
+        property string label: ""
+        readonly property string value: host.mainName
+        readonly property real u: host.menuUi
+        readonly property QtObject th: host.th
 
+        width: parent?.width ?? 0
+        height: 62 * u
+
+        // Keeps the field in sync after loading settings or "Reset all"
+        onValueChanged: if (input.text !== value) input.text = value
+
+        Text {
+            y: 6 * txr.u
+            text: txr.label
+            font.family: txr.th.fontFamily
+            font.pixelSize: txr.th.textSizeGroup * txr.u
+            font.bold: true
+            color: txr.th.text
+        }
+
+        Rectangle {
+            y: 28 * txr.u
+            width: parent.width
+            height: 28 * txr.u
+            radius: Math.min(8 * txr.u, txr.th.radius * txr.u)
+            color: txr.th.alpha(txr.th.text, 0.1)
+            border.width: input.activeFocus ? Math.max(1, Math.round(txr.u)) : 0
+            border.color: txr.th.accent
+
+            TextInput {
+                id: input
+                anchors.fill: parent
+                anchors.leftMargin: 10 * txr.u
+                anchors.rightMargin: 10 * txr.u
+                verticalAlignment: TextInput.AlignVCenter
+                activeFocusOnTab: true
+                selectByMouse: true
+                clip: true
+                maximumLength: 20
+                font.family: txr.th.fontFamily
+                font.pixelSize: txr.th.textSizeBody * txr.u
+                color: txr.th.text
+                selectionColor: txr.th.accent
+                selectedTextColor: txr.th.bgPanel
+
+                Component.onCompleted: text = txr.value
+                onActiveFocusChanged: if (activeFocus) txr.host.ensureVisible(txr, 32 * txr.u)
+                onTextEdited: {
+                    txr.host.mainName = text
+                    saveTimer.restart()
+                }
+                onEditingFinished: txr.host.saveState()
+
+                Keys.onUpPressed: txr.host.focusStep(input, false)
+                Keys.onDownPressed: txr.host.focusStep(input, true)
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: input.text === ""
+                    text: "Main"
+                    font: input.font
+                    color: txr.th.textDim
+                }
+            }
+        }
+    }
     // Row of selectable chips (one choice out of a list of strings).
     // Keyboard: Left / Right pick the previous / next option, Home / End the
     // first / last, Up / Down move focus.

@@ -757,8 +757,19 @@ Item {
                             onPicked: v => page.set("notifIconColor", v)
                         }
                     }
-                    Divider {}
-                    GroupLabel { text: "BACKGROUND IMAGE" }
+                }
+            }
+            // ---------------- BACKGROUND IMAGE ----------------
+            Section {
+                title: "BACKGROUND IMAGE"; key: "image"
+
+                Note {
+                    visible: !page.isCollapsed("image") && !page.val("showNotifs")
+                    text: "Turn on NOTIFICATIONS under Sections to use these options."
+                }
+
+                Card {
+                    enabled: page.val("showNotifs")
                     Row {
                         width: parent.width; spacing: 6
                         SmallButton {

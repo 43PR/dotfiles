@@ -7,10 +7,10 @@ import Quickshell.Hyprland
 QtObject {
     id: root
 
-    property int radius: 10
-    property real tiltStrength: 4
-    property real settingsScale: 1.0
-    property bool settingsBorder: true
+    property int radius: 13
+    property real tiltStrength: 2
+    property real settingsScale: 0.95
+    property bool settingsBorder: false
     property string fontFamily: "JetBrains Mono"
     property string iconFont: "JetBrainsMono Nerd Font"
     property FontLoader tablerLoader: FontLoader {
@@ -31,7 +31,7 @@ QtObject {
     property real bgAlpha: 0.7
 
     // ---- Global border opacity (Hyprland window borders + Theme.accent) ----
-    property real borderOpacity: 1.0
+    property real borderOpacity: 0.7
 
     // ---- Global border width (px) for cards, buttons and collapse buttons ----
     property real borderWidth: 1
