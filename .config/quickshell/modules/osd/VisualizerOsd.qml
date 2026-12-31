@@ -82,6 +82,15 @@ Scope {
     property real offsetX: 0
     property real offsetY: 0
     property bool dragging: false
+
+    // ---- tilt (pose = pointer position, -0.5..0.5) -------------------------------
+    property int tiltStrength: 0
+    property bool tiltFrozen: false
+    property real tiltPosX: 0
+    property real tiltPosY: 0
+    property bool dupTiltFrozen: false
+    property real dupTiltPosX: 0
+    property real dupTiltPosY: 0
     property real winW: 0
     property real winH: 0
     readonly property int keepVisible: 40
@@ -257,9 +266,10 @@ Scope {
         vizOpacity:    { min: 0,  max: 100,  def: 70 },
         bgOpacity:     { min: 0,  max: 100,  def: 0 },
         borderOpacity: { min: 0,  max: 100,  def: 0 },
-        borderWidth:   { min: 0,  max: 4,    def: 1 }
+        borderWidth:   { min: 0,  max: 4,    def: 1 },
+        tiltStrength:  { min: 0,  max: 70,   def: 0 }
     })
-    readonly property var boolKeys: ["mirror", "roundCaps", "ringInnerBars", "clickToHide", "onTop", "showOnStartup", "pinToWorkspace", "dupOn", "customWidth", "dupCustomWidth", "vizCustom", "dupOwnColor", "dupCustom", "innerOwnColor", "innerCustom"]
+    readonly property var boolKeys: ["mirror", "roundCaps", "ringInnerBars", "clickToHide", "onTop", "showOnStartup", "pinToWorkspace", "dupOn", "customWidth", "dupCustomWidth", "vizCustom", "dupOwnColor", "dupCustom", "innerOwnColor", "innerCustom", "tiltFrozen", "dupTiltFrozen"]
     readonly property var colorKeys: ["vizColor", "bgColor", "borderColor", "dupColor", "innerColor"]
 
     FileView {
@@ -276,6 +286,10 @@ Scope {
                 if (typeof s.offsetY === "number") root.offsetY = s.offsetY
                 if (typeof s.dupOffsetX === "number") root.dupOffsetX = s.dupOffsetX
                 if (typeof s.dupOffsetY === "number") root.dupOffsetY = s.dupOffsetY
+                if (typeof s.tiltPosX === "number") root.tiltPosX = s.tiltPosX
+                if (typeof s.tiltPosY === "number") root.tiltPosY = s.tiltPosY
+                if (typeof s.dupTiltPosX === "number") root.dupTiltPosX = s.dupTiltPosX
+                if (typeof s.dupTiltPosY === "number") root.dupTiltPosY = s.dupTiltPosY
                 Object.keys(root.numSpec).forEach(function (k) {
                     if (typeof s[k] === "number")
                         root[k] = Math.max(root.numSpec[k].min, Math.min(root.numSpec[k].max, Math.round(s[k])))
@@ -324,6 +338,12 @@ Scope {
         s.dupOn = dupOn
         s.dupOffsetX = Math.round(dupOffsetX)
         s.dupOffsetY = Math.round(dupOffsetY)
+        s.tiltFrozen = tiltFrozen
+        s.tiltPosX = tiltPosX
+        s.tiltPosY = tiltPosY
+        s.dupTiltFrozen = dupTiltFrozen
+        s.dupTiltPosX = dupTiltPosX
+        s.dupTiltPosY = dupTiltPosY
         stateFile.setText(JSON.stringify(s, null, 2))
     }
 
@@ -500,20 +520,54 @@ Scope {
 
                     HoverHandler { id: dupHover }
 
+                    property real liveX: 0
+                    property real liveY: 0
+                    readonly property real poseX: root.dupTiltFrozen ? root.dupTiltPosX : liveX
+                    readonly property real poseY: root.dupTiltFrozen ? root.dupTiltPosY : liveY
+                    onHoveringChanged: if (!hovering) { liveX = 0; liveY = 0 }
+
+                    function toggleFreeze() {
+                        if (!root.dupTiltFrozen) { root.dupTiltPosX = liveX; root.dupTiltPosY = liveY }
+                        root.dupTiltFrozen = !root.dupTiltFrozen
+                        root.savePosition()
+                    }
+
+                    transform: [
+                        Rotation {
+                            origin.x: dupCard.width / 2; origin.y: dupCard.height / 2
+                            axis { x: 1; y: 0; z: 0 }
+                            angle: -dupCard.poseY * root.tiltStrength
+                            Behavior on angle { NumberAnimation { duration: Theme.animSlow; easing.type: Easing.OutCubic } }
+                        },
+                        Rotation {
+                            origin.x: dupCard.width / 2; origin.y: dupCard.height / 2
+                            axis { x: 0; y: 1; z: 0 }
+                            angle: dupCard.poseX * root.tiltStrength
+                            Behavior on angle { NumberAnimation { duration: Theme.animSlow; easing.type: Easing.OutCubic } }
+                        }
+                    ]
+
                     // drag to move, right-click opens settings
                     MouseArea {
                         id: dupDa
                         anchors.centerIn: parent
                         width: root.boxW(dupCard.width, dupCard.height, root.dupRotation)
                         height: root.boxH(dupCard.width, dupCard.height, root.dupRotation)
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                         cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
 
                         property real pressX: 0; property real pressY: 0
                         property real startX: 0; property real startY: 0
                         property bool moved: false
 
-                        HoverHandler { id: dupDaHover }
+                        HoverHandler {
+                            id: dupDaHover
+                            onPointChanged: {
+                                if (!hovered || root.dragging || root.rotating || root.resizing) return
+                                dupCard.liveX = Math.max(-0.5, Math.min(0.5, point.position.x / dupDa.width - 0.5))
+                                dupCard.liveY = Math.max(-0.5, Math.min(0.5, point.position.y / dupDa.height - 0.5))
+                            }
+                        }
 
                         function finish() {
                             if (!root.dragging) return
@@ -522,6 +576,7 @@ Scope {
                         }
 
                         onPressed: mouse => {
+                            if (mouse.button === Qt.MiddleButton) { dupCard.toggleFreeze(); return }
                             if (mouse.button === Qt.RightButton) { root.openSettings(); return }
                             var p = dupDa.mapToItem(scene, mouse.x, mouse.y)
                             pressX = p.x; pressY = p.y
@@ -741,14 +796,48 @@ Scope {
 
                     HoverHandler { id: cardHover }
 
+                    property real liveX: 0
+                    property real liveY: 0
+                    readonly property real poseX: root.tiltFrozen ? root.tiltPosX : liveX
+                    readonly property real poseY: root.tiltFrozen ? root.tiltPosY : liveY
+                    onHoveringChanged: if (!hovering) { liveX = 0; liveY = 0 }
+
+                    function toggleFreeze() {
+                        if (!root.tiltFrozen) { root.tiltPosX = liveX; root.tiltPosY = liveY }
+                        root.tiltFrozen = !root.tiltFrozen
+                        root.savePosition()
+                    }
+
+                    transform: [
+                        Rotation {
+                            origin.x: card.width / 2; origin.y: card.height / 2
+                            axis { x: 1; y: 0; z: 0 }
+                            angle: -card.poseY * root.tiltStrength
+                            Behavior on angle { NumberAnimation { duration: Theme.animSlow; easing.type: Easing.OutCubic } }
+                        },
+                        Rotation {
+                            origin.x: card.width / 2; origin.y: card.height / 2
+                            axis { x: 0; y: 1; z: 0 }
+                            angle: card.poseX * root.tiltStrength
+                            Behavior on angle { NumberAnimation { duration: Theme.animSlow; easing.type: Easing.OutCubic } }
+                        }
+                    ]
+
                     // drag to move, click to hide (optional), right-click opens settings
                     MouseArea {
                         id: da
                         anchors.centerIn: parent
                         width: root.boxW(card.width, card.height, root.vizRotation)
                         height: root.boxH(card.width, card.height, root.vizRotation)
-                        HoverHandler { id: daHover }
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        HoverHandler {
+                            id: daHover
+                            onPointChanged: {
+                                if (!hovered || root.dragging || root.winDragging || root.rotating || root.resizing) return
+                                card.liveX = Math.max(-0.5, Math.min(0.5, point.position.x / da.width - 0.5))
+                                card.liveY = Math.max(-0.5, Math.min(0.5, point.position.y / da.height - 0.5))
+                            }
+                        }
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                         cursorShape: root.dragging || root.winDragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
 
                         property real pressX: 0; property real pressY: 0
@@ -767,6 +856,10 @@ Scope {
                         }
 
                         onPressed: mouse => {
+                            if (mouse.button === Qt.MiddleButton) {
+                                card.toggleFreeze()
+                                return
+                            }
                             if (mouse.button === Qt.RightButton) {
                                 root.openSettings()
                                 return

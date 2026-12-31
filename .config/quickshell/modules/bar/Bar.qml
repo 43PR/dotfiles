@@ -1737,7 +1737,7 @@ Scope {
     Component {
         id: btC
         Mod {
-            glyphSize: root.sz.icon - 2; glyph: root.btGlyph; glyphFont: "tabler-icons"
+            glyphSize: root.sz.icon - 2; glyph: root.btGlyph; glyphFont: Theme.tablerFont
             tone: !root.btOn ? "off" : root.btConnectedNames.length > 0 ? "connected" : "idle"; disabled: !root.hasBt
             disabledReason: "No Bluetooth adapter"; tip: root.btTip; primaryHint: "Bluetooth settings"
             secondaryHint: root.btOn ? "Turn Bluetooth off" : "Turn Bluetooth on"

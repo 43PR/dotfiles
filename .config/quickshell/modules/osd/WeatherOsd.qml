@@ -20,6 +20,7 @@ Scope {
     // keep in sync with weatherDefaults in WidgetsPage.qml
     readonly property var defaults: ({
         clickToHide: false, onTop: false, showOnStartup: false, pinToWorkspace: false,
+        tiltStrength: 0, tiltFrozen: false, tiltPosX: 0, tiltPosY: 0,
         globalScale: 75, cardW: 340, cardH: 280, cardRadius: 24, bgOpacity: 0, bgColor: "bg", fontFamily: "",
         gradient: true, gradStart: 0, gradEnd: 100, gradColorA: "textDim", gradColorB: "text",
         forecastDays: 5, alignLeft: true, infoShort: true,
@@ -344,6 +345,14 @@ Scope {
         stateFile.setText(JSON.stringify(s, null, 2))
     }
 
+    function saveTilt(frozen, px, py) {
+        var t = { tiltFrozen: frozen, tiltPosX: px, tiltPosY: py }
+        cfg = Object.assign({}, cfg, t)      // apply right away
+        var s = {}
+        try { s = JSON.parse(stateFile.text()) } catch (e) {}
+        stateFile.setText(JSON.stringify(Object.assign(s, t), null, 2))
+    }
+
     IpcHandler {
         target: "weather"
         function toggle(): void { root.shown = !root.shown }
@@ -553,12 +562,46 @@ Scope {
                         }
                     }
 
-                    HoverHandler { id: cardHover }
+                    property real liveX: 0
+                    property real liveY: 0
+                    readonly property real poseX: root.cfg.tiltFrozen ? root.cfg.tiltPosX : liveX
+                    readonly property real poseY: root.cfg.tiltFrozen ? root.cfg.tiltPosY : liveY
+                    readonly property real strength: Math.max(0, Math.min(70, root.cfg.tiltStrength))
+
+                    function toggleFreeze() {
+                        if (root.cfg.tiltFrozen) root.saveTilt(false, root.cfg.tiltPosX, root.cfg.tiltPosY)
+                        else root.saveTilt(true, liveX, liveY)
+                    }
+
+                    transform: [
+                        Rotation {
+                            origin.x: card.width / 2; origin.y: card.height / 2
+                            axis { x: 1; y: 0; z: 0 }
+                            angle: -card.poseY * card.strength
+                            Behavior on angle { NumberAnimation { duration: Theme.animSlow; easing.type: Easing.OutCubic } }
+                        },
+                        Rotation {
+                            origin.x: card.width / 2; origin.y: card.height / 2
+                            axis { x: 0; y: 1; z: 0 }
+                            angle: card.poseX * card.strength
+                            Behavior on angle { NumberAnimation { duration: Theme.animSlow; easing.type: Easing.OutCubic } }
+                        }
+                    ]
+
+                    HoverHandler {
+                        id: cardHover
+                        onPointChanged: {
+                            if (!hovered || root.dragging || root.winDragging) return
+                            card.liveX = Math.max(-0.5, Math.min(0.5, point.position.x / card.width - 0.5))
+                            card.liveY = Math.max(-0.5, Math.min(0.5, point.position.y / card.height - 0.5))
+                        }
+                        onHoveredChanged: if (!hovered) { card.liveX = 0; card.liveY = 0 }
+                    }
 
                     MouseArea {
                         id: da
                         anchors.fill: parent
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                         cursorShape: root.dragging || root.winDragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
 
                         property point press
@@ -579,6 +622,10 @@ Scope {
 
                         onPressed: mouse => {
                             moved = false
+                            if (mouse.button === Qt.MiddleButton) {
+                                card.toggleFreeze()
+                                return
+                            }
                             if (mouse.button === Qt.RightButton) {
                                 Quickshell.execDetached(["qs", "ipc", "call", "settings", "widgets"])
                                 return

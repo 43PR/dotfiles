@@ -41,7 +41,7 @@ Item {
     readonly property var mediaDefaults: ({
         mediaOsd: true, musicOnly: true, trackChangeOsd: true, showOnVolume: false,
         pinToWorkspace: false, showTips: false, showQueue: true, queueRows: 5,
-        mediaScale: 60, mediaTimeout: 3000, fadeMs: 150,
+        mediaScale: 60, mediaTimeout: 3000, fadeMs: 150, tiltStrength: 0, tiltFrozen: false,
         showArt: false, showTitle: true, showArtist: true, showControls: true,
         controlsBorder: true, showBar: true, showVisualizer: true,
         portrait: false, artistBelow: false, borderWidth: 1,
@@ -61,13 +61,13 @@ Item {
         cardWidth: 600, cardRadius: 24, textSize: 16, bottomGap: 80,
         bgOpacity: 0, borderOpacity: 0, dimOpacity: 35,
         bgColor: "bg", borderColor: "accent2", textColor: "text", dimColor: "textDim",
-        animMs: 400, nextRows: 1, prevRows: 0,
+        animMs: 400, nextRows: 1, prevRows: 0, tiltStrength: 0, tiltFrozen: false,
         textCustom: false, textHex: "#ffffff"
     })
     readonly property var clockDefaults: ({
         showSeconds: true, use24h: true, showAmPm: false, showDate: false, dateUpper: false, bold: false,
         clickToHide: false, onTop: false, showOnStartup: false, pinToWorkspace: false,
-        globalScale: 80,
+        globalScale: 80, tiltStrength: 0, tiltFrozen: false,
         hourSize: 56, minuteSize: 72, secondsSize: 56, dateSize: 18, letterSpacing: 0, lineSpacing: 4, padding: 20,
         cardRadius: 24, bgOpacity: 0, borderOpacity: 0, borderWidth: 1,
         dateFormat: "short", dateOrder: "md", fontFamily: "",
@@ -76,6 +76,7 @@ Item {
         clockGradient: true, gradStart: 0, gradEnd: 100, gradColorA: "textDim", gradColorB: "text"
     })
     readonly property var vizDefaults: ({
+        tiltStrength: 0, tiltFrozen: false, dupTiltFrozen: false,
         style: "ring", vizRotation: 0, mirror: true, roundCaps: true,
         offsetX: 0, offsetY: 0,
         customWidth: false,
@@ -94,6 +95,7 @@ Item {
     })
     readonly property var dateDefaults: ({
         clickToHide: false, onTop: false, showOnStartup: false, pinToWorkspace: false,
+        tiltStrength: 0, tiltFrozen: false,
         globalScale: 80, cardW: 340, cardH: 240, cardRadius: 24, bgOpacity: 0, bgColor: "bg", fontFamily: "",
         gradient: true, gradStart: 0, gradEnd: 100, gradColorA: "textDim", gradColorB: "text",
         dayPad: true, dayBold: false, monBold: true, wdBold: false, wdShort: true, wdUpper: true, monShort: false, monUpper: true,
@@ -179,6 +181,7 @@ Item {
         uiSlider("cardWidth", "WIDTH", 200, 1400, 10, " px"),
         uiSlider("textSize", "TEXT SIZE", 8, 48, 1, " px"),
         uiSlider("bottomGap", "DISTANCE FROM BOTTOM", 0, 1000, 10, " px"),
+        uiSlider("tiltStrength", "TILT STRENGTH", 0, 70, 1, ""),
         uiRadius, uiBorder
     ]
     readonly property var uiLyricsOpacity: [
@@ -201,6 +204,7 @@ Item {
         uiSlider("lineSpacing", "DATE SPACING", 0, 40, 1, " px", "showDate"),
         uiSlider("vertSpacing", "VERTICAL SPACING", -80, 40, 2, " px", "vertical"),
         uiSlider("padding", "PADDING", 0, 80, 2, " px"),
+        uiSlider("tiltStrength", "TILT STRENGTH", 0, 70, 1, ""),
         uiRadius, uiBorder
     ]
     readonly property var uiClockOpacity: [
@@ -231,7 +235,11 @@ Item {
         uiSlider("sensitivity", "SENSITIVITY", 20, 300, 10, "%"),
         uiSlider("barFps", "FRAME RATE", 5, 144, 5, " fps")
     ]
-    readonly property var uiVizShape: [ uiSlider("padding", "PADDING", 0, 80, 2, " px"), uiRadius, uiBorder ]
+    readonly property var uiVizShape: [
+        uiSlider("padding", "PADDING", 0, 80, 2, " px"),
+        uiSlider("tiltStrength", "TILT STRENGTH", 0, 70, 1, ""),
+        uiRadius, uiBorder
+    ]
     readonly property var colorIds: ["text", "textDim", "accent", "accent2", "bg", "black", "white"]
     readonly property var colorLabels: ({ text: "TEXT", textDim: "DIM TEXT", accent: "ACCENT", accent2: "ACCENT 2", bg: "BACKGROUND", black: "BLACK", white: "WHITE" })
 
@@ -291,6 +299,7 @@ Item {
         { k: "portraitWidth", l: "PORTRAIT WIDTH", min: 120, max: 700, step: 10, unit: " px" },
         { k: "artSize", l: "ART SIZE", min: 16, max: 200, step: 4, unit: " px", dep: "showArt" },
         { k: "cardRadius", l: "CORNER RADIUS", min: 0, max: 80, step: 2, unit: " px" },
+        { k: "tiltStrength", l: "TILT STRENGTH", min: 0, max: 70, step: 1, unit: "" },
         { k: "borderWidth", l: "BORDER WIDTH", min: 0, max: 4, step: 1, unit: " px" }
     ]
     readonly property var medOpacitySliders: [
@@ -637,6 +646,7 @@ Item {
     }
     readonly property var weatherDefaults: ({
         clickToHide: false, onTop: false, showOnStartup: false, pinToWorkspace: false,
+        tiltStrength: 0, tiltFrozen: false,
         globalScale: 75, cardW: 340, cardH: 280, cardRadius: 24, bgOpacity: 0, bgColor: "bg", fontFamily: "",
         gradient: true, gradStart: 0, gradEnd: 100, gradColorA: "textDim", gradColorB: "text",
         forecastDays: 5, alignLeft: true, infoShort: true,
@@ -1193,7 +1203,10 @@ Item {
                             current: dateW.val("fontFamily")
                             onPicked: v => dateW.set("fontFamily", v)
                         }
-                        SliderGrid { store: dateW; specs: page.uiDateLayout }
+                        SliderGrid {
+                            store: dateW
+                            specs: page.uiDateLayout.concat([page.uiSlider("tiltStrength", "TILT STRENGTH", 0, 70, 1, "")])
+                        }
                     }
                     Repeater {
                         model: page.dateElements
@@ -1267,7 +1280,10 @@ Item {
                             current: weather.val("fontFamily")
                             onPicked: v => weather.set("fontFamily", v)
                         }
-                        SliderGrid { store: weather; specs: page.uiDateLayout }
+                        SliderGrid {
+                            store: weather
+                            specs: page.uiDateLayout.concat([page.uiSlider("tiltStrength", "TILT STRENGTH", 0, 70, 1, "")])
+                        }
                     }
                     Repeater {
                         model: page.weatherElements

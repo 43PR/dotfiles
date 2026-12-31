@@ -61,7 +61,8 @@ Scope {
         borderWidth:   { min: 0,   max: 4,     def: 1,    step: 1,   unit: "px" },
         controlsSize:  { min: 50,  max: 200,   def: 90,   step: 5,   unit: "%" },
         queueRows:     { min: 1,   max: 10,    def: 5,    step: 1,   unit: "" },
-        controlsOpacity: { min: 0, max: 100,   def: 70,   step: 5,   unit: "%" }
+        controlsOpacity: { min: 0, max: 100,   def: 70,   step: 5,   unit: "%" },
+        tiltStrength:  { min: 0,   max: 70,    def: 0,     step: 1,   unit: "" }
     })
     readonly property var numKeys: Object.keys(numSpec)
 
@@ -69,10 +70,11 @@ Scope {
         mediaOsd: true, showTips: false, showTitle: true, showArtist: true, showBar: true,
         showVisualizer: true, trackChangeOsd: true, showOnVolume: false, showArt: false,
         showControls: true, musicOnly: true, artistBelow: false, portrait: false,
-        controlsBorder: true, pinToWorkspace: false, showQueue: true
+        controlsBorder: true, pinToWorkspace: false, showQueue: true, tiltFrozen: false
     })
     readonly property var boolKeys: Object.keys(boolDefaults)
-    readonly property var posKeys: ["offsetX", "offsetY"]
+    readonly property var posKeys: ["offsetX", "offsetY", "tiltPosX", "tiltPosY"]
+    property real tiltPosX: 0; property real tiltPosY: 0   // frozen pointer position, -0.5..0.5
 
     property real offsetX: 0; property real offsetY: 0
 
@@ -103,6 +105,8 @@ Scope {
     property int borderWidth: numSpec.borderWidth.def
     property int controlsSize: numSpec.controlsSize.def
     property int controlsOpacity: numSpec.controlsOpacity.def
+    property int tiltStrength: numSpec.tiltStrength.def
+    property bool tiltFrozen: boolDefaults.tiltFrozen
 
     property bool mediaOsd: boolDefaults.mediaOsd
     property bool showTips: boolDefaults.showTips; property bool showTitle: boolDefaults.showTitle
@@ -1368,7 +1372,41 @@ Scope {
                     }
                 }
 
-                // ---- tools bar under the card: hint text + pin ----
+                // ---- side tooltip ----
+                Rectangle {
+                    id: sideTip
+                    readonly property real gap: 10
+                    readonly property real cardW: mediaPanel.width * root.scaleFactor
+                    readonly property real cardLeft: (scene.width - cardW) / 2 + root.offsetX
+                    readonly property real shownW: width * root.scaleFactor
+                    readonly property bool fitsRight: cardLeft + cardW + gap + shownW <= scene.width
+
+                    width: tipText.implicitWidth + 24
+                    height: tipText.implicitHeight + 16
+                    x: cardLeft - gap - shownW >= 0 ? cardLeft - gap - shownW : cardLeft + cardW + gap
+                    y: root.topGap + root.offsetY
+                       + (mediaPanel.height - height) * root.scaleFactor / 2
+                    transformOrigin: Item.TopLeft
+                    scale: root.scaleFactor
+
+                    radius: Math.min(root.cardRadius, 14)
+                    color: root.solid(root.themeColor(root.mediaBgColor), root.bgOpacity)
+
+                    visible: opacity > 0
+                    opacity: root.showTips && root.showing && root.hovered && !root.dragging ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: root.fadeMs } }
+
+                    Text {
+                        id: tipText
+                        anchors.centerIn: parent
+                        font.pixelSize: 13
+                        color: Theme.textDim
+                        text: root.hoverTip !== "" ? root.hoverTip
+                            : "RMB  settings\nMMB  freeze tilt\nDrag  to move"
+                    }
+                }
+
+                // ---- tools bar under the card: pin ----
                 Item {
                     id: tools
                     width: mediaPanel.width
@@ -1384,22 +1422,6 @@ Scope {
                     Behavior on opacity { NumberAnimation { duration: root.fadeMs } }
 
                     HoverHandler { id: toolsHover; enabled: root.showing }
-
-                    Text {
-                        visible: root.showTips
-                        anchors.left: parent.left
-                        anchors.leftMargin: 10
-                        anchors.right: pinButton.left
-                        anchors.rightMargin: 8
-                        anchors.verticalCenter: parent.verticalCenter
-                        elide: Text.ElideRight
-                        font.pixelSize: 10
-                        color: Theme.textDim
-                        horizontalAlignment: Text.AlignLeft
-                        text: root.dragging ? ""
-                            : root.hoverTip !== "" ? root.hoverTip
-                            : "RMB for settings · Drag to move · double-click resets"
-                    }
 
                     FooterButton {
                         id: pinButton
@@ -1491,7 +1513,51 @@ Scope {
         Behavior on opacity { NumberAnimation { duration: host.fadeMs } }
         Behavior on scale { NumberAnimation { duration: host.fadeMs; easing.type: Easing.OutCubic } }
 
-        HoverHandler { id: cardHover; enabled: card.open }
+        // ---- tilt ----
+        property real liveX: 0
+        property real liveY: 0
+        readonly property real poseX: host.tiltFrozen ? host.tiltPosX : liveX
+        readonly property real poseY: host.tiltFrozen ? host.tiltPosY : liveY
+
+        function toggleFreeze() {
+            if (!host.tiltFrozen) { host.tiltPosX = liveX; host.tiltPosY = liveY }
+            host.tiltFrozen = !host.tiltFrozen
+            host.saveState()
+        }
+
+        transform: [
+            Rotation {
+                origin.x: card.width / 2; origin.y: card.height / 2
+                axis { x: 1; y: 0; z: 0 }
+                angle: -card.poseY * card.host.tiltStrength
+                Behavior on angle { NumberAnimation { duration: Theme.animSlow; easing.type: Easing.OutCubic } }
+            },
+            Rotation {
+                origin.x: card.width / 2; origin.y: card.height / 2
+                axis { x: 0; y: 1; z: 0 }
+                angle: card.poseX * card.host.tiltStrength
+                Behavior on angle { NumberAnimation { duration: Theme.animSlow; easing.type: Easing.OutCubic } }
+            }
+        ]
+
+        HoverHandler {
+            id: cardHover
+            enabled: card.open
+            onPointChanged: {
+                // hold still while dragging or seeking so the pointer math doesn't wobble
+                if (!hovered || card.host.dragging || card.host.winDragging
+                        || card.host.scrubbing || card.host.dragFrom >= 0) return
+                card.liveX = Math.max(-0.5, Math.min(0.5, point.position.x / card.width - 0.5))
+                card.liveY = Math.max(-0.5, Math.min(0.5, point.position.y / card.height - 0.5))
+            }
+            onHoveredChanged: if (!hovered) { card.liveX = 0; card.liveY = 0 }
+        }
+
+        TapHandler {
+            enabled: card.open
+            acceptedButtons: Qt.MiddleButton
+            onTapped: card.toggleFreeze()
+        }
 
         // scroll anywhere on the card changes the volume
         WheelHandler {

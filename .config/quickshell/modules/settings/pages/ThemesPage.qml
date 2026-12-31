@@ -784,20 +784,61 @@ function parseTheme(text) {
         profileScanner.running = true
     }
 
+    property bool profileDragging: false
+    property var profileOrder: []       // saved order (list of profile names)
+    property var scannedProfiles: []    // profiles as found on disk
+    // kept outside profilesDir, so the scanner doesn't read it as a profile
+    readonly property string profileOrderPath: Quickshell.env("HOME") + "/.config/43pr/profile-order.json"
+
     function parseProfileScan(text) {
         var parts = text.split("@@")
-        profileModel.clear()
+        var found = []
         for (var i = 1; i < parts.length; i++) {
             var nl = parts[i].indexOf("\n")
             if (nl < 0) continue
             var id = parts[i].substring(0, nl).trim()
             try {
                 var d = JSON.parse(parts[i].substring(nl + 1))
-                profileModel.append({ pid: id, wallpaper: d.wallpaper || "", preset: d.preset !== undefined ? d.preset : "default",
-                                      generated: d.generated === true })
+                found.push({ pid: id, wallpaper: d.wallpaper || "", preset: d.preset !== undefined ? d.preset : "default",
+                             generated: d.generated === true })
             } catch (e) {
                 console.warn("ThemesPage: bad profile", id, e)
             }
+        }
+        page.scannedProfiles = found
+        page.rebuildProfiles()
+    }
+
+    function rebuildProfiles() {
+        if (page.profileDragging) return
+        var all = page.scannedProfiles.slice()
+        var ordered = []
+        var order = page.profileOrder
+        for (var k = 0; k < order.length; k++)
+            for (var m = 0; m < all.length; m++)
+                if (all[m].pid === order[k]) { ordered.push(all[m]); all.splice(m, 1); break }
+        ordered = ordered.concat(all)       // new / unsaved profiles go at the end
+        profileModel.clear()
+        for (var n = 0; n < ordered.length; n++) profileModel.append(ordered[n])
+    }
+
+    function saveProfileOrder() {
+        var list = []
+        for (var i = 0; i < profileModel.count; i++) list.push(profileModel.get(i).pid)
+        page.profileOrder = list
+        profileOrderFile.setText(JSON.stringify(list))
+    }
+
+    FileView {
+        id: profileOrderFile
+        path: page.profileOrderPath
+        printErrors: false
+        onLoaded: {
+            try {
+                var o = JSON.parse(text())
+                if (Array.isArray(o)) page.profileOrder = o
+            } catch (e) {}
+            page.rebuildProfiles()
         }
     }
 
@@ -1258,6 +1299,64 @@ function parseTheme(text) {
                             required property bool generated
                             width: profGrid.cellW
                             rightPad: 26
+
+                            required property int index
+                            property bool dragging: false
+                            transform: Translate {
+                                id: profTr
+                                Behavior on x { enabled: !profBtn.dragging; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                                Behavior on y { enabled: !profBtn.dragging; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                            }
+                            z: dragging ? 100 : 0
+                            opacity: dragging ? 0.85 : 1.0
+
+                            MouseArea {
+                                id: profDrag
+                                anchors.fill: parent
+                                acceptedButtons: Qt.RightButton
+                                preventStealing: true
+
+                                property real px: 0
+                                property real py: 0
+
+                                function place(m) {
+                                    var g = profDrag.mapToItem(profGrid, m.x, m.y)
+                                    var cw = profBtn.width + profGrid.spacing
+                                    var ch = profBtn.height + profGrid.spacing
+                                    var cols = profGrid.columns
+                                    // grid cell 0 is SAVE CURRENT PROFILE, so profiles start at cell 1
+                                    var rows = Math.ceil((profileModel.count + 1) / cols)
+                                    var col = Math.max(0, Math.min(cols - 1, Math.floor(g.x / cw)))
+                                    var row = Math.max(0, Math.min(rows - 1, Math.floor(g.y / ch)))
+                                    var target = Math.max(0, Math.min(row * cols + col - 1, profileModel.count - 1))
+                                    if (target !== profBtn.index)
+                                        profileModel.move(profBtn.index, target, 1)
+                                    // keep the button under the cursor
+                                    var cell = profBtn.index + 1
+                                    profTr.x = g.x - profDrag.px - (cell % cols) * cw
+                                    profTr.y = g.y - profDrag.py - Math.floor(cell / cols) * ch
+                                }
+
+                                function finish() {
+                                    profBtn.dragging = false
+                                    profTr.x = 0
+                                    profTr.y = 0
+                                    page.profileDragging = false
+                                }
+
+                                onPressed: m => {
+                                    profDrag.px = m.x
+                                    profDrag.py = m.y
+                                    page.profileDragging = true
+                                    profBtn.dragging = true
+                                }
+                                onPositionChanged: m => { if (profBtn.dragging) profDrag.place(m) }
+                                onReleased: {
+                                    profDrag.finish()
+                                    page.saveProfileOrder()
+                                }
+                                onCanceled: profDrag.finish()
+                            }
                             label: profBtn.pid.toUpperCase()
                             onClicked: page.applyProfile(profBtn.pid, profBtn.wallpaper,
                                                          profBtn.preset, profBtn.generated)
@@ -1478,7 +1577,7 @@ function parseTheme(text) {
                         }
                         Divider {}
                         GroupLabel { text: "PROFILES" }
-                        Note { text: "Save your wallpaper, theme and shell settings, then restore them with one click." }
+                        Note { text: "Save your wallpaper, theme and shell settings, then restore them with one click.\nRight-click and drag a profile to reorder it." }
                         Divider {}
                         GroupLabel { text: "COLOR PICKER  (Super + Shift + C)" }
                         Note {

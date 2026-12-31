@@ -63,6 +63,12 @@ Scope {
     // ---- position (drag offset from the default spot: bottom centre) ------------
     property real offsetX: 0
     property real offsetY: 0
+
+    // ---- tilt -------------------------------------------------------------------
+    property int tiltStrength: 0
+    property bool tiltFrozen: false
+    property real tiltPosX: 0            // frozen pointer position, -0.5..0.5
+    property real tiltPosY: 0
     property bool dragging: false
     property real winW: 0
     property real winH: 0
@@ -178,9 +184,10 @@ Scope {
         animMs:        { min: 0,   max: 1000, def: 400 },
         wobble:        { min: 0,   max: 100,  def: 0 },
         nextRows:      { min: 0,   max: 10,   def: 1 },
-        prevRows:      { min: 0,   max: 10,   def: 0 }
+        prevRows:      { min: 0,   max: 10,   def: 0 },
+        tiltStrength:  { min: 0,   max: 70,   def: 0 }
     })
-    readonly property var boolKeys: ["showTrackInfo", "showContext", "clickToHide", "pinToWorkspace", "wordSync", "onTop", "textCustom"]
+    readonly property var boolKeys: ["showTrackInfo", "showContext", "clickToHide", "pinToWorkspace", "wordSync", "onTop", "textCustom", "tiltFrozen"]
     readonly property var colorKeys: ["bgColor", "borderColor", "textColor", "dimColor"]
 
     FileView {
@@ -195,6 +202,8 @@ Scope {
                 var s = JSON.parse(stateFile.text())
                 if (typeof s.offsetX === "number") root.offsetX = s.offsetX
                 if (typeof s.offsetY === "number") root.offsetY = s.offsetY
+                if (typeof s.tiltPosX === "number") root.tiltPosX = s.tiltPosX
+                if (typeof s.tiltPosY === "number") root.tiltPosY = s.tiltPosY
                 Object.keys(root.numSpec).forEach(function (k) {
                     if (typeof s[k] === "number")
                         root[k] = Math.max(root.numSpec[k].min, Math.min(root.numSpec[k].max, Math.round(s[k])))
@@ -230,6 +239,15 @@ Scope {
         try { s = JSON.parse(stateFile.text()) } catch (e) {}
         s.offsetX = Math.round(offsetX)
         s.offsetY = Math.round(offsetY)
+        stateFile.setText(JSON.stringify(s, null, 2))
+    }
+
+    function saveTilt() {
+        var s = {}
+        try { s = JSON.parse(stateFile.text()) } catch (e) {}
+        s.tiltFrozen = tiltFrozen
+        s.tiltPosX = tiltPosX
+        s.tiltPosY = tiltPosY
         stateFile.setText(JSON.stringify(s, null, 2))
     }
 
@@ -552,13 +570,47 @@ Scope {
                     border.width: root.borderWidth
                     border.color: root.fade(root.themeColor(root.borderColor), root.borderOpacity)
 
-                    HoverHandler { id: cardHover }
+                    property real liveX: 0
+                    property real liveY: 0
+                    readonly property real poseX: root.tiltFrozen ? root.tiltPosX : liveX
+                    readonly property real poseY: root.tiltFrozen ? root.tiltPosY : liveY
+
+                    function toggleFreeze() {
+                        if (!root.tiltFrozen) { root.tiltPosX = liveX; root.tiltPosY = liveY }
+                        root.tiltFrozen = !root.tiltFrozen
+                        root.saveTilt()
+                    }
+
+                    transform: [
+                        Rotation {
+                            origin.x: card.width / 2; origin.y: card.height / 2
+                            axis { x: 1; y: 0; z: 0 }
+                            angle: -card.poseY * root.tiltStrength
+                            Behavior on angle { NumberAnimation { duration: Theme.animSlow; easing.type: Easing.OutCubic } }
+                        },
+                        Rotation {
+                            origin.x: card.width / 2; origin.y: card.height / 2
+                            axis { x: 0; y: 1; z: 0 }
+                            angle: card.poseX * root.tiltStrength
+                            Behavior on angle { NumberAnimation { duration: Theme.animSlow; easing.type: Easing.OutCubic } }
+                        }
+                    ]
+
+                    HoverHandler {
+                        id: cardHover
+                        onPointChanged: {
+                            if (!hovered || root.dragging || root.winDragging) return
+                            card.liveX = Math.max(-0.5, Math.min(0.5, point.position.x / card.width - 0.5))
+                            card.liveY = Math.max(-0.5, Math.min(0.5, point.position.y / card.height - 0.5))
+                        }
+                        onHoveredChanged: if (!hovered) { card.liveX = 0; card.liveY = 0 }
+                    }
 
                     // drag to move, click to hide, right-click resets the position
                     MouseArea {
                         id: da
                         anchors.fill: parent
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                         cursorShape: root.dragging || root.winDragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
 
                         property real pressX: 0; property real pressY: 0
@@ -577,6 +629,10 @@ Scope {
                         }
 
                         onPressed: mouse => {
+                            if (mouse.button === Qt.MiddleButton) {
+                                card.toggleFreeze()
+                                return
+                            }
                             if (mouse.button === Qt.RightButton) {
                                 root.openSettings()
                                 return
