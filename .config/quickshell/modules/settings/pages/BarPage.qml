@@ -43,8 +43,8 @@ Item {
         midLeftMods: "",
         centerMods: "clock,weather",
         midRightMods: "",
-        endMods: "media,volume,battery,net,bt,notif,power,bright,night,settings,netspeed",
-        layout: "{\"top\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"clock,weather,tasks\",\"midRight\":\"\",\"end\":\"\"},\"right\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"\",\"midRight\":\"\",\"end\":\"\"},\"bottom\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"\",\"midRight\":\"\",\"end\":\"\"},\"left\":{\"start\":\"cpu,gpu,ram,cputemp,tray,ws,gputemp\",\"midLeft\":\"\",\"center\":\"\",\"midRight\":\"\",\"end\":\"volume,battery,media,net,bt,notif,power,bright,night,settings,netspeed\"}}"
+        endMods: "media,volume,battery,net,bt,notif,launcher,power,bright,night,settings,netspeed",
+        layout: "{\"top\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"clock,weather,tasks\",\"midRight\":\"\",\"end\":\"\"},\"right\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"\",\"midRight\":\"\",\"end\":\"\"},\"bottom\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"\",\"midRight\":\"\",\"end\":\"\"},\"left\":{\"start\":\"cpu,gpu,ram,cputemp,tray,ws,gputemp\",\"midLeft\":\"\",\"center\":\"\",\"midRight\":\"\",\"end\":\"volume,battery,media,net,bt,notif,launcher,power,bright,night,settings,netspeed\"}}"
     })
     readonly property var positions: ["top", "right", "bottom", "left"]
     readonly property var styles: ["floating", "joined", "strip", "islands"]
@@ -77,6 +77,7 @@ Item {
         { id: "notif",    l: "NOTIFS" },
         { id: "power",    l: "POWER" },
         { id: "settings", l: "SETTINGS" },
+        { id: "launcher", l: "LAUNCHER" },
         // system monitoring
         { id: "cpu",      l: "CPU" },
         { id: "ram",      l: "RAM" },

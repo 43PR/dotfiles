@@ -41,8 +41,8 @@ Scope {
         midLeftMods: "",
         centerMods: "clock,weather",
         midRightMods: "",
-        endMods: "media,volume,battery,net,bt,notif,power,bright,night,settings,netspeed",
-        layout: "{\"top\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"clock,weather,tasks\",\"midRight\":\"\",\"end\":\"\"},\"right\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"\",\"midRight\":\"\",\"end\":\"\"},\"bottom\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"\",\"midRight\":\"\",\"end\":\"\"},\"left\":{\"start\":\"cpu,gpu,ram,cputemp,tray,ws,gputemp\",\"midLeft\":\"\",\"center\":\"\",\"midRight\":\"\",\"end\":\"volume,battery,media,net,bt,notif,power,bright,night,settings,netspeed\"}}"
+        endMods: "media,volume,battery,net,bt,notif,launcher,power,bright,night,settings,netspeed",
+        layout: "{\"top\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"clock,weather,tasks\",\"midRight\":\"\",\"end\":\"\"},\"right\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"\",\"midRight\":\"\",\"end\":\"\"},\"bottom\":{\"start\":\"\",\"midLeft\":\"\",\"center\":\"\",\"midRight\":\"\",\"end\":\"\"},\"left\":{\"start\":\"cpu,gpu,ram,cputemp,tray,ws,gputemp\",\"midLeft\":\"\",\"center\":\"\",\"midRight\":\"\",\"end\":\"volume,battery,media,net,bt,notif,launcher,power,bright,night,settings,netspeed\"}}"
     })
     readonly property var positions: ["top", "right", "bottom", "left"]
     readonly property var styles: ["floating", "joined", "strip", "islands"]
@@ -556,9 +556,9 @@ Scope {
         return out;
     }
     readonly property bool btConnecting: btDevices().some(d => d.state === BluetoothDeviceState.Connecting)
-    readonly property string btGlyph: !btOn ? "\uEA37"
-    : btConnectedNames.length > 0 ? "\uECEA"
-    : "\uEA37"
+    readonly property string btGlyph: !btOn ? "\uECEB"       // bluetooth-off
+    : btConnectedNames.length > 0 ? "\uECEA"             // bluetooth-connected
+    : "\uEA37"                                           // bluetooth
     readonly property string btTip: !btOn ? "Bluetooth: off"
     : btConnecting ? "Bluetooth: connecting…"
     : btConnectedNames.length > 0 ? "Bluetooth: " + btConnectedNames.join(", ")
@@ -583,11 +583,13 @@ Scope {
         { id: "netspeed", l: "Net speed" },
         { id: "weather",  l: "Weather" },
         { id: "notif",    l: "Notifications", cmd: "qs ipc call notifications toggle", g: "\uDB80\uDC9C",
-                                              tip: "Notifications", hint: "Toggle notification panel" },
+                                              tip: "Notifications", hint: "Notification" },
         { id: "settings", l: "Settings",      cmd: "qs ipc call settings toggle", g: "\ueaf8",
-                                              tip: "Settings", hint: "Open settings" },
+                                              tip: "Settings", hint: "Settings" },
         { id: "power",    l: "Power",         cmd: "qs ipc call powermenu toggle", g: "\uDB81\uDC25",
-                                              tip: "Power menu", hint: "Open" }
+                                              tip: "Power menu", hint: "Power menu" },
+        { id: "launcher", l: "Launcher",      cmd: "qs ipc call launcher toggle", g: "\uea6d",
+                                              tip: "Launcher", hint: "Launcher" }
     ]
     readonly property var moduleIds: moduleDefs.map(d => d.id)
     readonly property var defMap: moduleDefs.reduce((m, d) => { m[d.id] = d; return m; }, {})
@@ -971,7 +973,7 @@ Scope {
     }
     property int notifCount: 0; property bool notifDnd: false
     readonly property string notifTip: (notifCount > 0 ? "Notifications: " + notifCount : "No notifications")
-                                       + (notifDnd ? " · Do Not Disturb" : "")
+                                       + (notifDnd ? " · DND" : "")
     FileView {
         path: root.hosts("notif") ? Quickshell.env("HOME") + "/.cache/43pr/notifications.json" : ""; printErrors: false; watchChanges: true
         onFileChanged: reload()
@@ -1192,9 +1194,9 @@ Scope {
             if (disabled) return disabledReason;
             if (!cfg.tooltipHints || noHints) return "";
             const l = [];
-            if (primaryHint !== "") l.push("Left click: " + primaryHint);
-            if (!noSecondary) l.push("Right click: " + (secondaryHint !== "" ? secondaryHint : "Quick actions"));
-            if (tertiaryHint !== "") l.push("Middle click: " + tertiaryHint);
+            if (primaryHint !== "") l.push("LMB: " + primaryHint);
+            if (!noSecondary) l.push("RMB: " + (secondaryHint !== "" ? secondaryHint : "Quick actions"));
+            if (tertiaryHint !== "") l.push("MMB: " + tertiaryHint);
             if (scrollHint !== "") l.push("Scroll: " + scrollHint);
             return l.join("\n");
         }
@@ -1410,8 +1412,9 @@ Scope {
         // same size as the clock and horizontal workspace number
         readonly property int textPx: Math.max(4, Math.round(root.sz.clock * cfg.clockScale * cfg.statsScale)) + tn.textSize
         readonly property int ringPx: Math.max(10, Math.min(Math.round(wantedPx * 2.3), root.panelThick - 4))
-        secondaryHint: "Open system settings"
-        onSecondary: root.run("qs ipc call settings system")
+        primaryHint: "System settings"
+        onPrimary: root.run("qs ipc call settings system")
+        noSecondary: true
         TextMetrics {
             id: mLabel; text: stat.shownLabel; font.family: stat.useIcon ? stat.iconFont : Theme.fontFamily
             font.pixelSize: stat.labelWantedPx
@@ -1423,7 +1426,6 @@ Scope {
         Layout.alignment: Qt.AlignCenter; implicitWidth: root.vertical ? root.panelThick : badge.width + cfg.statsGap
         implicitHeight: root.vertical ? badge.height + cfg.statsGap
                                       : Math.min(root.panelThick, Math.max(root.panelThick - 2, badge.height + 4))
-        interactive: false
         Rectangle {
             id: badge; anchors.centerIn: parent
             width: root.vertical ? statRow.implicitWidth + 8 : statRow.implicitWidth + 12
@@ -1607,10 +1609,11 @@ Scope {
             readonly property bool isSettings: mid === "settings"
             readonly property bool isPower: mid === "power"                                   // NEW
             baseSize: root.sz.icon - 2
-            text: def.g ?? ""; tip: isNotif ? root.notifTip : (def.tip ?? "")
+            text: isNotif && root.notifDnd ? "\uec08" : (def.g ?? ""); tip: isNotif ? root.notifTip : (def.tip ?? "")
             primaryHint: isSettings ? root.actionHint(cfg.settingsPrimary) : (def.hint ?? "")
-            secondaryHint: isSettings ? root.actionHint(cfg.settingsSecondary)
-                         : isNotif ? (root.notifDnd ? "Turn off Do Not Disturb" : "Turn on Do Not Disturb")
+            secondaryHint: mid === "launcher" ? "Launcher settings"
+                         : isSettings ? root.actionHint(cfg.settingsSecondary)
+                         : isNotif ? (root.notifDnd ? "Turn off DND" : "Turn on DND")
                          : isPower ? "Appearance settings"                                    // NEW
                          : ""
             tertiaryHint: isSettings ? root.actionHint(cfg.settingsTertiary) : ""
@@ -1624,7 +1627,8 @@ Scope {
                 root.run(def.cmd);
             }
             onSecondary: {
-                if (isSettings) root.doAction(cfg.settingsSecondary);
+                if (mid === "launcher") root.run("qs ipc call settings launcher");
+                else if (isSettings) root.doAction(cfg.settingsSecondary);
                 else if (isNotif) root.toggleDnd();
                 else if (isPower) root.run("qs ipc call settings appearance");                // NEW
              }
@@ -1705,7 +1709,7 @@ Scope {
             iconComp: root.netState === "ethernet" ? ethIconC : null
             tone: root.netOff ? "off" : "ok"
             warning: root.netState === "disconnected" && root.wifiOn; tip: root.netTip
-            primaryHint: "Open network settings"; secondaryHint: root.wifiOn ? "Turn Wi-Fi off" : "Turn Wi-Fi on"
+            primaryHint: "Network settings"; secondaryHint: root.wifiOn ? "Turn Wi-Fi off" : "Turn Wi-Fi on"
             onPrimary: root.run("qs ipc call settings network"); onSecondary: root.toggleWifi()
         }
     }
@@ -1717,7 +1721,7 @@ Scope {
             text: "↓ " + root.rateText(SystemStats.netDown) + "  ↑ " + root.rateText(SystemStats.netUp)
             vtext: "↓\n" + root.rateText(SystemStats.netDown) + "\n↑\n" + root.rateText(SystemStats.netUp)
             tip: "Network speed: ↓ " + root.rateLong(SystemStats.netDown) + " · ↑ " + root.rateLong(SystemStats.netUp)
-            primaryHint: "Open system settings"
+            primaryHint: "System settings"
             onPrimary: root.run("qs ipc call settings system")
             // fixed width in horizontal bars, so changing digits don't make the bar jitter
             TextMetrics {
@@ -1732,13 +1736,14 @@ Scope {
     Component {
         id: btC
         Mod {
-            glyphSize: root.sz.icon - 2; glyph: root.btGlyph; glyphFont: Theme.tablerFont
+            glyphSize: root.sz.icon - 2; glyph: root.btGlyph; glyphFont: "tabler-icons"
             tone: !root.btOn ? "off" : root.btConnectedNames.length > 0 ? "connected" : "idle"; disabled: !root.hasBt
-            disabledReason: "No Bluetooth adapter"; tip: root.btTip; primaryHint: "Open Bluetooth settings"
+            disabledReason: "No Bluetooth adapter"; tip: root.btTip; primaryHint: "Bluetooth settings"
             secondaryHint: root.btOn ? "Turn Bluetooth off" : "Turn Bluetooth on"
             onPrimary: root.run("qs ipc call settings bluetooth"); onSecondary: BluetoothState.togglePower()
         }
     }
+
     Component {
         id: cpuC
         StatBadge {
@@ -2004,7 +2009,7 @@ Component {
         mid: "tray"; warning: attention; noHints: true
         tip: modelData.tooltipTitle !== "" ? modelData.tooltipTitle
            : modelData.title !== "" ? modelData.title : modelData.id
-        primaryHint: "Activate"; secondaryHint: "Open menu"
+        primaryHint: "Activate"; secondaryHint: "Menu"
         tertiaryHint: "Secondary action"; scrollHint: "Scroll action"
         noSecondary: !modelData.hasMenu
 
@@ -2188,7 +2193,7 @@ Component {
             ringLevel: muted ? 0 : level; ringGlyph: speaker; plainGlyph: speaker; warning: muted; disabled: !ready
             disabledReason: "No audio output available"
             tip: !ready ? "Volume" : muted ? "Volume: muted" : "Volume: " + Math.round(level * 100) + "%"
-            primaryHint: "Open sound settings"; secondaryHint: "Mute / unmute"; scrollHint: "Adjust volume"
+            primaryHint: "Audio settings"; secondaryHint: "Mute / unmute"; scrollHint: "Adjust volume"
             onPrimary: root.run("qs ipc call settings sound")
             onSecondary: root.run("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")
             onScrolled: delta => {

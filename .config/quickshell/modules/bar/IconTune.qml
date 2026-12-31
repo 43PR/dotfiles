@@ -21,6 +21,7 @@ Singleton {
         notif:         { h: { x: -2, y: 0.5, textSize: -1, textY: -0.5, pad: 4 }, v: { x: -1, textSize: -1, textY: 0.5, pad: 8 } },
         settings:      { all: { brightness: 0 }, h: { x: -1, y: 1 }, v: { x: -2 } },
         power:         { all: { textSize: 1 }, h: { x: 0, y: 1, textY: -1, pad: 4 }, v: { x: -1, textY: 0 } },
+        launcher:      { all: { textSize: 1 }, h: { y: 1, textY: -1, pad: 4 }, v: { x: -1 } },
         clock:         { h: { y: 2, textY: -2, pad: 8 }, v: { pad: 8 } },
         weather:       { h: { x: -1, y: 2, iconY: -1, textY: -1, spacing: -3, pad: 4 }, v: { iconX: -1 } },
         net:           { all: { brightness: -0.1 }, h: { x: -1, y: 1, iconY: -0.5, scaleY: 1.09, pad: 4 }, v: { x: -1, iconY: 0 } },
