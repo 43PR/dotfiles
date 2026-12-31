@@ -310,6 +310,26 @@ Item {
         if (!pPicker.running) pPicker.running = true
     }
 
+    function setAvatar(src) {
+        if (!src || pCopy.running) return
+        pCopy.command = ["sh", "-c",
+            "mkdir -p \"$(dirname \"$2\")\" && cp -f -- \"$1\" \"$2\"",
+            "sh", src, page.customAvatar]
+        pCopy.running = true
+    }
+
+    // first local image in a drag, or "" if there is none
+    function imagePathFrom(urls) {
+        for (var i = 0; i < urls.length; i++) {
+            var u = urls[i].toString()
+            if (!u.startsWith("file://")) continue
+            var path = u.substring(7)
+            try { path = decodeURIComponent(path) } catch (e) {}
+            if (/\.(png|jpe?g|webp|gif|bmp|svg)$/i.test(path)) return path
+        }
+        return ""
+    }
+
     function resetAvatar() {
         pReset.running = true
     }
@@ -463,14 +483,7 @@ Item {
             "  yad --file --title='Choose a picture' 2>/dev/null; " +
             "fi"]
         stdout: StdioCollector {
-            onStreamFinished: {
-                var src = text.trim()
-                if (!src) return
-                pCopy.command = ["sh", "-c",
-                    "mkdir -p \"$(dirname \"$2\")\" && cp -f -- \"$1\" \"$2\"",
-                    "sh", src, page.customAvatar]
-                pCopy.running = true
-            }
+            onStreamFinished: page.setAvatar(text.trim())
         }
     }
     Process {
@@ -644,13 +657,40 @@ Item {
                         Text {
                             id: tipText
                             anchors.centerIn: parent
-                            text: "LMB: Change pfp\nRMB: Reset / Alt pfp\nScroll: Opacity "
+                            text: "LMB / Drop: Change pfp\nRMB: Reset / Alt pfp\nScroll: Opacity "
                                 + Math.round(page.avatarOpacity * 100) + "%"
                             color: Theme.text
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.textSizeSmall
                         }
                     }
+                    // drag an image from a file manager onto the picture
+                    DropArea {
+                        id: avatarDrop
+                        anchors.fill: parent
+                        onEntered: function(drag) {
+                            page.hideAvatarTip()
+                            console.log("PFP drag entered:", drag.formats, drag.urls)
+                        }
+                        onDropped: function(drop) {
+                            var path = page.imagePathFrom(drop.urls)
+                            console.log("PFP dropped:", drop.urls, "->", path)
+                            if (!path) return
+                            drop.accept(Qt.CopyAction)   // copy, never move the original
+                            page.setAvatar(path)
+                        }
+                    }
+
+                    // ring shown while a valid image is over the picture
+                    Rectangle {
+                        anchors.fill: avatar
+                        radius: width / 2
+                        color: "transparent"
+                        border.width: 2
+                        border.color: Theme.accent
+                        visible: avatarDrop.containsDrag
+                    }
+
                     // hover state for the picture
                     HoverHandler { id: avatarHover }
                     // scroll over the picture = change its opacity (5% per wheel notch)

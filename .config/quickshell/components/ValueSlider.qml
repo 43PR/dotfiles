@@ -318,7 +318,7 @@ Item {
         color: Theme.border
 
         Rectangle {
-            width: knob.x + knob.width / 2
+            width: knob.x
             height: parent.height; radius: 2
             color: sl.accentColor
         }
@@ -329,9 +329,6 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             x: sl.ratio * (track.width - width)
             color: sl.accentColor
-            // focus ring for keyboard navigation
-            border.width: sl.activeFocus && !sl.editing ? 2 : 0
-            border.color: Theme.text
         }
     }
 

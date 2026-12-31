@@ -186,7 +186,8 @@ PanelWindow {
         readonly property color bgPanel: palette.bgPanel || "#050505"
         readonly property color accentSolid: palette.accent || "#ffffff"
         readonly property color accent: alpha(accentSolid, borderOpacity)
-        readonly property color bg: alpha(palette.bg || "#000000", bgAlpha)
+        readonly property color bgSolid: palette.bg || "#000000"
+        readonly property color bg: alpha(bgSolid, bgAlpha)
     }
 
     // Shift + wheel over the settings panel changes this; saved in settings.json
@@ -2113,14 +2114,14 @@ PanelWindow {
             radius: height / 2
             color: sr.th.alpha(sr.th.text, 0.15)
 
-            Rectangle { width: knob.x + knob.width / 2; height: parent.height; radius: parent.radius; color: sr.th.accent }
+            Rectangle { width: knob.x; height: parent.height; radius: parent.radius; color: sr.th.accent }
 
             Rectangle {
                 id: knob
                 width: 14 * sr.u; height: 14 * sr.u; radius: width / 2
                 anchors.verticalCenter: parent.verticalCenter
                 x: sr.ratio * (track.width - width)
-                color: sr.th.text
+                color: sr.th.accent
             }
         }
 

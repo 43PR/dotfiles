@@ -452,7 +452,7 @@ QtObject {
             color: Theme.alpha(Theme.text, 0.15)
 
             Rectangle {
-                width: knob.x + knob.width / 2
+                width: knob.x
                 height: parent.height
                 radius: parent.radius
                 color: sr.cAccent
@@ -465,7 +465,7 @@ QtObject {
                 radius: width / 2
                 anchors.verticalCenter: parent.verticalCenter
                 x: sr.ratio * (track.width - width)
-                color: Theme.text
+                color: sr.cAccent
             }
         }
 
