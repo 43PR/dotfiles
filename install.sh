@@ -52,7 +52,6 @@ GENERATED_FILES=(
     "gtk-4.0/colors.css"
     "gtk-3.0/settings.ini"
     "gtk-4.0/settings.ini"
-    "quickshell/Theme.qml"
 )
 
 # System services: "package:unit". Enabled only if the package is installed.
@@ -133,7 +132,7 @@ note_warning() { WARNINGS+=("$1"); warning "$1"; }
 add_note()     { NOTES+=("$1"); log "NOTE  $1"; }
 
 STEP_NO=0
-STEP_TOTAL=9
+STEP_TOTAL=11
 step() {
     STEP_NO=$((STEP_NO + 1))
     CURRENT_STEP="$1"

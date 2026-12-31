@@ -582,7 +582,7 @@ Scope {
         { id: "net",      l: "Network" },
         { id: "netspeed", l: "Net speed" },
         { id: "weather",  l: "Weather" },
-        { id: "notif",    l: "Notifications", cmd: "qs ipc call notifications toggle", g: "\uDB80\uDC9C",
+        { id: "notif",    l: "Notifications", cmd: "qs ipc call notifications toggle", g: "\ueaa2",
                                               tip: "Notifications", hint: "Notification" },
         { id: "settings", l: "Settings",      cmd: "qs ipc call settings toggle", g: "\ueaf8",
                                               tip: "Settings", hint: "Settings" },
@@ -1324,7 +1324,7 @@ Scope {
             RingGauge {
                 size: Math.max(10, Math.min(root.panelThick - 4, Math.round(Math.max(4, Math.round(10 * mod.meterScale * cfg.scale * root.bs)) * 2.3)) + mod.tn.ringSize)
                 strokeRatio: 0.08; minStroke: 1.2
-                mid: mod.mid; level: mod.ringLevel; glyph: mod.ringGlyph; fg: mod.fg; warning: mod.warning
+                mid: mod.mid; level: mod.ringLevel; glyph: mod.ringGlyph; fg: mod.fg; warning: mod.warning; glyphFont: mod.glyphFont
             }
         }
         Layout.alignment: Qt.AlignCenter
@@ -1545,8 +1545,9 @@ Scope {
             width: strip.glyphW; height: parent.height
             Text {
                 anchors.centerIn: parent
-                anchors.horizontalCenterOffset: strip.lx(strip.tn.iconX, strip.tn.iconY)
-                anchors.verticalCenterOffset: (root.vertical ? 0 : root.iconYOffset) + strip.ly(strip.tn.iconX, strip.tn.iconY)
+                readonly property real nudgeX: strip.tn.iconX + (root.vertical && cfg.mediaIcon === "music" ? -1 : 0)
+                anchors.horizontalCenterOffset: strip.lx(nudgeX, strip.tn.iconY)
+                anchors.verticalCenterOffset: (root.vertical ? 0 : root.iconYOffset) + strip.ly(nudgeX, strip.tn.iconY)
                 text: mq.glyph; color: Theme.text; font.family: Theme.iconFont
                 opacity: cfg.mediaIcon === "music" ? 1 : 0.8   // dim play/pause only
                 font.pixelSize: root.sz.mq + (!root.vertical && cfg.mediaIcon === "music" ? 1 : 0)
@@ -2127,7 +2128,7 @@ Component {
             readonly property bool playing: mq.playing
             readonly property bool minimal: cfg.mediaStyle === "minimal"
             readonly property real len: minimal ? dots.width : strip.totalW
-            implicitWidth: root.vertical ? root.panelThick : len + 20; implicitHeight: root.vertical ? len + 20 : Math.max(18, minimal ? dots.height : 0)
+            implicitWidth: root.vertical ? root.panelThick : len + 14; implicitHeight: root.vertical ? len + 14 : Math.max(18, minimal ? dots.height : 0)
             tip: mq.text; primaryHint: playing ? "Pause" : "Play"; secondaryHint: "Next track"
             tertiaryHint: "Previous track"; onPrimary: root.mediaAct("toggle"); onSecondary: root.mediaAct("next")
             onTertiary: root.mediaAct("prev")
@@ -2186,7 +2187,8 @@ Component {
             readonly property bool ready: !!(sink && sink.audio)
             readonly property real level: ready ? sink.audio.volume : 0
             readonly property bool muted: ready ? sink.audio.muted : false
-            readonly property string speaker: muted || level <= 0 ? "\uDB81\uDD81" : "\uDB81\uDD7E"
+            readonly property string speaker: muted || level <= 0 ? "\uF1C3" : "\uEB51"
+            glyphFont: Theme.tabler300Font
             meterScale: cfg.volScale; ringOn: cfg.volRing; labelOn: cfg.volLabel; labelText: "VOL"
             numText: cfg.volNumber && ready
                 ? String(muted ? 0 : Math.round(level * 100)) + (cfg.volPercent ? "%" : "") : ""

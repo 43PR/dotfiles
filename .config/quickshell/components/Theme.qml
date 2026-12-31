@@ -17,6 +17,10 @@ QtObject {
     source: "file://" + Quickshell.env("HOME") + "/.config/quickshell/assets/fonts/TablerIconsBar.ttf"
     }
     property string tablerFont: tablerLoader.name
+    property FontLoader tabler300Loader: FontLoader {
+        source: "file://" + Quickshell.env("HOME") + "/.config/quickshell/assets/fonts/tabler-icons-300.ttf"
+    }
+    property string tabler300Font: tabler300Loader.name
     readonly property int animFast: 100
     readonly property int animMed: 200
     readonly property int animSlow: 280

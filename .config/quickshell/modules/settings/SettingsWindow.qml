@@ -69,7 +69,7 @@ Scope {
 
 property var navItems: [
     { name: "System",     icon: "\uf4a9", page: "SystemPage" },
-    { name: "Audio",      icon: "󰕾",      page: "AudioPage" },
+    { name: "Audio",      icon: "\uEB51", page: "AudioPage", tabler: true },
     { name: "Display",    icon: "\ueb4c", page: "DisplayPage" },       // nf-cod-screen_full
     { name: "Keybinds",   icon: "\uf4b5", page: "KeybindsPage" },      // nf-oct-command_palette
     { name: "Themes",     icon: "\ueb5c", page: "ThemesPage" },        // nf-cod-symbol_color
@@ -80,7 +80,7 @@ property var navItems: [
     { name: "Widgets",    icon: "\udb84\udf55", page: "WidgetsPage" },
     { name: "Input",      icon: "\udb83\udfb0", page: "InputPage" },
     { name: "Network",    icon: "\uf484", page: "NetworkPage" },       // nf-oct-globe
-    { name: "Bluetooth",  icon: "\uf294", page: "BluetoothPage" },
+    { name: "Bluetooth",  icon: "\uEA37", page: "BluetoothPage", tabler: true },
     { name: "Storage",    icon: "\uf0a0", page: "StoragePage" },
     { name: "Updates",    icon: "\uf46a", page: "UpdatesPage" },
 ]
@@ -174,13 +174,13 @@ property var navItems: [
         for (var i = 0; i < navItems.length; i++) {
             var n = navItems[i]
             if (q === "" || n.name.toLowerCase().indexOf(q) >= 0)
-                out.push({ kind: "page", name: n.name, icon: n.icon, page: n.page, origIndex: i })
+                out.push({ kind: "page", name: n.name, icon: n.icon, page: n.page, origIndex: i, tabler: n.tabler === true })
             if (q === "") continue
             for (var j = 0; j < searchSections.length; j++) {
                 var s = searchSections[j]
                 if (s.page === n.page && s.title.toLowerCase().indexOf(q) >= 0)
                     out.push({ kind: "section", name: s.title, pageName: n.name, icon: n.icon,
-                               page: n.page, origIndex: i,
+                               page: n.page, origIndex: i, tabler: n.tabler === true,
                                key: s.key || "", parentKey: s.parentKey || "" })
             }
         }
@@ -1131,8 +1131,8 @@ property var navItems: [
                                                 TextMetrics {
                                                     id: navIconMetrics
                                                     text: modelData.icon
-                                                    font.family: Theme.iconFont
-                                                    font.pixelSize: 14
+                                                    font.family: modelData.tabler ? Theme.tabler300Font : Theme.iconFont
+                                                    font.pixelSize: modelData.page === "BluetoothPage" ? 15 : 14
                                                 }
 
                                                 Text {
@@ -1141,8 +1141,8 @@ property var navItems: [
                                                                   - (navIconMetrics.tightBoundingRect.x
                                                                      + navIconMetrics.tightBoundingRect.width / 2))
                                                     text: modelData.icon
-                                                   font.family: Theme.iconFont
-                                                    font.pixelSize: 14
+                                                    font.family: navIconMetrics.font.family
+                                                    font.pixelSize: navIconMetrics.font.pixelSize
                                                     color: isSelected ? Theme.text : Theme.textDim
                                                 }
                                             }
